@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>軌道刺針</title>
-<meta name="description" content="讓一根鎢合金棒從太空落下:在 3D 地球儀上選落點,設定高度、重量與形狀,看看撞擊坑與災害範圍。">
+<meta name="description" content="讓一根金屬棒從太空落下:在 3D 地球儀上選落點,設定高度、材質、重量與形狀,看看撞擊坑與災害範圍。">
 <meta property="og:title" content="軌道刺針">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://caraprince.github.io/orbital-rod/">
@@ -115,6 +115,7 @@ progress{width:220px;accent-color:var(--hot)}
   <h2>金屬棒</h2>
   <div class="seg" id="shapes"></div>
   <svg id="rod" role="img" aria-label="金屬棒與真人大小比較"></svg>
+  <div class="f"><label for="mat">材質</label><select id="mat"></select><p id="matNote" class="lead" style="margin-top:6px"></p></div>
   <div class="f"><div><label for="mN">重量</label><span class="u"><input type="number" id="mN" min="0.1" max="100000" step="any">公噸</span></div><input type="range" id="mR" min="0" max="1000" aria-label="重量滑桿"></div>
   <div class="f" id="ldBox"><div><label for="ldN">細長比(長度 ÷ 直徑)</label><span class="u"><input type="number" id="ldN" min="2" max="40" step="any"></span></div><input type="range" id="ldR" min="2" max="40" step="1" aria-label="細長比滑桿"></div>
   <label class="chk" id="tumBox"><input type="checkbox" id="tum">落下時失控翻滾</label>
@@ -132,7 +133,8 @@ progress{width:220px;accent-color:var(--hot)}
   <details><summary>模型假設與限制</summary>
    <ul>
     <li>金屬棒從靜止開始垂直落下。真正的衛星以每秒約 7.7 公里橫向飛行,單純放手並不會直直掉下來。</li>
-    <li>大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。合金密度取 17.6 g/cm³。</li>
+    <li>大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。</li>
+    <li>各材質只差在密度、熔點與熔化所需的熱,採概略值。模型不計算棒子在空中彎曲或碎裂,也不計算金屬燃燒,所以鉛、金這類軟金屬和貧鈾的威力可能高估。</li>
     <li>撞擊坑採 Holsapple 縮放律,把棒子當成等重的球體。細長棒實際上會挖出更窄更深的坑。</li>
     <li>震波採 Collins 等人 (2005) 的 1 千噸曲線。多少能量會進入空氣並沒有定論,這裡依形狀假設為 <b id="etaT"></b>,災害半徑可能差到兩倍。</li>
     <li>撞擊現場的街道、建築、水域和綠地來自 OpenStreetMap。各地收錄的完整程度不同,沒有高度資料的建築以 5 公尺顯示,樹木位置為示意,地面當作平地。</li>
@@ -168,6 +170,19 @@ const I18n = (() => {
     "範例": "Examples",
     "金屬棒": "The rod",
     "重量": "Mass",
+    "材質": "Material",
+    "鎢合金": "Tungsten alloy",
+    "鋨": "Osmium",
+    "金": "Gold",
+    "貧鈾": "Depleted uranium",
+    "鉛": "Lead",
+    "鋼": "Steel",
+    "鈦合金": "Titanium alloy",
+    "鋁": "Aluminum",
+    "密度 {0} g/cm³,約 {1}°C 開始熔化。": "Density {0} g/cm³, starts melting at about {1}°C.",
+    "在空中熔掉大半,落地只剩 {0}% 的重量。": "Most of it melts away on the way down, leaving {0}% of the mass at impact.",
+    "落地速度 {0},玻璃破裂半徑 {1}。同重量的鎢合金棒是 {2} 和 {3}。": "It lands at {0} and breaks windows out to {1}. A tungsten rod of the same mass gives {2} and {3}.",
+    "各材質只差在密度、熔點與熔化所需的熱,採概略值。模型不計算棒子在空中彎曲或碎裂,也不計算金屬燃燒,所以鉛、金這類軟金屬和貧鈾的威力可能高估。": "Materials differ only in density, melting point and heat needed to melt, using approximate values. The model does not bend or break up the rod in flight, or burn the metal, so results for soft metals such as lead and gold, and for depleted uranium, may be overstated.",
     "公噸": "tonnes",
     "公里": "km",
     "細長比(長度 ÷ 直徑)": "Slenderness (length ÷ diameter)",
@@ -206,7 +221,7 @@ const I18n = (() => {
     "高度滑桿": "Altitude slider",
     "3D 地球儀。落點固定在畫面中央,拖曳或按方向鍵移動。": "3D globe. The target stays at the center. Drag or use arrow keys to move the globe.",
     "金屬棒從靜止開始垂直落下。真正的衛星以每秒約 7.7 公里橫向飛行,單純放手並不會直直掉下來。": "The rod falls straight down from rest. A real satellite moves sideways at about 7.7 km per second, so something simply released from it would not drop straight down.",
-    "大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。合金密度取 17.6 g/cm³。": "Air follows the US Standard Atmosphere, drag varies with Mach number, and ablation is estimated from Sutton–Graves heat flux. Alloy density is 17.6 g/cm³.",
+    "大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。": "Air follows the US Standard Atmosphere, drag varies with Mach number, and ablation is estimated from Sutton–Graves heat flux.",
     "撞擊坑採 Holsapple 縮放律,把棒子當成等重的球體。細長棒實際上會挖出更窄更深的坑。": "Craters use Holsapple scaling and treat the rod as a sphere of equal mass. A slender rod would really dig a narrower, deeper hole.",
     "震波採 Collins 等人 (2005) 的 1 千噸曲線。多少能量會進入空氣並沒有定論,這裡依形狀假設為": "Blast uses the 1-kiloton curve from Collins et al. (2005). How much energy goes into the air is not settled. For this shape the model assumes",
     ",災害半徑可能差到兩倍。": ", so damage radii could be off by a factor of two.",
@@ -343,7 +358,7 @@ const I18n = (() => {
 <script>
 // 物理模型:所有單位皆為 SI(公尺、公斤、秒、焦耳、帕)
 const Physics = (() => {
-  const G0 = 9.80665, RE = 6371e3, RHO_W = 17600, TNT = 4.184e9; // TNT:每公噸焦耳數
+  const G0 = 9.80665, RE = 6371e3, TNT = 4.184e9; // TNT:每公噸焦耳數
   // 美國標準大氣密度 [高度 km, 密度 kg/m³],取對數內插
   const ATM = [[0,1.225],[5,.7364],[10,.4135],[15,.1948],[20,.08891],[25,.04008],[30,.01841],[40,3.996e-3],[50,1.027e-3],[60,3.097e-4],[70,8.283e-5],[80,1.846e-5],[90,3.4e-6],[100,5.6e-7],[120,2.2e-8],[150,2.07e-9],[200,2.5e-10],[300,1.9e-11],[500,5.2e-13],[1000,3.6e-15]];
   function density(h) {
@@ -371,8 +386,20 @@ const Physics = (() => {
     water: { name: '海水',        K1: 1,   K2: 0, mu: .55, Y: 0,      rho: 1000, Kr: .8,  Kd: .75, S: 1e6 }
   };
 
-  function body(shape, m, ld) {
-    const V = m / RHO_W;
+  // rho:密度;Tm:開始熔化的溫度(K);Q:從常溫加熱到熔化每公斤所需能量(顯熱加熔化熱);color:外觀
+  const METALS = {
+    w:  { name: '鎢合金', rho: 17600, Tm: 1750, Q: 1.0e6, color: 0x9aa1a5 }, // 其中的鎳鐵黏結相先熔化
+    os: { name: '鋨',     rho: 22590, Tm: 3306, Q: 7.6e5, color: 0x8fa3b8 },
+    au: { name: '金',     rho: 19300, Tm: 1337, Q: 2.0e5, color: 0xe0b040 },
+    du: { name: '貧鈾',   rho: 19050, Tm: 1405, Q: 1.9e5, color: 0x6f7468 },
+    pb: { name: '鉛',     rho: 11340, Tm: 601,  Q: 6.2e4, color: 0x70747e },
+    fe: { name: '鋼',     rho: 7850,  Tm: 1770, Q: 1.2e6, color: 0xb4babd },
+    ti: { name: '鈦合金', rho: 4430,  Tm: 1880, Q: 1.3e6, color: 0xa79f98 },
+    al: { name: '鋁',     rho: 2700,  Tm: 900,  Q: 1.0e6, color: 0xdfe3e6 }
+  };
+
+  function body(shape, m, ld, rho) {
+    const V = m / rho;
     if (shape === 'sphere') { const D = Math.cbrt(6 * V / Math.PI); return { V, D, L: D }; }
     const D = Math.cbrt(4 * V / (Math.PI * ld)); return { V, D, L: D * ld };
   }
@@ -384,12 +411,11 @@ const Physics = (() => {
   }
 
   // 從靜止釋放,垂直落下
-  function fall({ h, m, shape, ld, tumble }) {
-    const s = SHAPES[shape], b = body(shape, m, ld), roll = tumble && shape !== 'sphere';
+  function fall({ h, m, shape, ld, tumble, metal = 'w' }) {
+    const s = SHAPES[shape], { rho, Tm: TM, Q } = METALS[metal], b = body(shape, m, ld, rho), roll = tumble && shape !== 'sphere';
     // 翻滾時取隨機朝向的平均投影面積(表面積的四分之一)
     const A0 = roll ? (Math.PI * b.D * b.L + Math.PI * b.D * b.D / 2) / 4 : Math.PI * b.D * b.D / 4;
     const cds = roll ? [1, 1.4, 1.2] : s.cd, Rn = roll ? b.D / 2 : s.rn * b.D;
-    const Q = 1.0e6, TM = 1750; // 鎢合金中鎳鐵黏結相約 1750 K 熔化,移除每公斤約需 1 MJ
     let t = 0, v = 0, M = m, vmax = 0, qmax = 0, pmax = 0;
     const path = [{ t, h, v, q: 0 }];
     let lastH = h, y = h, n = 0;
@@ -412,7 +438,7 @@ const Physics = (() => {
       if (Math.abs(lastH - y) > Math.max(400, lastH * .012)) { path.push({ t, h: Math.max(0, y), v, q }); lastH = y; }
     }
     path.push({ t, h: 0, v, q: path[path.length - 1].q });
-    return { t, v, m: M, vmax, qmax, pmax, path, body: b, tumble: roll, area: A0 };
+    return { t, v, m: M, vmax, qmax, pmax, path, body: b, tumble: roll, area: A0, rho };
   }
 
   // Collins 等人 (2005):1 千噸地表爆炸的尖峰過壓
@@ -425,14 +451,14 @@ const Physics = (() => {
   }
 
   function impact(f, ground, eta) {
-    const g = GROUND[ground], E = .5 * f.m * f.v * f.v, U2 = f.v * f.v;
-    const a = Math.cbrt(3 * f.m / (4 * Math.PI * RHO_W)), rr = g.rho / RHO_W, mu = g.mu, nu = .33;
+    const g = GROUND[ground], E = .5 * f.m * f.v * f.v, U2 = f.v * f.v, RHO = f.rho;
+    const a = Math.cbrt(3 * f.m / (4 * Math.PI * RHO)), rr = g.rho / RHO, mu = g.mu, nu = .33;
     const p2 = G0 * a / U2, p3 = g.Y / (g.rho * U2);
     const piV = g.K1 * (p2 * rr ** ((6 * nu - 2 - mu) / (3 * mu)) + (g.K2 * p3 * rr ** ((6 * nu - 2) / (3 * mu))) ** ((2 + mu) / 2)) ** (-3 * mu / (2 + mu));
     const c = Math.cbrt(piV * f.m / g.rho), R = g.Kr * c, rim = 1.3 * R;
     // 侵徹深度:流體動力極限與剛體減速估計取較小者
-    const Leff = f.body.V / f.area * (f.m / (f.body.V * RHO_W));
-    const pen = Math.min(Leff * Math.sqrt(RHO_W / g.rho), RHO_W * Leff * U2 / (2 * g.S));
+    const Leff = f.body.V / f.area * (f.m / (f.body.V * RHO));
+    const pen = Math.min(Leff * Math.sqrt(RHO / g.rho), RHO * Leff * U2 / (2 * g.S));
     const Eair = E * eta;
     return {
       E, tnt: E / TNT, Eair, rim, depth: g.Kd * c, pen,
@@ -441,7 +467,7 @@ const Physics = (() => {
       mag: .67 * Math.log10(E) - 5.87
     };
   }
-  return { RE, TNT, SHAPES, GROUND, body, fall, impact, density, sound, overpressure };
+  return { RE, TNT, SHAPES, GROUND, METALS, body, fall, impact, density, sound, overpressure };
 })();
 if (typeof module !== 'undefined') module.exports = Physics;
 
@@ -790,8 +816,8 @@ const Scenes = (() => {
   }
 
   // ---------- 金屬棒外形 ----------
-  function rodMesh(shape, ld) {
-    const mat = new T.MeshStandardMaterial({ color: 0xb9bec2, metalness: .75, roughness: .38, emissive: 0xff3208, emissiveIntensity: 0 });
+  function rodMesh(shape, ld, color) {
+    const mat = new T.MeshStandardMaterial({ color, metalness: .75, roughness: .38, emissive: 0xff3208, emissiveIntensity: 0 });
     if (shape === 'sphere') return new T.Mesh(new T.SphereGeometry(1.9, 48, 32), mat);
     const L = 9, r = Math.max(.1, L / ld / 2), p = [];
     if (shape === 'cone') p.push([.02 * r, 0], [r, Math.min(L * .4, r * 5)]);
@@ -823,9 +849,9 @@ const Scenes = (() => {
     const space = new T.Color(0x05070b), high = new T.Color(0x12305f), low = new T.Color(0x86aecb);
     return {
       scene, cam,
-      setRod(shape, ld, tb) {
+      setRod(shape, ld, tb, color) {
         if (rod) { tilt.remove(rod); rod.geometry.dispose(); rod.material.dispose(); }
-        rod = rodMesh(shape, ld); tilt.add(rod); tumble = tb; spin = 0;
+        rod = rodMesh(shape, ld, color); tilt.add(rod); tumble = tb; spin = 0;
         const ball = shape === 'sphere'; bot = ball ? -1.9 : tumble ? -2.5 : -4.5; rad = ball ? 1.9 : tumble ? 3 : Math.max(.1, 4.5 / ld);
       },
       update(dt, time, h, v, q) {
@@ -1357,10 +1383,10 @@ const Stats = (() => {
   const $ = id => document.getElementById(id), P = Physics, { clamp } = Scenes, { t: tr } = I18n;
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const CITIES = [['台北', 25.034, 121.565], ['高雄', 22.627, 120.301], ['東京', 35.677, 139.65], ['香港', 22.302, 114.177], ['新加坡', 1.29, 103.852], ['雪梨', -33.869, 151.209], ['倫敦', 51.507, -.128], ['巴黎', 48.857, 2.352], ['開羅', 30.044, 31.236], ['紐約', 40.713, -74.006], ['舊金山', 37.775, -122.419], ['里約熱內盧', -22.907, -43.173], ['撒哈拉沙漠', 23.4, 12], ['內華達沙漠', 38.2, -116.5], ['南極點', -90, 0], ['太平洋中央', 5, -160]];
-  const PRE = [['索爾計畫長棒', { h: 1000, m: 9, shape: 'cone', ld: 20, tum: false }], ['太空邊緣小棒', { h: 100, m: .1, shape: 'cone', ld: 15, tum: false }], ['翻滾的平頭棒', { h: 1000, m: 9, shape: 'flat', ld: 12, tum: true }], ['十萬噸巨棒', { h: 36000, m: 100000, shape: 'round', ld: 20, tum: false }]];
+  const PRE = [['索爾計畫長棒', { h: 1000, m: 9, mat: 'w', shape: 'cone', ld: 20, tum: false }], ['太空邊緣小棒', { h: 100, m: .1, mat: 'w', shape: 'cone', ld: 15, tum: false }], ['翻滾的平頭棒', { h: 1000, m: 9, mat: 'w', shape: 'flat', ld: 12, tum: true }], ['十萬噸巨棒', { h: 36000, m: 100000, mat: 'w', shape: 'round', ld: 20, tum: false }]];
   const COL = { rim: '#15171a', r20: '#8a1a0b', r5: '#d9301a', r1: '#e58a4e' };
-  let s = { h: 1000, m: 9, shape: 'cone', ld: 20, tum: false, soil: 'soft', lat: 25.034, lon: 121.565, view: 'globe', done: false };
-  const ok = o => o && ['h', 'm', 'ld', 'lat', 'lon'].every(k => Number.isFinite(o[k])) && P.SHAPES[o.shape] && P.GROUND[o.soil];
+  let s = { h: 1000, m: 9, mat: 'w', shape: 'cone', ld: 20, tum: false, soil: 'soft', lat: 25.034, lon: 121.565, view: 'globe', done: false };
+  const ok = o => o && ['h', 'm', 'ld', 'lat', 'lon'].every(k => Number.isFinite(o[k])) && P.SHAPES[o.shape] && P.GROUND[o.soil] && (o.mat === undefined || Object.hasOwn(P.METALS, o.mat));
   try { const o = JSON.parse(localStorage.getItem('rod1')); if (ok(o)) s = { ...s, ...o, view: 'globe', done: false }; } catch {}
   await new Promise(r => { const f = d => { if (ok(d)) s = { ...s, ...d }; r(); }; window.claude?.hot?.ready ? window.claude.hot.ready(f) : f(window.claude?.hot?.data); setTimeout(r, 1500); });
   window.claude?.hot?.snapshot(() => s);
@@ -1402,6 +1428,8 @@ const Stats = (() => {
   // ---------- 計算與顯示 ----------
   let fall, hit, water, rings, anim = null, real = 'wait', known = null, job = 0, wait = 0;
   const svg = (id, f) => { const e = $(id), w = e.clientWidth, h = e.clientHeight; if (w) e.innerHTML = f(w, h); };
+  // 依金屬顏色調明暗,mix 是混入白色的比例
+  const tint = (k, mix = 0) => { const c = P.METALS[s.mat].color; return `rgb(${[c >> 16, c >> 8 & 255, c & 255].map(v => Math.round((v + (255 - v) * mix) * k)).join()})`; };
   function drawRod() {
     const { D, L } = fall.body;
     svg('rod', (w, h) => {
@@ -1409,7 +1437,7 @@ const Stats = (() => {
       const n = Math.min(l * .4, r * 5), cy = y - r;
       const d = s.shape === 'sphere' ? `M${x} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0` : s.shape === 'cone' ? `M${x} ${cy}L${x + n} ${cy - r}H${x + l}V${cy + r}H${x + n}Z` : s.shape === 'round' ? `M${x + r} ${cy - r}H${x + l}V${cy + r}H${x + r}A${r} ${r} 0 0 1 ${x + r} ${cy - r}Z` : `M${x} ${cy - r}H${x + l}V${cy + r}H${x}Z`;
       const px = x + (s.shape === 'sphere' ? 2 * r : l) + Math.max(16, my * .4), u = my / 17;
-      return `<defs><linearGradient id="gm" x2="0" y2="1"><stop stop-color="#f7f8f8"/><stop offset=".45" stop-color="#8d9497"/><stop offset="1" stop-color="#3c4144"/></linearGradient></defs><path d="M0 ${y}H${w}" stroke="#7f8584"/><path d="${d}" fill="url(#gm)"/>
+      return `<defs><linearGradient id="gm" x2="0" y2="1"><stop stop-color="${tint(1, .75)}"/><stop offset=".45" stop-color="${tint(.92)}"/><stop offset="1" stop-color="${tint(.4)}"/></linearGradient></defs><path d="M0 ${y}H${w}" stroke="#7f8584"/><path d="${d}" fill="url(#gm)"/>
       <g fill="#d9301a"><circle cx="${px}" cy="${y - 15.2 * u}" r="${1.8 * u}"/><path d="M${px - 2.4 * u} ${y - 13 * u}h${4.8 * u}v${6 * u}h${-1 * u}v${7 * u}h${-2.8 * u}v${-7 * u}h${-1 * u}z"/></g>
       <text x="14" y="${h - 9}">${s.shape === 'sphere' ? tr('直徑 {0}', len(D)) : tr('長 {0},直徑 {1}', len(L), len(D))}</text><text x="${w - 12}" y="${h - 9}" text-anchor="end" style="fill:#a32110">${tr('人 1.7 公尺')}</text>`;
     });
@@ -1440,7 +1468,7 @@ const Stats = (() => {
   const toS = (k, v) => 1000 * Math.log(v / LS[k][0]) / Math.log(LS[k][1] / LS[k][0]), fromS = (k, x) => { const v = LS[k][0] * (LS[k][1] / LS[k][0]) ** (x / 1000), p = 10 ** (Math.floor(Math.log10(v)) - 1); return +(Math.round(v / p) * p).toPrecision(3); };
   function sync() {
     for (const k of ['m', 'h']) { if (document.activeElement !== $(k + 'N')) $(k + 'N').value = s[k]; $(k + 'R').value = toS(k, s[k]); }
-    if (document.activeElement !== $('ldN')) $('ldN').value = s.ld; $('ldR').value = s.ld; $('tum').checked = s.tum; $('soil').value = s.soil;
+    if (document.activeElement !== $('ldN')) $('ldN').value = s.ld; $('ldR').value = s.ld; $('tum').checked = s.tum; $('soil').value = s.soil; $('mat').value = s.mat;
     if (document.activeElement !== $('latN')) $('latN').value = +s.lat.toFixed(3); if (document.activeElement !== $('lonN')) $('lonN').value = +s.lon.toFixed(3);
     document.querySelectorAll('#shapes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === s.shape));
     $('ldBox').hidden = $('tumBox').hidden = s.shape === 'sphere';
@@ -1453,7 +1481,12 @@ const Stats = (() => {
     const off = real && real !== 'wait' ? real.toXZ(s.lat, s.lon) : null, near = off && Math.max(Math.abs(off[0]), Math.abs(off[1])) < real.inner;
     const land = country(s.lat, s.lon), ci = CITIES.find(c => Math.hypot(c[1] - s.lat, c[2] - s.lon) < .01); water = known && known.lat === s.lat && known.lon === s.lon ? known.water : near ? real.mask(...off, 0) > 200 : !land && !(ci && ci[0] !== '太平洋中央');
     const eta = P.SHAPES[s.shape].eta;
-    fall = P.fall({ h: s.h * 1000, m: s.m * 1000, shape: s.shape, ld: s.ld, tumble: s.tum }); hit = P.impact(fall, water ? 'water' : s.soil, eta);
+    const drop = metal => { const f = P.fall({ h: s.h * 1000, m: s.m * 1000, shape: s.shape, ld: s.ld, tumble: s.tum, metal }); return [f, P.impact(f, water ? 'water' : s.soil, eta)]; };
+    [fall, hit] = drop(s.mat);
+    const mt = P.METALS[s.mat], left = fall.m / (s.m * 1000), note = [tr('密度 {0} g/cm³,約 {1}°C 開始熔化。', sig(mt.rho / 1000, 3), sig(mt.Tm - 273, 3))];
+    if (left < .5) note.push(tr('在空中熔掉大半,落地只剩 {0}% 的重量。', sig(left * 100)));
+    if (s.mat !== 'w') { const [f, i] = drop('w'); note.push(tr('落地速度 {0},玻璃破裂半徑 {1}。同重量的鎢合金棒是 {2} 和 {3}。', spd(fall.v), len(hit.r1), spd(f.v), len(i.r1))); }
+    $('matNote').textContent = note.join(I18n.lang === 'en' ? ' ' : '');
     rings = [[hit.rim, COL.rim, water ? '水面空腔邊緣' : '撞擊坑邊緣'], [hit.r20, COL.r20, water ? '船體嚴重受損' : '鋼筋混凝土建築嚴重損毀'], [hit.r5, COL.r5, water ? '上層結構損毀' : '一般住宅倒塌'], [hit.r1, COL.r1, '玻璃破裂、輕微受損']];
     $('place').textContent = tr(ci ? ci[0] : land || (water ? '海洋' : '陸地'));
     coord();
@@ -1525,7 +1558,7 @@ const Stats = (() => {
     s.done = false; build(); site.cur.az = .6; site.cur.el = .62; site.cur.dist = 270;
     if (calm) { boom(); return finish(); }
     const split = Math.min(120e3, s.h * 600), t1 = fall.path.find(p => p.h <= split).t;
-    chase.setRod(s.shape, s.ld, fall.tumble); globe.stopFly(); anim = { c: 0, t1, A: 4.8, B: 4.2 }; view('globe'); lock(true);
+    chase.setRod(s.shape, s.ld, fall.tumble, P.METALS[s.mat].color); globe.stopFly(); anim = { c: 0, t1, A: 4.8, B: 4.2 }; view('globe'); lock(true);
   };
   const hud = p => { $('hH').textContent = p.h >= 1e6 ? Math.round(p.h / 1000).toLocaleString() + ' km' : (p.h / 1000).toFixed(1) + ' km'; $('hV').textContent = spd(p.v); $('hT').textContent = time(p.t); };
 
@@ -1606,6 +1639,7 @@ const Stats = (() => {
     $('shapes').innerHTML = Object.entries(P.SHAPES).map(([k, v]) => `<button data-k="${k}"><svg viewBox="0 0 26 26" width="26" fill="currentColor" aria-hidden="true"><path d="${{ cone: 'M10 2h6v13l-3 9-3-9z', round: 'M10 2h6v19a3 3 0 0 1-6 0z', flat: 'M10 2h6v22h-6z', sphere: 'M13 4a9 9 0 1 0 .01 0z' }[k]}"/></svg>${tr(v.name)}</button>`).join('');
     $('presets').innerHTML = PRE.map(p => `<button>${tr(p[0])}</button>`).join(''); [...$('presets').children].forEach((b, i) => b.onclick = () => change(PRE[i][1]));
     $('city').innerHTML = `<option value="-1">${tr('自選地點')}</option>` + CITIES.map((c, i) => `<option value="${i}">${tr(c[0])}</option>`).join('');
+    $('mat').innerHTML = Object.entries(P.METALS).map(([k, v]) => `<option value="${k}">${tr(v.name)}</option>`).join('');
     document.title = tr('軌道刺針'); $('lang').textContent = I18n.lang === 'en' ? '中文' : 'English'; $('lang').lang = I18n.lang === 'en' ? 'zh-Hant' : 'en';
   }
   const mute = () => { $('snd').setAttribute('aria-pressed', Sound.on); $('snd').title = tr(Sound.on ? '關閉音效' : '開啟音效'); $('snd').classList.toggle('off', !Sound.on); };
@@ -1618,7 +1652,7 @@ const Stats = (() => {
   for (const k of ['m', 'h']) $(k + 'R').oninput = e => change({ [k]: fromS(k, +e.target.value) });
   $('ldR').oninput = e => change({ ld: +e.target.value });
   for (const k of ['m', 'h', 'ld']) { const e = $(k + 'N'); e.oninput = () => { const v = parseFloat(e.value); if (v >= +e.min && v <= +e.max) change({ [k]: v }); }; e.onchange = () => { const v = parseFloat(e.value); const n = Number.isFinite(v) ? clamp(v, +e.min, +e.max) : s[k]; e.value = n; change({ [k]: n }); }; }
-  $('tum').onchange = e => change({ tum: e.target.checked }); $('soil').onchange = e => change({ soil: e.target.value });
+  $('tum').onchange = e => change({ tum: e.target.checked }); $('soil').onchange = e => change({ soil: e.target.value }); $('mat').onchange = e => change({ mat: e.target.value });
   for (const k of ['lat', 'lon']) $(k + 'N').onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) move(k === 'lat' ? v : s.lat, k === 'lon' ? v : s.lon, true); else sync(); };
   $('vGlobe').onclick = () => view('globe'); $('vSite').onclick = () => view('site'); $('vAim').onclick = () => { reaim(); calc(); view('site'); };
   const ro = new ResizeObserver(() => { drawRod(); drawChart(); drawCut(); });
