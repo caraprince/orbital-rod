@@ -62,6 +62,8 @@ details li{margin-bottom:8px}ul{padding-left:20px;margin:0;font-size:15px}
 #hud{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:clamp(18px,5vw,56px);color:#fff;pointer-events:none;text-align:center;text-shadow:0 0 8px #000,0 0 3px #000}
 #hud b{display:block;font-size:clamp(20px,3.2vw,40px);line-height:1.1;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
 #hint{position:absolute;left:16px;bottom:26px;max-width:calc(100% - 32px);background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px;font-size:15px;pointer-events:none}
+#scope{position:absolute;right:14px;bottom:30px;width:var(--sc,200px);height:var(--sc,200px);border-radius:50%;overflow:hidden;background:#d5d0c5;box-shadow:0 2px 14px #000a;pointer-events:none}#scope canvas,#scope svg{position:absolute;inset:0;width:100%;height:100%}#lensT{position:absolute;inset:26% 0 auto;text-align:center;font-weight:500}#scope .sb{font-size:12px;font-weight:600;paint-order:stroke;stroke:#fffd;stroke-width:3px}
+#scope:not([hidden])~#hint{max-width:calc(100% - var(--sc,200px) - 46px)}
 #credit{position:absolute;right:0;bottom:0;background:#07090ccc;color:#fff;font-size:12px;padding:1px 8px}#credit a{color:#fff}
 #labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #labels span{position:absolute;left:0;top:0;background:var(--ink);color:#fff;font-size:14px;line-height:1.3;padding:3px 8px;border-radius:4px;white-space:nowrap;will-change:transform}
@@ -98,6 +100,8 @@ progress{width:220px;accent-color:var(--hot)}
    <div id="where" aria-live="polite"><b id="place">台灣</b><span id="coord"></span><br><a id="osm" href="https://www.openstreetmap.org" target="_blank" rel="noopener">看實際地圖</a></div>
    <div id="views"><button id="snd" aria-label="音效" aria-pressed="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="w" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button id="lang" lang="en">English</button><button id="vGlobe" aria-pressed="true">地球</button><button id="vSite" aria-pressed="false">撞擊現場</button><button id="vAim" hidden>換落點</button></div>
   </div>
+  <div id="scope" role="img" aria-label="瞄準鏡:落點的最大倍率地圖" hidden><canvas id="lens"></canvas><span id="lensT"></span>
+   <svg viewBox="0 0 230 230" aria-hidden="true"><circle cx="115" cy="115" r="110" fill="none" stroke="#15171a" stroke-width="10"/><circle cx="115" cy="115" r="104.5" fill="none" stroke="#c9cccb" stroke-width="1.5"/><path d="M115 8v88M115 134v88M8 115h88M134 115h88" stroke="#d9301a" stroke-width="1.6"/><circle cx="115" cy="115" r="2.6" fill="#d9301a"/><path d="M80 203v5h71.9v-5" fill="none" stroke="#15171a" stroke-width="2"/><text x="116" y="201" text-anchor="middle" class="sb">100 公尺</text></svg></div>
   <div id="hud" hidden><span>高度<b id="hH"></b></span><span>速度<b id="hV"></b></span><span id="hTl">落下時間<b id="hT"></b></span></div>
   <p id="hint">移動地球,讓紅色標記對準落點</p>
   <p id="credit" hidden><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> 資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
@@ -290,6 +294,10 @@ const I18n = (() => {
     "音效": "Sound",
     "關閉音效": "Turn sound off",
     "開啟音效": "Turn sound on",
+    "瞄準鏡:落點的最大倍率地圖": "Scope: closest map view of the target",
+    "100 公尺": "100 m",
+    "這裡沒有地圖": "No map here",
+    "載入地圖中": "Loading map",
     "換落點": "Move target",
     "本頁使用 Google Analytics 統計使用人數,以及每次投放的高度、重量與形狀,不記錄落點。": "This page uses Google Analytics to count visitors and to record the altitude, mass and shape of each drop. The target location is not recorded.",
     "落點上的圓圈為真實比例,放大也很小。移動地球可換落點": "Rings on the target are to scale, so they look tiny. Move the globe to change the target",
@@ -443,7 +451,7 @@ if (typeof module !== 'undefined') module.exports = Physics;
 const RealMap = (() => {
   const JSON_URL = 'https://tiles.openfreemap.org/planet', EARTH = 40075016.686, MAXZ = 14;
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), rad = Math.PI / 180;
-  const LAYERS = new Set(['landcover', 'landuse', 'park', 'water', 'waterway', 'aeroway', 'transportation', 'building']);
+  const LAYERS = new Set(['landcover', 'landuse', 'park', 'water', 'waterway', 'aeroway', 'transportation', 'building', 'transportation_name', 'poi']);
 
   // ---------- 向量圖磚解碼(Mapbox Vector Tile 2.1) ----------
   function reader(buf) {
@@ -540,7 +548,7 @@ const RealMap = (() => {
         const st = style(f); if (!st || f.type === 1) continue;
         g.beginPath();
         for (const r of f.g) { for (let i = 0; i < r.length; i += 2) g[i ? 'lineTo' : 'moveTo'](r[i] * s + ox, r[i + 1] * s + oy); if (f.type === 3) g.closePath(); }
-        if (f.type === 3) { g.fillStyle = st.c; g.fill('evenodd'); } else if (st.w) { g.strokeStyle = st.c; g.lineWidth = Math.max(st.min ?? .7, st.w * k); g.stroke(); }
+        if (f.type === 3) { g.fillStyle = st.c; g.fill('evenodd'); if (st.e) { g.strokeStyle = st.e; g.lineWidth = 1; g.stroke(); } } else if (st.w) { g.strokeStyle = st.c; g.lineWidth = Math.max(st.min ?? .7, st.w * k); g.stroke(); }
       }
     }
     return c;
@@ -607,6 +615,45 @@ const RealMap = (() => {
     return { pos, cen, idx: new Uint32Array(idx), dist: stat, total };
   }
 
+  // ---------- 瞄準鏡 ----------
+  // 以最高倍率的圖磚畫一張正上方俯視圖,範圍比鏡面大,小幅移動時不用重畫
+  const LENS = 600, LPX = 1800;
+  async function scope(lat, lon) {
+    if (Math.abs(lat) > 84) return null;
+    const F = frame(lat, lon), tiles = await Promise.all(F.cover(MAXZ, LENS).map(async t => ({ t, d: await tile(MAXZ, t.x, t.y) })));
+    if (!tiles.some(o => Object.keys(o.d).length)) return null;
+    const c = draw(LPX, LENS, tiles, BASE, [...STEPS, ['building', f => f.type === 3 ? { c: '#f1ebdf', e: '#a39c90' } : null]]), roads = [], pois = [];
+    for (const { t, d } of tiles) for (const [layer, list] of [['transportation_name', roads], ['poi', pois]]) for (const f of d[layer]?.f || []) {
+      if (!f.p.name || (layer === 'poi' ? f.type !== 1 || f.p.rank > 40 : f.type !== 2 || /path|track|rail/.test(f.p.class))) continue;
+      const k = t.w / d[layer].extent, g = f.g.map(r => r.map((v, i) => v * k + (i % 2 ? t.oz : t.ox))).filter(r => Math.hypot(r[0], r[1]) < 2600);
+      if (g.length) list.push({ zh: f.p['name:zh-Hant'] || f.p.name, en: f.p['name:en'] || f.p['name:latin'] || f.p.name, g, rank: f.p.rank || 0 });
+    }
+    pois.sort((a, b) => a.rank - b.rank);
+    return { c, roads, pois, half: LENS, toXZ: F.toXZ };
+  }
+  // 把地圖畫進圓形鏡面。half:鏡面半徑對應的公尺數;[ox, oz]:落點離地圖中心的公尺數
+  function drawScope(cv, m, ox, oz, half, circles, lang) {
+    const g = cv.getContext('2d'), n = cv.width, k = n / (2 * half), q = LPX / (2 * m.half), u = n / 230;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = BASE; g.fillRect(0, 0, n, n); g.imageSmoothingQuality = 'high';
+    g.drawImage(m.c, (ox - half + m.half) * q, (oz - half + m.half) * q, 2 * half * q, 2 * half * q, 0, 0, n, n);
+    g.lineWidth = 1.6 * u; for (const [r, c] of circles) if (r < half * 1.1) { g.strokeStyle = c; g.beginPath(); g.arc(n / 2, n / 2, Math.max(2 * u, r * k), 0, 7); g.stroke(); }
+    const boxes = [[n / 2 - 14 * u, n / 2 - 14 * u, n / 2 + 14 * u, n / 2 + 14 * u], [76 * u, 186 * u, 156 * u, 212 * u]], seen = new Set(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const put = (text, x, y, a, size, color) => {
+      g.font = `600 ${size * u}px "Barlow Semi Condensed","Noto Sans TC","Microsoft JhengHei",sans-serif`; const w = g.measureText(text).width / 2 + 2 * u, h = size * u * .6, bw = Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a)), bh = Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a));
+      const b = [x - bw, y - bh, x + bw, y + bh]; if (Math.hypot(Math.abs(x - n / 2) + bw, Math.abs(y - n / 2) + bh) > n * .5 || boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) return false;
+      boxes.push(b); seen.add(text); g.save(); g.translate(x, y); g.rotate(a); g.lineWidth = 3 * u; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(text, 0, 0); g.fillStyle = color; g.fillText(text, 0, 0); g.restore(); return true;
+    };
+    for (const r of m.roads) {
+      const text = r[lang]; if (seen.has(text)) continue; const spots = [];
+      for (const l of r.g) for (let i = 0; i + 3 < l.length; i += 2) {
+        const len = Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]); let a = Math.atan2(l[i + 3] - l[i + 1], l[i + 2] - l[i]); if (Math.abs(a) > Math.PI / 2) a -= Math.sign(a) * Math.PI;
+        for (let s = 0; s <= len; s += 25) { const x = l[i] + (l[i + 2] - l[i]) * s / (len || 1) - ox, z = l[i + 1] + (l[i + 3] - l[i + 1]) * s / (len || 1) - oz, D = Math.hypot(x, z); if (D < half * .85) spots.push([D, x, z, a]); }
+      }
+      spots.sort((a, b) => a[0] - b[0]); for (const p of spots) if (put(text, n / 2 + p[1] * k, n / 2 + p[2] * k, p[3], 11, '#4a4a48')) break;
+    }
+    let left = 5; for (const p of m.pois) { if (!left) break; const text = p[lang]; if (text.length > 22 || seen.has(text)) continue; if (put(text, n / 2 + (p.g[0][0] - ox) * k, n / 2 + (p.g[0][1] - oz) * k, 0, 11, '#7a2f1d')) left--; }
+  }
+
   // X:場景 100 單位所代表的公尺數
   async function load(lat, lon, X) {
     if (Math.abs(lat) > 84) return null;
@@ -632,7 +679,7 @@ const RealMap = (() => {
     const w = mask(0, 0, 0);
     return { lat, lon, X, near, far, inner, outer, b, B, trees, mask, water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
   }
-  return { load, decode, frame };
+  return { load, decode, frame, scope, drawScope };
 })();
 
 </script>
@@ -1482,11 +1529,31 @@ const Stats = (() => {
   };
   const hud = p => { $('hH').textContent = p.h >= 1e6 ? Math.round(p.h / 1000).toLocaleString() + ' km' : (p.h / 1000).toFixed(1) + ' km'; $('hV').textContent = spd(p.v); $('hT').textContent = time(p.t); };
 
+  // ---------- 瞄準鏡:落點的最大倍率地圖 ----------
+  const HALF = 160; let lens = null, lensKey = '', lensAt = '', lensT = 0, lensBad = '';
+  function scope() {
+    const show = !anim && !s.done && !(s.view === 'site' && W < 640), el = $('scope'); el.hidden = !show; if (!show) return false;
+    const here = s.lat + ',' + s.lon, p = lens && lens.toXZ(s.lat, s.lon), ok = p && Math.max(Math.abs(p[0]), Math.abs(p[1])) < lens.half - HALF;
+    // 移出已載入的範圍後,停下來一會兒才下載新的圖磚
+    if (!ok && lensAt !== here && lensBad !== here) {
+      lensAt = here; clearTimeout(lensT); const { lat, lon } = s;
+      lensT = setTimeout(async () => { let m = null; try { m = await RealMap.scope(lat, lon); } catch (e) { console.warn('瞄準鏡地圖載入失敗', e); } if (lensAt !== here) return; lensAt = ''; if (m) lens = m; else lensBad = here; }, 220);
+    }
+    if (ok) lensAt = '';
+    const c = $('lens'), n = Math.round(el.clientWidth * Math.min(2, devicePixelRatio)), key = [ok, here, n, I18n.lang, hit.rim, lensBad === here].join();
+    if (key !== lensKey) {
+      lensKey = key; if (c.width !== n) c.width = c.height = n;
+      if (ok) RealMap.drawScope(c, lens, p[0], p[1], HALF, rings.map(r => [r[0], r[1]]), I18n.lang);
+      $('lensT').textContent = ok ? '' : tr(lensBad === here ? '這裡沒有地圖' : '載入地圖中'); c.style.opacity = ok ? 1 : .15;
+    }
+    return ok;
+  }
+
   // ---------- 主迴圈 ----------
   const cv = $('cv'), v3 = new THREE.Vector3(); let W = 0, H = 0;
   function frame(dt, now) {
     const w = $('stage').clientWidth, h = $('stage').clientHeight;
-    if (w !== W || h !== H) { W = w; H = h; ren.setSize(w, h, false); for (const c of [globe, chase, site]) { c.cam.aspect = w / h; c.cam.updateProjectionMatrix(); } }
+    if (w !== W || h !== H) { W = w; H = h; ren.setSize(w, h, false); $('stage').style.setProperty('--sc', Math.round(clamp(Math.min(w * .38, h * .42), 110, 230)) + 'px'); for (const c of [globe, chase, site]) { c.cam.aspect = w / h; c.cam.updateProjectionMatrix(); } }
     let act = s.view === 'site' ? site : globe, lab = act === site, tS = s.done ? Infinity : -Infinity;
     if (anim) {
       anim.c += dt; const { c, A, B, t1 } = anim; lab = false;
@@ -1494,7 +1561,7 @@ const Stats = (() => {
       else if (c < A + B) { const k = (c - A) / B, p = at(t1 + (fall.t - t1) * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q); globe.setDrop(null); }
       else { tS = c - A - B - .45; act = site; if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t }); if (tS > 0) $('hud').hidden = true; site.cur.az += dt * .05; lab = tS > 2.4; if (tS > 6.6) { finish(); tS = Infinity; } }
     }
-    if (act === globe) globe.update(dt, now); if (act === site) site.update(tS); $('credit').hidden = act !== site || !real || real === 'wait';
+    if (act === globe) globe.update(dt, now); if (act === site) site.update(tS); const seen = scope(); $('credit').hidden = !seen && (act !== site || !real || real === 'wait');
     ren.render(act.scene, act.cam);
     $('labels').hidden = !lab;
     if (lab) {
