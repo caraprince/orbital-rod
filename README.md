@@ -5,3 +5,7 @@
 線上遊玩：https://caraprince.github.io/orbital-rod/
 
 地球影像：NASA Blue Marble。國界：Natural Earth。撞擊現場地圖：[OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/)，資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。3D 繪圖：[three.js](https://threejs.org/)（MIT 授權）。
+
+## 授權
+
+程式碼以 [MIT 授權](LICENSE)開源，© 2026 caraprince。任何人都可以使用、修改和散布，但要保留著作權與授權聲明。地圖、影像與 three.js 依各自的條款，見 [THIRD-PARTY.md](THIRD-PARTY.md)。
