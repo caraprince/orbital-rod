@@ -152,7 +152,7 @@ const I18n = (() => {
     "這裡沒有地圖": "No map here",
     "載入地圖中": "Loading map",
     "換落點": "Move target",
-    "程式碼以 MIT 授權開源,© 2026 caraprince。": "The code is open source under the MIT License, © 2026 caraprince. ",
+    "程式碼以 Apache 2.0 授權開源,© 2026 caraprince。": "The code is open source under the Apache License 2.0, © 2026 caraprince. ",
     "原始碼與授權": "Source and license",
     "本頁使用 Google Analytics 統計使用人數,以及每次投放的高度、重量與形狀,不記錄落點。": "This page uses Google Analytics to count visitors and to record the altitude, mass and shape of each drop. The target location is not recorded.",
     "落點上的圓圈為真實比例,放大也很小。移動地球可換落點": "Rings on the target are to scale, so they look tiny. Move the globe to change the target",

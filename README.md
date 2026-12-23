@@ -29,4 +29,4 @@
 
 ## 授權
 
-程式碼以 [MIT 授權](LICENSE)開源，© 2026 caraprince。任何人都可以使用、修改和散布，但要保留著作權與授權聲明。地圖、影像與 three.js 依各自的條款，見 [THIRD-PARTY.md](THIRD-PARTY.md)。
+程式碼以 [Apache 2.0 授權](LICENSE)開源，© 2026 caraprince。任何人都可以使用、修改和散布，但要附上授權與 [NOTICE](NOTICE)，並註明改過哪些檔案。地圖、影像與 three.js 依各自的條款，見 [THIRD-PARTY.md](THIRD-PARTY.md)。

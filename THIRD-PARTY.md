@@ -1,6 +1,6 @@
 # 第三方素材
 
-本專案的 MIT 授權只涵蓋自己寫的程式碼。以下內容依各自的條款使用。
+本專案的 Apache 2.0 授權只涵蓋自己寫的程式碼。以下內容依各自的條款使用。
 
 - 地球影像：NASA Blue Marble。
 - 國界：[Natural Earth](https://www.naturalearthdata.com/)。
