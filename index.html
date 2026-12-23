@@ -91,14 +91,14 @@ progress{width:220px;accent-color:var(--hot)}
 <body>
 <main>
  <section id="stage" aria-label="模擬畫面">
-  <canvas id="cv" tabindex="0" aria-label="3D 地球儀。拖曳旋轉,點一下選落點,方向鍵也能旋轉。"></canvas>
+  <canvas id="cv" tabindex="0" aria-label="3D 地球儀。落點固定在畫面中央,拖曳或按方向鍵移動。"></canvas>
   <div id="labels"></div>
   <div class="top">
    <div id="where" aria-live="polite"><b id="place">台灣</b><span id="coord"></span><br><a id="osm" href="https://www.openstreetmap.org" target="_blank" rel="noopener">看實際地圖</a></div>
-   <div id="views"><button id="lang" lang="en">English</button><button id="vGlobe" aria-pressed="true">地球</button><button id="vSite" aria-pressed="false">撞擊現場</button></div>
+   <div id="views"><button id="lang" lang="en">English</button><button id="vGlobe" aria-pressed="true">地球</button><button id="vSite" aria-pressed="false">撞擊現場</button><button id="vAim" hidden>換落點</button></div>
   </div>
   <div id="hud" hidden><span>高度<b id="hH"></b></span><span>速度<b id="hV"></b></span><span id="hTl">落下時間<b id="hT"></b></span></div>
-  <p id="hint">拖曳旋轉地球,點一下選擇落點</p>
+  <p id="hint">移動地球,讓紅色標記對準落點</p>
   <p id="credit" hidden><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> 資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
   <div id="load"><p id="loadT">正在載入地球影像</p><progress id="loadP" max="100" value="0"></progress></div>
  </section>
@@ -187,7 +187,7 @@ const I18n = (() => {
     "落點地圖": "Target map",
     "速度": "Speed",
     "落下時間": "Fall time",
-    "拖曳旋轉地球,點一下選擇落點": "Drag to spin the globe, click to pick a target",
+    "移動地球,讓紅色標記對準落點": "Move the globe to put the red marker on your target",
     "正在載入地球影像": "Loading Earth imagery",
     "撞擊坑直徑": "Crater diameter",
     "玻璃破裂範圍面積": "Area with broken windows",
@@ -198,7 +198,7 @@ const I18n = (() => {
     "重量滑桿": "Mass slider",
     "細長比滑桿": "Slenderness slider",
     "高度滑桿": "Altitude slider",
-    "3D 地球儀。拖曳旋轉,點一下選落點,方向鍵也能旋轉。": "3D globe. Drag to spin, click to pick a target. Arrow keys also spin it.",
+    "3D 地球儀。落點固定在畫面中央,拖曳或按方向鍵移動。": "3D globe. The target stays at the center. Drag or use arrow keys to move the globe.",
     "金屬棒從靜止開始垂直落下。真正的衛星以每秒約 7.7 公里橫向飛行,單純放手並不會直直掉下來。": "The rod falls straight down from rest. A real satellite moves sideways at about 7.7 km per second, so something simply released from it would not drop straight down.",
     "大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。合金密度取 17.6 g/cm³。": "Air follows the US Standard Atmosphere, drag varies with Mach number, and ablation is estimated from Sutton–Graves heat flux. Alloy density is 17.6 g/cm³.",
     "撞擊坑採 Holsapple 縮放律,把棒子當成等重的球體。細長棒實際上會挖出更窄更深的坑。": "Craters use Holsapple scaling and treat the rod as a sphere of equal mass. A slender rod would really dig a narrower, deeper hole.",
@@ -283,8 +283,10 @@ const I18n = (() => {
     "倒塌": "Collapsed",
     "玻璃": "Windows",
     ",拖曳可環顧": ". Drag to look around",
-    "。點一下可微調落點": ". Click to adjust the target",
-    "落點上的圓圈為真實比例,放大也很小。點別處可換落點": "Rings on the target are to scale, so they look tiny. Click elsewhere to move it",
+    "。拖曳地圖移動落點,右鍵拖曳可旋轉": ". Drag the map to move the target, right-drag to rotate",
+    "。拖曳地圖移動落點,雙指可旋轉": ". Drag the map to move the target, twist with two fingers to rotate",
+    "換落點": "Move target",
+    "落點上的圓圈為真實比例,放大也很小。移動地球可換落點": "Rings on the target are to scale, so they look tiny. Move the globe to change the target",
     "正在載入當地地圖": "Loading the local map",
     "真實街道與建築": "Real streets and buildings",
     ",高度放大 {0} 倍": ", heights ×{0}",
@@ -512,6 +514,7 @@ const RealMap = (() => {
         for (let x = Math.floor((wx - a) * n); x <= Math.floor((wx + a) * n); x++) for (let y = Math.floor((wy - a) * n); y <= Math.floor((wy + a) * n); y++) out.push({ z, x, y, ox: (x / n - wx) * M, oz: (y / n - wy) * M, w: M / n });
         return out;
       },
+      toXZ(la, lo) { const t = Math.sin(la * rad); let u = lo / 360 + .5 - wx; u -= Math.round(u); return [u * M, (.5 - Math.log((1 + t) / (1 - t)) / (4 * Math.PI) - wy) * M]; },
       toLatLon: (x, z) => [Math.atan(Math.sinh(Math.PI * (1 - 2 * (wy + z / M)))) / rad, (wx + x / M - .5) * 360]
     };
   }
@@ -621,9 +624,9 @@ const RealMap = (() => {
       if (trees.length > 4000) { trees.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])); trees.length = 4000; }
     }
     const w = mask(0, 0, 0);
-    return { lat, lon, X, near, far, inner, outer, b, B, trees, mask, water: w > 200, river: w > 90 && w <= 200, toLatLon: F.toLatLon };
+    return { lat, lon, X, near, far, inner, outer, b, B, trees, mask, water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
   }
-  return { load, decode };
+  return { load, decode, frame };
 })();
 
 </script>
@@ -699,8 +702,7 @@ const Scenes = (() => {
       scene, cam, cur, earth,
       target(lat, lon, go) {
         n = vec(lat, lon);
-        for (const o of [pin, pulse, rings]) { o.position.copy(n).multiplyScalar(1.002); o.lookAt(n.clone().multiplyScalar(3)); }
-        if (go) { let d = lon - cur.lon; d -= 360 * Math.round(d / 360); fly = { a: { ...cur }, b: { lat: clamp(lat, -80, 80), lon: cur.lon + d, dist: Math.min(cur.dist, 3) }, k: 0 }; }
+        if (go) { let d = lon - cur.lon; d -= 360 * Math.round(d / 360); fly = { a: { ...cur }, b: { lat: clamp(lat, -89.9, 89.9), lon: cur.lon + d, dist: Math.min(cur.dist, 3) }, k: 0 }; }
       },
       setRings(list) {
         rings.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); rings.clear();
@@ -709,10 +711,6 @@ const Scenes = (() => {
       stopFly() { fly = null; },
       // alt、h0 以地球半徑為單位;k 為鏡頭進度
       setDrop(d) { drop = d; [line, trail, head].forEach(o => o.visible = !!d); },
-      pick(x, y) {
-        const rc = new T.Raycaster(); rc.setFromCamera(new T.Vector2(x, y), cam);
-        const hit = rc.intersectObject(earth)[0]; return hit && toLatLon(hit.point);
-      },
       update(dt, time) {
         if (fly) { fly.k = Math.min(1, fly.k + dt / .9); const e = ease(fly.k); for (const q in fly.b) cur[q] = mix(fly.a[q], fly.b[q], e); if (fly.k >= 1) fly = null; }
         const s = cam.aspect < 1 ? 1 / Math.sqrt(cam.aspect) : 1;
@@ -727,7 +725,10 @@ const Scenes = (() => {
           cam.position.lerpVectors(from, want, e); cam.up.set(0, 1, 0);
           cam.lookAt(n.clone().multiplyScalar((1 + alt * .45) * e));
         } else { cam.position.copy(vec(cur.lat, cur.lon, cur.dist * s)); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0); }
-        const d = cam.position.distanceTo(n); pin.scale.setScalar(clamp(d / 2.4, .02, 3));
+        // 標記永遠在畫面中央;投放時才固定在落點上
+        const c = drop ? n : vec(cur.lat, cur.lon);
+        for (const o of [pin, pulse, rings]) { o.position.copy(c).multiplyScalar(1.002); o.lookAt(c.clone().multiplyScalar(3)); }
+        const d = cam.position.distanceTo(c); pin.scale.setScalar(clamp(d / 1.5, .03, 5));
         const f = (time * .6) % 1; pulse.scale.setScalar(pin.scale.x * (.025 + .05 * f)); pulse.material.opacity = 1 - f;
         const right = new T.Vector3().setFromMatrixColumn(cam.matrix, 0), up = new T.Vector3().setFromMatrixColumn(cam.matrix, 1);
         sun.position.copy(cam.position).normalize().multiplyScalar(2.2).addScaledVector(right, -1.6).addScaledVector(up, 1.1);
@@ -802,15 +803,15 @@ const Scenes = (() => {
     const NR = 110, NA = 120, gg = new T.BufferGeometry(), pos = new Float32Array((NR + 1) * (NA + 1) * 3), col = new Float32Array(pos.length), idx = [], rr = [];
     for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     gg.setIndex(idx); gg.setAttribute('position', new T.BufferAttribute(pos, 3)); gg.setAttribute('color', new T.BufferAttribute(col, 3));
-    const U = { mapOn: { value: 0 }, near: { value: null }, far: { value: null }, half: { value: new T.Vector2(1, 1) }, zone: { value: new T.Vector4() }, ej: { value: 1 }, kk: { value: 0 }, front: { value: 0 }, uS: { value: 1 }, ex: { value: 1 }, wet: { value: 0 } };
+    const U = { mapOn: { value: 0 }, near: { value: null }, far: { value: null }, half: { value: new T.Vector2(1, 1) }, zone: { value: new T.Vector4() }, ej: { value: 1 }, kk: { value: 0 }, front: { value: 0 }, uS: { value: 1 }, ex: { value: 1 }, wet: { value: 0 }, off: { value: new T.Vector2() } };
     const gMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide });
     // 有線上地圖時,地面改用地圖貼圖,再疊上撞擊坑、噴出物與落塵。zone:坑緣、20、5、1 psi 半徑(公尺)
     gMat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vG;uniform float mapOn,ej,kk,front,uS,wet;uniform sampler2D near,far;uniform vec2 half_;uniform vec4 zone;`.replace('half_', 'halfs')).replace('#include <color_fragment>', `if(mapOn>.5){
-vec2 g=vG/uS;float r=length(g),a=atan(g.y,g.x);vec2 n=g/halfs.x,f=g/halfs.y;float en=max(abs(n.x),abs(n.y)),ef=max(abs(f.x),abs(f.y));
+varying vec2 vG;uniform float mapOn,ej,kk,front,uS,wet;uniform sampler2D near,far;uniform vec2 half_,off;uniform vec4 zone;`.replace('half_', 'halfs')).replace('#include <color_fragment>', `if(mapOn>.5){
+vec2 g=vG/uS;float r=length(g),a=atan(g.y,g.x);vec2 n=(g+off)/halfs.x,f=(g+off)/halfs.y;float en=max(abs(n.x),abs(n.y)),ef=max(abs(f.x),abs(f.y));
 vec3 c=texture2D(far,vec2(.5+.5*f.x,.5-.5*f.y)).rgb;vec3 cn=texture2D(near,vec2(.5+.5*n.x,.5-.5*n.y)).rgb;
 c=mix(cn,c,smoothstep(.94,1.,en));c=mix(c,vec3(.52,.57,.6),smoothstep(.8,1.,ef));
 if(wet<.5){float hit=clamp((front-r)*uS/12.,0.,1.);
@@ -842,6 +843,10 @@ vB=col;`);
     };
     const tGeo = new T.ConeGeometry(2.6, 8, 6); tGeo.translate(0, 4.6, 0);
     const TC = { ok: new T.Color(0x54743f), burn: new T.Color(0x2b221b), down: new T.Color(0x7a6a45) }, eu = new T.Euler(), qt = new T.Quaternion(), tv = new T.Vector3(), ts = new T.Vector3();
+    // 選落點時的紅色標記
+    const mark = new T.Group(), mRed = new T.MeshBasicMaterial({ color: 0xff2a12, depthTest: false, transparent: true, fog: false }), mWhite = new T.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, fog: false });
+    { const cone = new T.ConeGeometry(3.1, 11, 32); cone.rotateX(Math.PI); cone.translate(0, 5.5, 0); const ball = new T.SphereGeometry(4, 32, 24); ball.translate(0, 13, 0); const eye = new T.SphereGeometry(1.7, 24, 16);
+      const w = new T.Mesh(eye, mWhite); w.position.y = 13; mark.add(new T.Mesh(cone, mRed), new T.Mesh(ball, mRed), w); mark.children.forEach((m, i) => m.renderOrder = 5 + i); scene.add(mark); }
     let map = null, houses = null, trees = null;
     function paintTrees(front) {
       if (!trees) return;
@@ -917,6 +922,8 @@ vB=col;`);
     const span = q => Math.max(q.r1, q.rim * 2.2);
     return {
       scene, cam, cur, span, get labels() { return labels; }, info: '',
+      // 選落點時平移地圖,x、z 為落點離地圖原點的公尺數
+      slide(x, z) { U.off.value.set(x, z); for (const o of [houses, trees]) o?.position.set(-x * S, 0, -z * S); },
       pick(x, y) { const r = new T.Raycaster(); r.setFromCamera({ x, y }, cam); const p = r.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3()); return p && Math.hypot(p.x, p.z) < 650 ? [p.x / S, p.z / S] : null; },
       // m:地圖資料、'wait'(載入中)或 null(無法取得)
       build(data, isWater, ringList, m) {
@@ -950,7 +957,7 @@ vB=col;`);
       update(t) {
         const end = t === Infinity, pre = t === -Infinity, sc = cam.aspect < 1 ? 1.35 : 1, e = cur.el, D = cur.dist * sc;
         const sh = t > 0 && t < 1.2 ? (1.2 - t) * 2.2 : 0, sx = sh && sh * Math.sin(t * 71), sy = sh && sh * Math.sin(t * 93);
-        cam.position.set(D * Math.cos(e) * Math.sin(cur.az) + sx, D * Math.sin(e) + sy, D * Math.cos(e) * Math.cos(cur.az)); cam.lookAt(0, 4, 0);
+        cam.position.set(D * Math.cos(e) * Math.sin(cur.az) + sx, D * Math.sin(e) + sy, D * Math.cos(e) * Math.cos(cur.az)); cam.lookAt(0, pre ? 0 : 4, 0); mark.visible = pre; mark.scale.setScalar(cur.dist / 270);
         const k = end ? 1 : clamp(t / (water ? 4.5 : .7)), front = end ? 1e4 : t < 0 ? 0 : t * 46;
         if (this.lk !== k || this.ld !== d) { shapeGround(end && water ? 0 : k); this.lk = k; this.ld = d; }
         if (!end || this.lf !== front || this.lb !== d) { paint(front); paintTrees(front); this.lf = front; this.lb = d; }
@@ -1316,13 +1323,16 @@ vB=col;`);
     const i = CITIES.findIndex(c => Math.hypot(c[1] - s.lat, c[2] - s.lon) < .01); $('city').value = i;
     document.querySelectorAll('#presets button').forEach((b, i) => b.setAttribute('aria-pressed', Object.entries(PRE[i][1]).every(([k, v]) => s[k] === v)));
   }
+  const coord = () => { $('coord').textContent = `${Math.abs(s.lat).toFixed(2)}°${s.lat < 0 ? 'S' : 'N'} ${Math.abs(s.lon).toFixed(2)}°${s.lon < 0 ? 'W' : 'E'}`; };
   function calc() {
-    const land = country(s.lat, s.lon), ci = CITIES.find(c => Math.hypot(c[1] - s.lat, c[2] - s.lon) < .01); water = known && known.lat === s.lat && known.lon === s.lon ? known.water : !land && !(ci && ci[0] !== '太平洋中央');
+    if (real && real !== 'wait' ? Math.hypot(...real.toXZ(s.lat, s.lon)) > 3 * real.X : real === null && !(known && known.lat === s.lat && known.lon === s.lon)) real = 'wait';
+    const off = real && real !== 'wait' ? real.toXZ(s.lat, s.lon) : null, near = off && Math.max(Math.abs(off[0]), Math.abs(off[1])) < real.inner;
+    const land = country(s.lat, s.lon), ci = CITIES.find(c => Math.hypot(c[1] - s.lat, c[2] - s.lon) < .01); water = known && known.lat === s.lat && known.lon === s.lon ? known.water : near ? real.mask(...off, 0) > 200 : !land && !(ci && ci[0] !== '太平洋中央');
     const eta = P.SHAPES[s.shape].eta;
     fall = P.fall({ h: s.h * 1000, m: s.m * 1000, shape: s.shape, ld: s.ld, tumble: s.tum }); hit = P.impact(fall, water ? 'water' : s.soil, eta);
     rings = [[hit.rim, COL.rim, water ? '水面空腔邊緣' : '撞擊坑邊緣'], [hit.r20, COL.r20, water ? '船體嚴重受損' : '鋼筋混凝土建築嚴重損毀'], [hit.r5, COL.r5, water ? '上層結構損毀' : '一般住宅倒塌'], [hit.r1, COL.r1, '玻璃破裂、輕微受損']];
     $('place').textContent = tr(ci ? ci[0] : land || (water ? '海洋' : '陸地'));
-    $('coord').textContent = `${Math.abs(s.lat).toFixed(2)}°${s.lat < 0 ? 'S' : 'N'} ${Math.abs(s.lon).toFixed(2)}°${s.lon < 0 ? 'W' : 'E'}`;
+    coord();
     const z = Math.round(clamp(Math.log2(4e7 * Math.cos(s.lat * Math.PI / 180) / (hit.r1 * 5 + 1)) + 1, 3, 18)); $('osm').href = `https://www.openstreetmap.org/?mlat=${s.lat.toFixed(5)}&mlon=${s.lon.toFixed(5)}#map=${z}/${s.lat.toFixed(5)}/${s.lon.toFixed(5)}`;
     $('soil').disabled = water; $('soilNote').hidden = !water; $('etaT').textContent = Math.round(eta * 100) + '%';
     $('oV').textContent = spd(fall.v); $('oVs').textContent = tr('落地速度,約 {0} 馬赫', sig(fall.v / 340));
@@ -1331,7 +1341,7 @@ vB=col;`);
     const mx = Math.max(...rings.map(r => r[0]));
     $('bars').innerHTML = rings.map(([r, c, t], i) => `<div><span style="--c:${i ? c : '#8f979b'}">${tr(t)}</span><i style="width:${Math.max(.6, r / mx * 100)}%;background:${i ? c : '#8f979b'}"></i><b>${len(r)}</b></div>`).join('');
     const rows = [['落下總時間', time(fall.t)], ['最高速度', spd(fall.vmax)], ['大氣奪走的動能', Math.max(0, (1 - hit.E / (.5 * s.m * 1000 * 2 * 9.80665 * s.h * 1000 / (1 + s.h * 1000 / P.RE))) * 100).toFixed(1) + '%'], ['熔蝕掉的重量', (100 * (1 - fall.m / (s.m * 1000))).toFixed(2) + '%'], ['鼻端最大熱通量', sig(fall.qmax / 1e6) + ' MW/m²'], ['落地動能', sig(hit.E / 1e9) + ' GJ'], ['穿入深度', len(hit.pen)], ['相當地震規模', hit.mag < 0 ? tr('小於 0') : hit.mag.toFixed(1)]];
-    if (real && real !== 'wait' && real.b.total) { const n = [0, 0, 0], unit = tr(real.b.merged ? ' 處' : ' 棟'); for (const r of real.b.dist) if (r < hit.r20) n[0]++; else if (r < hit.r5) n[1]++; else if (r < hit.r1) n[2]++; rows.push(['嚴重損毀的建築', n[0].toLocaleString() + unit], ['倒塌的建築', n[1].toLocaleString() + unit], ['玻璃破裂的建築', n[2].toLocaleString() + unit]); }
+    if (off && Math.hypot(...off) < 1 && real.b.total) { const n = [0, 0, 0], unit = tr(real.b.merged ? ' 處' : ' 棟'); for (const r of real.b.dist) if (r < hit.r20) n[0]++; else if (r < hit.r5) n[1]++; else if (r < hit.r1) n[2]++; rows.push(['嚴重損毀的建築', n[0].toLocaleString() + unit], ['倒塌的建築', n[1].toLocaleString() + unit], ['玻璃破裂的建築', n[2].toLocaleString() + unit]); }
     if (!water) rows.push(['噴出物覆蓋(厚 1 公分)', len(hit.ejecta)]);
     $('more').innerHTML = rows.map(([a, b]) => `<dt>${tr(a)}</dt><dd>${b}</dd>`).join('');
     drawRod(); drawChart(); drawCut(); sync();
@@ -1355,14 +1365,27 @@ vB=col;`);
     }, 350);
   }
   function build() {
-    site.build(hit, water, rings, real);
+    const off = real && real !== 'wait' ? real.toXZ(s.lat, s.lon) : [0, 0];
+    // 還沒換上新落點的地圖就撞擊時,先不畫舊地圖
+    site.build(hit, water, rings, (s.done || anim) && Math.hypot(...off) >= 1 ? 'wait' : real); site.slide(...off);
     $('labels').innerHTML = site.labels.map((l, i) => `<span style="background:${l.c};${i === 3 ? 'color:#15171a' : ''}">${tr(['坑緣', '損毀', water ? '受損' : '倒塌', '玻璃'][i])} ${len(rings[i][0])}</span>`).join('');
   }
+  const touch = matchMedia('(pointer:coarse)').matches;
   function view(v) {
-    s.view = v; $('vGlobe').setAttribute('aria-pressed', v === 'globe'); $('vSite').setAttribute('aria-pressed', v === 'site'); $('vSite').disabled = $('vGlobe').disabled = $('lang').disabled = !!anim; $('vSite').textContent = tr(s.done ? '撞擊現場' : '落點地圖'); $('credit').hidden = !(v === 'site' && real && real !== 'wait');
-    $('hint').textContent = v === 'site' ? site.info + tr(s.done || !real || real === 'wait' ? ',拖曳可環顧' : '。點一下可微調落點') : tr(s.done ? '落點上的圓圈為真實比例,放大也很小。點別處可換落點' : '拖曳旋轉地球,點一下選擇落點');
+    s.view = v; $('vGlobe').setAttribute('aria-pressed', v === 'globe'); $('vSite').setAttribute('aria-pressed', v === 'site'); $('vSite').disabled = $('vGlobe').disabled = $('lang').disabled = !!anim; $('vAim').hidden = !(v === 'site' && s.done); $('vSite').textContent = tr(s.done ? '撞擊現場' : '落點地圖'); $('credit').hidden = !(v === 'site' && real && real !== 'wait');
+    $('hint').textContent = v === 'site' ? site.info + tr(s.done ? ',拖曳可環顧' : touch ? '。拖曳地圖移動落點,雙指可旋轉' : '。拖曳地圖移動落點,右鍵拖曳可旋轉') : tr(s.done ? '落點上的圓圈為真實比例,放大也很小。移動地球可換落點' : '移動地球,讓紅色標記對準落點');
   }
-  function move(lat, lon, go, v = 'globe') { if (real !== null || known) { real = 'wait'; known = null; } s.lat = clamp(lat, -90, 90); s.lon = ((lon + 180) % 360 + 360) % 360 - 180; s.done = false; globe.target(s.lat, s.lon, go); $('go').textContent = tr('投放'); calc(); view(v); }
+  const wrap = lon => ((lon + 180) % 360 + 360) % 360 - 180;
+  const reaim = () => { s.done = false; $('go').textContent = tr('投放'); };
+  function move(lat, lon, go) { s.lat = clamp(lat, -90, 90); s.lon = wrap(lon); known = null; dirty = false; reaim(); globe.target(s.lat, s.lon, go); calc(); view('globe'); }
+  // 拖曳時落點跟著畫面中央走;放開後 settle 才重算並載入地圖
+  let dirty = false;
+  function slide(lat, lon) {
+    s.lat = lat; s.lon = wrap(lon); known = null; dirty = true; if (s.done) { reaim(); view(s.view); }
+    globe.target(s.lat, s.lon, false); coord(); if (s.view === 'site') { globe.cur.lat = s.lat; globe.cur.lon = s.lon; if (real && real !== 'wait') site.slide(...real.toXZ(s.lat, s.lon)); }
+  }
+  const settle = () => { if (dirty) { dirty = false; calc(); view(s.view); } };
+  const pan = (x, z) => { if (Math.abs(s.lat) < 84) { const p = RealMap.frame(s.lat, s.lon).toLatLon(x, z); slide(clamp(p[0], -84.5, 84.5), p[1]); } };
   let raf = 0; const change = o => { if (anim) return; Object.assign(s, o); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { calc(); view(s.view); }); };
 
   // ---------- 投放 ----------
@@ -1371,6 +1394,7 @@ vB=col;`);
   function finish() { anim = null; s.done = true; globe.setDrop(null); lock(false); build(); view('site'); }
   $('go').onclick = () => {
     if (anim) return finish();
+    settle();
     if (innerWidth <= 640) scrollTo({ top: 0 });
     s.done = false; build(); site.cur.az = .6; site.cur.el = .62; site.cur.dist = 270;
     if (calm) return finish();
@@ -1407,25 +1431,30 @@ vB=col;`);
   // ---------- 操作 ----------
   const pt = new Map(); let moved = 0, pinch = 0;
   const cam = () => s.view === 'site' ? site.cur : globe.cur;
-  const turn = (dx, dy) => { if (s.view === 'site') { site.cur.az -= dx * .006; site.cur.el = clamp(site.cur.el + dy * .005, .08, 1.5); } else { globe.stopFly(); const k = .11 * (globe.cur.dist - .95); globe.cur.lon -= dx * k; globe.cur.lat = clamp(globe.cur.lat + dy * k, -85, 85); } };
+  const orbit = (dx, dy) => { site.cur.az -= dx * .006; site.cur.el = clamp(site.cur.el + dy * .005, .08, 1.5); };
+  const turn = (dx, dy) => { globe.stopFly(); const k = .11 * (globe.cur.dist - .95), c = globe.cur; slide(clamp(c.lat + dy * k, -89.9, 89.9), c.lon - dx * k / Math.max(.2, Math.cos(c.lat * Math.PI / 180))); c.lat = s.lat; c.lon = s.lon; };
+  const ground = (x, y) => { const b = cv.getBoundingClientRect(); return site.pick((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2); };
   const zoom = f => { const c = cam(); if (c === globe.cur) globe.stopFly(); c.dist = c === site.cur ? clamp(c.dist * f, 50, 520) : clamp(1 + (c.dist - 1) * f, 1.12, 7); };
-  cv.addEventListener('pointerdown', e => { pt.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); if (pt.size === 1) moved = 0; pinch = 0; });
+  let twist = null, keyT = 0;
+  cv.addEventListener('pointerdown', e => { pt.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); if (pt.size === 1) moved = 0; pinch = 0; twist = null; });
   cv.addEventListener('pointermove', e => {
     const o = pt.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; pt.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pt.size > 1) { const [a, b] = [...pt.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / d); pinch = d; moved = 99; return; }
-    moved += Math.abs(dx) + Math.abs(dy); if (moved > 5 && !anim) turn(dx, dy);
+    if (pt.size > 1) {
+      const [a, b] = [...pt.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), w = Math.atan2(b[1] - a[1], b[0] - a[0]); if (pinch) zoom(pinch / d); pinch = d; moved = 99;
+      if (s.view === 'site' && !anim) { if (twist !== null) site.cur.az += Math.atan2(Math.sin(w - twist), Math.cos(w - twist)); orbit(0, dy / 2); } twist = w; return;
+    }
+    moved += Math.abs(dx) + Math.abs(dy); if (moved <= 5 || anim) return;
+    if (s.view === 'globe') turn(dx, dy);
+    else if (s.done || e.buttons & 2 || e.shiftKey) orbit(dx, dy);
+    else { const p = ground(o[0], o[1]), q = ground(e.clientX, e.clientY); if (p && q) pan(p[0] - q[0], p[1] - q[1]); }
   });
-  cv.addEventListener('pointerup', e => {
-    if (!pt.delete(e.pointerId) || moved > 5 || anim) return;
-    if (s.view === 'globe') { const b = cv.getBoundingClientRect(), p = globe.pick((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); if (p) move(p[0], p[1], false); }
-    else if (!s.done && real && real !== 'wait') { const b = cv.getBoundingClientRect(), p = site.pick((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); if (p) { const [la, lo] = real.toLatLon(...p); globe.cur.lat = clamp(la, -70, 70); globe.cur.lon = lo - 8; move(la, lo, false, 'site'); } }
-  });
-  cv.addEventListener('pointercancel', e => pt.delete(e.pointerId));
+  const up = e => { pt.delete(e.pointerId); pinch = 0; twist = null; if (!pt.size && !anim) settle(); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('contextmenu', e => e.preventDefault());
   // 嵌在部落格裡時,先點過畫面才用滾輪縮放,免得擋住捲動文章
   const framed = window.parent !== window;
   if (framed) cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') cv.blur(); });
   cv.addEventListener('wheel', e => { if (framed && document.activeElement !== cv) return; e.preventDefault(); zoom(Math.exp(clamp(e.deltaY, -100, 100) * .0016)); }, { passive: false });
-  cv.addEventListener('keydown', e => { const m = { ArrowLeft: [30, 0], ArrowRight: [-30, 0], ArrowUp: [0, 30], ArrowDown: [0, -30] }[e.key]; if (m && !anim) { e.preventDefault(); turn(...m); } else if (e.key === '+' || e.key === '=') zoom(.85); else if (e.key === '-') zoom(1.18); });
+  cv.addEventListener('keydown', e => { const m = { ArrowLeft: [30, 0], ArrowRight: [-30, 0], ArrowUp: [0, 30], ArrowDown: [0, -30] }[e.key]; if (m && !anim) { e.preventDefault(); if (s.view === 'globe') turn(...m); else if (s.done || e.shiftKey) orbit(...m); else { const b = cv.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, p = ground(x, y), q = ground(x + m[0], y + m[1]); if (p && q) pan(p[0] - q[0], p[1] - q[1]); } clearTimeout(keyT); keyT = setTimeout(() => !anim && settle(), 250); } else if (e.key === '+' || e.key === '=') zoom(.85); else if (e.key === '-') zoom(1.18); });
 
   function lists() {
     $('shapes').innerHTML = Object.entries(P.SHAPES).map(([k, v]) => `<button data-k="${k}"><svg viewBox="0 0 26 26" width="26" fill="currentColor" aria-hidden="true"><path d="${{ cone: 'M10 2h6v13l-3 9-3-9z', round: 'M10 2h6v19a3 3 0 0 1-6 0z', flat: 'M10 2h6v22h-6z', sphere: 'M13 4a9 9 0 1 0 .01 0z' }[k]}"/></svg>${tr(v.name)}</button>`).join('');
@@ -1442,10 +1471,10 @@ vB=col;`);
   for (const k of ['m', 'h', 'ld']) { const e = $(k + 'N'); e.oninput = () => { const v = parseFloat(e.value); if (v >= +e.min && v <= +e.max) change({ [k]: v }); }; e.onchange = () => { const v = parseFloat(e.value); const n = Number.isFinite(v) ? clamp(v, +e.min, +e.max) : s[k]; e.value = n; change({ [k]: n }); }; }
   $('tum').onchange = e => change({ tum: e.target.checked }); $('soil').onchange = e => change({ soil: e.target.value });
   for (const k of ['lat', 'lon']) $(k + 'N').onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) move(k === 'lat' ? v : s.lat, k === 'lon' ? v : s.lon, true); else sync(); };
-  $('vGlobe').onclick = () => view('globe'); $('vSite').onclick = () => view('site');
+  $('vGlobe').onclick = () => view('globe'); $('vSite').onclick = () => view('site'); $('vAim').onclick = () => { reaim(); calc(); view('site'); };
   const ro = new ResizeObserver(() => { drawRod(); drawChart(); drawCut(); });
 
-  globe.cur.lat = clamp(s.lat, -70, 70); globe.cur.lon = s.lon - 8; globe.target(s.lat, s.lon, false); calc(); view(s.view); ro.observe($('panel')); $('load').remove();
+  globe.cur.lat = clamp(s.lat, -89.9, 89.9); globe.cur.lon = s.lon; globe.target(s.lat, s.lon, false); calc(); view(s.view); ro.observe($('panel')); $('load').remove();
   let last = performance.now(), hold = false;
   const loop = n => { if (!hold) frame(Math.min(.05, (n - last) / 1000), n / 1000); last = n; requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   // 除錯用:停住主迴圈並逐格推進
