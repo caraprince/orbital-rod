@@ -58,6 +58,7 @@ details li{margin-bottom:8px}ul{padding-left:20px;margin:0;font-size:15px}
 #where a{color:#fff}
 #views{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;pointer-events:auto}
 #views button{white-space:nowrap}
+#snd{padding:6px 10px!important}#snd svg{display:block}#snd[aria-pressed=true]{background:#eceeed;color:var(--ink);border-color:var(--line)}#snd .x,#snd.off .w{display:none}#snd.off .x{display:inline}
 #hud{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:clamp(18px,5vw,56px);color:#fff;pointer-events:none;text-align:center;text-shadow:0 0 8px #000,0 0 3px #000}
 #hud b{display:block;font-size:clamp(20px,3.2vw,40px);line-height:1.1;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
 #hint{position:absolute;left:16px;bottom:26px;max-width:calc(100% - 32px);background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px;font-size:15px;pointer-events:none}
@@ -95,7 +96,7 @@ progress{width:220px;accent-color:var(--hot)}
   <div id="labels"></div>
   <div class="top">
    <div id="where" aria-live="polite"><b id="place">台灣</b><span id="coord"></span><br><a id="osm" href="https://www.openstreetmap.org" target="_blank" rel="noopener">看實際地圖</a></div>
-   <div id="views"><button id="lang" lang="en">English</button><button id="vGlobe" aria-pressed="true">地球</button><button id="vSite" aria-pressed="false">撞擊現場</button><button id="vAim" hidden>換落點</button></div>
+   <div id="views"><button id="snd" aria-label="音效" aria-pressed="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="w" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button id="lang" lang="en">English</button><button id="vGlobe" aria-pressed="true">地球</button><button id="vSite" aria-pressed="false">撞擊現場</button><button id="vAim" hidden>換落點</button></div>
   </div>
   <div id="hud" hidden><span>高度<b id="hH"></b></span><span>速度<b id="hV"></b></span><span id="hTl">落下時間<b id="hT"></b></span></div>
   <p id="hint">移動地球,讓紅色標記對準落點</p>
@@ -286,6 +287,9 @@ const I18n = (() => {
     ",拖曳可環顧": ". Drag to look around",
     "。拖曳地圖移動落點,右鍵拖曳可旋轉": ". Drag the map to move the target, right-drag to rotate",
     "。拖曳地圖移動落點,雙指可旋轉": ". Drag the map to move the target, twist with two fingers to rotate",
+    "音效": "Sound",
+    "關閉音效": "Turn sound off",
+    "開啟音效": "Turn sound on",
     "換落點": "Move target",
     "本頁使用 Google Analytics 統計使用人數,以及每次投放的高度、重量與形狀,不記錄落點。": "This page uses Google Analytics to count visitors and to record the altitude, mass and shape of each drop. The target location is not recorded.",
     "落點上的圓圈為真實比例,放大也很小。移動地球可換落點": "Rings on the target are to scale, so they look tiny. Move the globe to change the target",
@@ -985,6 +989,62 @@ vB=col;`);
 
 </script>
 <script>
+// 音效:全部用 Web Audio 即時合成,不需要音檔
+const Sound = (() => {
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), AC = window.AudioContext || window.webkitAudioContext;
+  let on = true, ctx = null, out, noise, air = null, bus = null;
+  try { on = localStorage.getItem('rodSound') !== 'off'; } catch {}
+  function init() {
+    if (ctx || !AC) return !!ctx;
+    ctx = new AC(); out = ctx.createGain(); out.gain.value = on ? .9 : 0;
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .2; out.connect(lim).connect(ctx.destination);
+    noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return true;
+  }
+  const hiss = () => { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; s.loopStart = 0; return s; };
+  const filter = (type, f, Q = .7) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = Q; return b; };
+  // 起音後指數衰減的音量包絡
+  function env(t, peak, attack, decay) { const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + attack + decay); g.connect(bus); return g; }
+  function burst(t, type, f0, f1, peak, attack, decay, Q) { const s = hiss(), b = filter(type, f0, Q); b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + attack + decay); s.connect(b).connect(env(t, peak, attack, decay)); s.start(t, Math.random() * 2); s.stop(t + attack + decay + .05); }
+  function tone(t, type, f0, f1, peak, attack, decay) { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + attack + decay); o.connect(env(t, peak, attack, decay)); o.start(t); o.stop(t + attack + decay + .05); }
+  function stop(fade = .15) {
+    if (!bus) return; const b = bus, a = air; bus = air = null;
+    b.gain.setTargetAtTime(0, ctx.currentTime, fade / 3); setTimeout(() => { a?.src.forEach(s => s.stop()); b.disconnect(); }, fade * 1000 + 200);
+  }
+  return {
+    get on() { return on; },
+    toggle() { on = !on; try { localStorage.setItem('rodSound', on ? 'on' : 'off'); } catch {} if (ctx) out.gain.setTargetAtTime(on ? .9 : 0, ctx.currentTime, .03); return on; },
+    stop,
+    // 投放:釋放機構的悶響,接著是太空中的低沉嗡鳴。要在點擊當下呼叫,瀏覽器才允許出聲
+    release() {
+      if (!init()) return; ctx.resume(); stop(.05); bus = ctx.createGain(); bus.connect(out); const t = ctx.currentTime + .02;
+      tone(t, 'sine', 150, 55, .5, .004, .3); burst(t, 'bandpass', 1900, 700, .35, .002, .12, 3); burst(t + .09, 'highpass', 3500, 2500, .06, .01, .7);
+      const g = ctx.createGain(), wind = hiss(), lp = filter('lowpass', 200, .5), howl = hiss(), bp = filter('bandpass', 400, 5), hg = ctx.createGain(), hum = ctx.createOscillator(), hum2 = ctx.createOscillator(), ug = ctx.createGain();
+      g.gain.value = hg.gain.value = 0; ug.gain.value = 0; ug.gain.setTargetAtTime(.055, t + .3, .8); hum.frequency.value = 82; hum2.frequency.value = 123.6;
+      wind.connect(lp).connect(g).connect(bus); howl.connect(bp).connect(hg).connect(bus); hum.connect(ug); hum2.connect(ug); ug.connect(bus);
+      const src = [wind, howl, hum, hum2]; src.forEach(s => s.start(t)); air = { src, g, lp, hg, bp, hum, hum2, ug };
+    },
+    // 墜落中每格呼叫:h 高度(公尺)、v 速度、rho 空氣密度
+    fall(h, v, rho) {
+      if (!air) return; const t = ctx.currentTime, k = clamp((Math.log10(Math.max(1e-9, .5 * rho * v * v)) - 2) / 5.2), T = .06;
+      air.g.gain.setTargetAtTime(.55 * k ** 2, t, T); air.lp.frequency.setTargetAtTime(180 + 2600 * k ** 2, t, T); air.hg.gain.setTargetAtTime(.4 * k ** 3, t, T); air.bp.frequency.setTargetAtTime(350 + 1500 * k, t, T);
+      air.hum.frequency.setTargetAtTime(82 + v / 220, t, .2); air.hum2.frequency.setTargetAtTime(123.6 + v / 140, t, .2); air.ug.gain.setTargetAtTime(.055 * (1 - k), t, .2);
+    },
+    // 撞擊:tnt 為當量(公噸),越大越低沉、越久;glass 為玻璃破裂的秒數,沒有則為 null
+    impact(tnt, water, glass) {
+      if (!bus) return; const t = ctx.currentTime + .01, z = clamp((Math.log10(Math.max(tnt, .001)) + 2) / 8), L = 3.6 + 5 * z;
+      if (air) { for (const g of [air.g, air.hg, air.ug]) g.gain.setTargetAtTime(0, t, .02); const { src } = air; air = null; src.forEach(s => s.stop(t + .4)); }
+      burst(t, 'highpass', 2500, 900, .5, .001, .09); tone(t, 'sine', 130 - 50 * z, 30 - 8 * z, 1, .004, L * .8); tone(t, 'triangle', 85 - 25 * z, 38, .4, .004, L * .4); burst(t, 'lowpass', 3200 - 1200 * z, 70, 1, .004, L); burst(t + .12, 'lowpass', 220, 50, .7, .3, L * 1.3);
+      if (water) { burst(t + .05, 'bandpass', 900, 2600, .4, .25, 2.6, .6); burst(t + 1.5, 'highpass', 2200, 4200, .16, .5, 2.6); }
+      else for (let i = 0; i < 26; i++) { const u = .5 + Math.random() ** 1.5 * 3; burst(t + u, 'bandpass', 250 + Math.random() * 1100, 180, .22 * (1 - u / 4.5) * Math.random() + .02, .003, .05 + Math.random() * .12, 2); }
+      if (glass !== null) for (let i = 0; i < 34; i++) { const u = glass + Math.random() ** 1.7 * 1.3, f = 2300 + Math.random() * 5200; tone(t + u, 'sine', f, f * .97, .05 * Math.random() + .008, .001, .06 + Math.random() * .3); if (i < 8) burst(t + u, 'highpass', 5000, 6500, .09, .001, .07); }
+    },
+    hidden(h) { if (ctx) h ? ctx.suspend() : ctx.resume(); }
+  };
+})();
+
+</script>
+<script>
 // 使用統計(Google Analytics):只在正式網址啟用,本機試看不會計入;不送出落點座標
 const Stats = (() => {
   const ID = 'G-YQCDZWN4NV', on = location.hostname === 'caraprince.github.io';
@@ -1408,13 +1468,15 @@ const Stats = (() => {
   // ---------- 投放 ----------
   const at = t => { const p = fall.path; let a = 0, b = p.length - 1; while (b - a > 1) { const c = a + b >> 1; p[c].t <= t ? a = c : b = c; } const A = p[a], B = p[b], k = clamp((t - A.t) / (B.t - A.t || 1)); return { t, h: A.h + (B.h - A.h) * k, v: A.v + (B.v - A.v) * k, q: A.q + (B.q - A.q) * k }; };
   const lock = b => { $('go').textContent = tr(b ? '略過動畫' : '再投放一次'); document.querySelectorAll('#panel input,#panel select,#panel button:not(#go)').forEach(e => e.disabled = b); if (!b) $('soil').disabled = water; $('hud').hidden = !b; $('hint').hidden = b; };
-  function finish() { anim = null; s.done = true; globe.setDrop(null); lock(false); build(); view('site'); }
+  function finish() { if (!anim?.hit) Sound.stop(); anim = null; s.done = true; globe.setDrop(null); lock(false); build(); view('site'); }
+  // 震波以每秒 46 單位擴散,玻璃在它掃過一半範圍時碎裂
+  const boom = () => { const n = real && real !== 'wait' ? real.b.dist.some(r => r > hit.rim && r < hit.r1) : real === null && !water; Sound.impact(hit.tnt, water, n ? 1.1 : null); if (anim) anim.hit = true; };
   $('go').onclick = () => {
     if (anim) return finish();
-    settle(); Stats.drop(s);
+    settle(); Stats.drop(s); Sound.release();
     if (innerWidth <= 640) scrollTo({ top: 0 });
     s.done = false; build(); site.cur.az = .6; site.cur.el = .62; site.cur.dist = 270;
-    if (calm) return finish();
+    if (calm) { boom(); return finish(); }
     const split = Math.min(120e3, s.h * 600), t1 = fall.path.find(p => p.h <= split).t;
     chase.setRod(s.shape, s.ld, fall.tumble); globe.stopFly(); anim = { c: 0, t1, A: 4.8, B: 4.2 }; view('globe'); lock(true);
   };
@@ -1428,9 +1490,9 @@ const Stats = (() => {
     let act = s.view === 'site' ? site : globe, lab = act === site, tS = s.done ? Infinity : -Infinity;
     if (anim) {
       anim.c += dt; const { c, A, B, t1 } = anim; lab = false;
-      if (c < A) { const k = c / A, p = at(t1 * k); hud(p); act = globe; globe.setDrop({ alt: p.h / P.RE, h0: s.h * 1000 / P.RE, k }); }
-      else if (c < A + B) { const k = (c - A) / B, p = at(t1 + (fall.t - t1) * k); hud(p); act = chase; chase.update(dt, now, p.h, p.v, p.q); globe.setDrop(null); }
-      else { tS = c - A - B - .45; act = site; hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t }); if (tS > 0) $('hud').hidden = true; site.cur.az += dt * .05; lab = tS > 2.4; if (tS > 6.6) { finish(); tS = Infinity; } }
+      if (c < A) { const k = c / A, p = at(t1 * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = globe; globe.setDrop({ alt: p.h / P.RE, h0: s.h * 1000 / P.RE, k }); }
+      else if (c < A + B) { const k = (c - A) / B, p = at(t1 + (fall.t - t1) * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q); globe.setDrop(null); }
+      else { tS = c - A - B - .45; act = site; if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t }); if (tS > 0) $('hud').hidden = true; site.cur.az += dt * .05; lab = tS > 2.4; if (tS > 6.6) { finish(); tS = Infinity; } }
     }
     if (act === globe) globe.update(dt, now); if (act === site) site.update(tS); $('credit').hidden = act !== site || !real || real === 'wait';
     ren.render(act.scene, act.cam);
@@ -1479,8 +1541,11 @@ const Stats = (() => {
     $('city').innerHTML = `<option value="-1">${tr('自選地點')}</option>` + CITIES.map((c, i) => `<option value="${i}">${tr(c[0])}</option>`).join('');
     document.title = tr('軌道刺針'); $('lang').textContent = I18n.lang === 'en' ? '中文' : 'English'; $('lang').lang = I18n.lang === 'en' ? 'zh-Hant' : 'en';
   }
-  lists();
-  $('lang').onclick = () => { I18n.set(I18n.lang === 'en' ? 'zh' : 'en'); lists(); $('go').textContent = tr(s.done ? '再投放一次' : '投放'); calc(); view(s.view); };
+  const mute = () => { $('snd').setAttribute('aria-pressed', Sound.on); $('snd').title = tr(Sound.on ? '關閉音效' : '開啟音效'); $('snd').classList.toggle('off', !Sound.on); };
+  $('snd').onclick = () => { Sound.toggle(); mute(); };
+  lists(); mute();
+  document.addEventListener('visibilitychange', () => Sound.hidden(document.hidden));
+  $('lang').onclick = () => { I18n.set(I18n.lang === 'en' ? 'zh' : 'en'); lists(); mute(); $('go').textContent = tr(s.done ? '再投放一次' : '投放'); calc(); view(s.view); };
   $('shapes').onclick = e => { const b = e.target.closest('button'); if (b) change({ shape: b.dataset.k }); };
   $('city').onchange = e => { const c = CITIES[e.target.value]; if (c) move(c[1], c[2], true); };
   for (const k of ['m', 'h']) $(k + 'R').oninput = e => change({ [k]: fromS(k, +e.target.value) });
