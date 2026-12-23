@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<!--
+軌道刺針 https://github.com/caraprince/orbital-rod
+以下授權只涵蓋本專案自己的程式碼,第三方素材見 THIRD-PARTY.md
+
+MIT License
+
+Copyright (c) 2026 caraprince
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>軌道刺針</title>
+<meta name="description" content="讓一根金屬棒從太空落下:在 3D 地球儀上選落點,設定高度、材質、重量與形狀,看看撞擊坑與災害範圍。">
+<meta property="og:title" content="軌道刺針">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://caraprince.github.io/orbital-rod/">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light;--metal:#dcdedd;--metal2:#c9cccb;--line:#aeb2b1;--ink:#15171a;--soft:#4c5155;--hot:#d9301a;--night:#07090c;--plate:#15171a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--night);color:var(--ink);font:16px/1.5 "Barlow Semi Condensed","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow:hidden}
+main{height:100%;display:grid;grid-template:minmax(0,1fr) auto/320px minmax(0,1fr)}
+#panel{grid-row:1/3;background:var(--metal);overflow-y:auto;padding:20px 20px 32px}
+#stage{position:relative;overflow:hidden;background:var(--night)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}
+canvas:active{cursor:grabbing}
+h1{font-size:34px;font-weight:900;line-height:1.05;margin:0}
+h2{font-size:17px;font-weight:700;margin:26px 0 8px}
+p{margin:0}
+.lead{color:var(--soft);font-size:15px}
+button,select,input[type=number]{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:#eceeed;border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover{background:#fff}
+button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+:focus-visible{outline:3px solid #2467d6;outline-offset:2px}
+#go{width:100%;min-height:56px;margin-top:20px;background:var(--hot);border-color:var(--hot);color:#fff;font-size:20px;font-weight:700}
+#go:hover{background:#b92512}#go:disabled{background:#8b8f8e;border-color:#8b8f8e;cursor:default}
+.f{margin-top:14px}
+.f>div{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.f label{font-weight:500}
+.f .u{display:flex;align-items:center;gap:6px;color:var(--soft)}
+input[type=number]{width:104px;min-height:40px;border:1px solid var(--line);border-radius:6px;background:#f5f6f6;padding:4px 8px;text-align:right;font-weight:600;color:var(--ink)}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--hot)}
+select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px;background:#f5f6f6;padding:4px 8px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.seg button{padding:6px 2px;font-size:15px}
+.seg svg{display:block;margin:0 auto 2px;height:26px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:8px}
+.chk input{width:22px;height:22px;accent-color:var(--hot);flex:none}
+#rod,#chart,#cut{display:block;width:100%;background:var(--metal2);border-radius:6px}
+#rod{height:104px;margin-top:10px}#chart{height:180px}#cut{height:210px}
+svg text{font:500 13px "Barlow Semi Condensed","Noto Sans TC",sans-serif;fill:var(--ink)}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;row-gap:0}
+dt,dd{margin:0;padding:7px 0;border-bottom:1px solid var(--line)}
+dd{text-align:right;font-weight:600}dt{color:var(--soft)}
+details{margin-top:24px}summary{min-height:44px;font-weight:700;cursor:pointer;padding-top:10px}
+details li{margin-bottom:8px}ul{padding-left:20px;margin:0;font-size:15px}
+.top{position:absolute;left:16px;right:16px;top:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+#where{background:#07090ccc;color:#fff;padding:8px 14px;border-radius:6px;pointer-events:auto}
+#where b{font-size:20px;display:block;line-height:1.25}
+#where a{color:#fff}
+#views{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;pointer-events:auto}
+#views button{white-space:nowrap}
+#snd{padding:6px 10px!important}#snd svg{display:block}#snd[aria-pressed=true]{background:#eceeed;color:var(--ink);border-color:var(--line)}#snd .x,#snd.off .w{display:none}#snd.off .x{display:inline}
+#hud{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:clamp(18px,5vw,56px);color:#fff;pointer-events:none;text-align:center;text-shadow:0 0 8px #000,0 0 3px #000}
+#hud b{display:block;font-size:clamp(20px,3.2vw,40px);line-height:1.1;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+#hint{position:absolute;left:16px;bottom:26px;max-width:calc(100% - 32px);background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px;font-size:15px;pointer-events:none}
+#scope{position:absolute;right:14px;bottom:30px;width:var(--sc,200px);height:var(--sc,200px);border-radius:50%;overflow:hidden;background:#d5d0c5;box-shadow:0 2px 14px #000a;pointer-events:none}#scope canvas,#scope svg{position:absolute;inset:0;width:100%;height:100%}#lensT{position:absolute;inset:26% 0 auto;text-align:center;font-weight:500}#scope .sb{font-size:12px;font-weight:600;paint-order:stroke;stroke:#fffd;stroke-width:3px}
+#scope:not([hidden])~#hint{max-width:calc(100% - var(--sc,200px) - 46px)}
+#credit{position:absolute;right:0;bottom:0;background:#07090ccc;color:#fff;font-size:12px;padding:1px 8px}#credit a{color:#fff}
+#labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#labels span{position:absolute;left:0;top:0;background:var(--ink);color:#fff;font-size:14px;line-height:1.3;padding:3px 8px;border-radius:4px;white-space:nowrap;will-change:transform}
+#out{background:var(--plate);color:#fff;padding:14px 20px 16px;display:grid;gap:12px}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.nums b{display:block;font-size:clamp(22px,2.7vw,36px);line-height:1.1;font-weight:600;white-space:nowrap}
+.nums span{color:#b9bfc3;font-size:14px}
+#bars{display:grid;gap:4px}
+#bars div{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 5.5em;gap:12px;align-items:center;font-size:15px}
+#bars i{display:block;height:10px;border-radius:2px}
+#bars b{text-align:right;font-weight:600}
+#load{position:absolute;inset:0;display:grid;place-content:center;color:#fff;text-align:center;background:var(--night);gap:8px;padding:20px}
+progress{width:220px;accent-color:var(--hot)}
+@media(max-width:1000px){main{grid-template-columns:288px minmax(0,1fr)}#panel{padding-inline:16px}.nums{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}#bars div{grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.6em}}
+@media(max-width:640px){
+ body{overflow:auto}
+ main{height:auto;display:flex;flex-direction:column;padding-bottom:80px;background:var(--metal)}
+ #out{order:1}#panel{order:2;overflow:visible}
+ #go{position:fixed;left:16px;right:16px;bottom:12px;width:auto;margin:0;z-index:3}
+ #stage{height:58vh;min-height:340px;position:sticky;top:0;z-index:1}
+ #out{padding-inline:16px}#hint{left:10px;bottom:26px}
+ .top{left:10px;right:10px;top:10px}#where{padding:6px 10px;font-size:14px}#where b{font-size:17px}
+ #views button{padding:6px 9px;font-size:15px}
+ #bars div{grid-template-columns:minmax(0,1fr) 5em}#bars i{display:none}#bars span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;background:var(--c);margin-right:8px}
+}
+</style>
+</head>
+<body>
+<main>
+ <section id="stage" aria-label="模擬畫面">
+  <canvas id="cv" tabindex="0" aria-label="3D 地球儀。落點固定在畫面中央,拖曳或按方向鍵移動。"></canvas>
+  <div id="labels"></div>
+  <div class="top">
+   <div id="where" aria-live="polite"><b id="place">台灣</b><span id="coord"></span><br><a id="osm" href="https://www.openstreetmap.org" target="_blank" rel="noopener">看實際地圖</a></div>
+   <div id="views"><button id="snd" aria-label="音效" aria-pressed="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="w" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button id="lang" lang="en">English</button><button id="vGlobe" aria-pressed="true">地球</button><button id="vSite" aria-pressed="false">撞擊現場</button><button id="vAim" hidden>換落點</button></div>
+  </div>
+  <div id="scope" role="img" aria-label="瞄準鏡:落點的最大倍率地圖" hidden><canvas id="lens"></canvas><span id="lensT"></span>
+   <svg viewBox="0 0 230 230" aria-hidden="true"><circle cx="115" cy="115" r="110" fill="none" stroke="#15171a" stroke-width="10"/><circle cx="115" cy="115" r="104.5" fill="none" stroke="#c9cccb" stroke-width="1.5"/><path d="M115 8v88M115 134v88M8 115h88M134 115h88" stroke="#d9301a" stroke-width="1.6"/><circle cx="115" cy="115" r="2.6" fill="#d9301a"/><path d="M80 203v5h71.9v-5" fill="none" stroke="#15171a" stroke-width="2"/><text x="116" y="201" text-anchor="middle" class="sb">100 公尺</text></svg></div>
+  <div id="hud" hidden><span>高度<b id="hH"></b></span><span>速度<b id="hV"></b></span><span id="hTl">落下時間<b id="hT"></b></span></div>
+  <p id="hint">移動地球,讓紅色標記對準落點</p>
+  <p id="credit" hidden><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> 資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
+  <div id="load"><p id="loadT">正在載入地球影像</p><progress id="loadP" max="100" value="0"></progress></div>
+ </section>
+ <section id="panel" aria-label="設定">
+  <h1>軌道刺針</h1>
+  <button id="go">投放</button>
+  <h2>範例</h2>
+  <div class="two" id="presets"></div>
+  <h2>金屬棒</h2>
+  <div class="seg" id="shapes"></div>
+  <svg id="rod" role="img" aria-label="金屬棒與真人大小比較"></svg>
+  <div class="f"><label for="mat">材質</label><select id="mat"></select><p id="matNote" class="lead" style="margin-top:6px"></p></div>
+  <div class="f"><div><label for="mN">重量</label><span class="u"><input type="number" id="mN" min="0.1" max="100000" step="any">公噸</span></div><input type="range" id="mR" min="0" max="1000" aria-label="重量滑桿"></div>
+  <div class="f" id="ldBox"><div><label for="ldN">細長比(長度 ÷ 直徑)</label><span class="u"><input type="number" id="ldN" min="2" max="40" step="any"></span></div><input type="range" id="ldR" min="2" max="40" step="1" aria-label="細長比滑桿"></div>
+  <label class="chk" id="tumBox"><input type="checkbox" id="tum">落下時失控翻滾</label>
+  <h2>投放與落點</h2>
+  <div class="f"><div><label for="hN">高度</label><span class="u"><input type="number" id="hN" min="100" max="40000" step="any">公里</span></div><input type="range" id="hR" min="0" max="1000" aria-label="高度滑桿"></div>
+  <div class="f"><label for="city">前往地點</label><select id="city"></select></div>
+  <div class="two f"><label>緯度<input type="number" id="latN" min="-90" max="90" step="any" style="width:100%"></label><label>經度<input type="number" id="lonN" min="-180" max="180" step="any" style="width:100%"></label></div>
+  <div class="f"><label for="soil">地面材質</label><select id="soil"><option value="soft">軟岩、硬土</option><option value="soil">乾土</option><option value="hard">硬岩</option></select><p id="soilNote" class="lead" hidden>落點在海上,自動使用海水。</p></div>
+  <h2 id="chartT">落下過程的速度</h2>
+  <svg id="chart" role="img" aria-labelledby="chartT"></svg>
+  <h2 id="cutT">撞擊坑剖面</h2>
+  <svg id="cut" role="img" aria-labelledby="cutT"></svg>
+  <h2>詳細數據</h2>
+  <dl id="more"></dl>
+  <details><summary>模型假設與限制</summary>
+   <ul>
+    <li>金屬棒從靜止開始垂直落下。真正的衛星以每秒約 7.7 公里橫向飛行,單純放手並不會直直掉下來。</li>
+    <li>大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。</li>
+    <li>各材質只差在密度、熔點與熔化所需的熱,採概略值。模型不計算棒子在空中彎曲或碎裂,也不計算金屬燃燒,所以鉛、金這類軟金屬和貧鈾的威力可能高估。</li>
+    <li>撞擊坑採 Holsapple 縮放律,把棒子當成等重的球體。細長棒實際上會挖出更窄更深的坑。</li>
+    <li>震波採 Collins 等人 (2005) 的 1 千噸曲線。多少能量會進入空氣並沒有定論,這裡依形狀假設為 <b id="etaT"></b>,災害半徑可能差到兩倍。</li>
+    <li>撞擊現場的街道、建築、水域和綠地來自 OpenStreetMap。各地收錄的完整程度不同,沒有高度資料的建築以 5 公尺顯示,樹木位置為示意,地面當作平地。</li>
+    <li>建築受損只看離落點的距離,不分構造與遮蔽,大型建築整棟套用同一種程度,也不估算傷亡。地圖無法載入時改用示意街區。</li>
+    <li>現場動畫為慢動作,煙塵只是視覺效果。</li>
+   </ul>
+   <p class="lead" style="margin-top:12px">公式來源:<a href="https://impact.ese.ic.ac.uk/ImpactEarth/ImpactEffects/effects.pdf">Collins 等人 (2005)</a>、<a href="https://arxiv.org/pdf/2203.07476">Holsapple 縮放律與材料常數</a>。地球影像:NASA Blue Marble。國界:Natural Earth。現場地圖:<a href="https://openfreemap.org">OpenFreeMap</a> © OpenMapTiles,資料 © OpenStreetMap 貢獻者。</p>
+   <p class="lead" style="margin-top:12px">本頁使用 Google Analytics 統計使用人數,以及每次投放的高度、重量與形狀,不記錄落點。</p>
+   <p class="lead" style="margin-top:12px">程式碼以 MIT 授權開源,© 2026 caraprince。<a href="https://github.com/caraprince/orbital-rod" target="_blank" rel="noopener">原始碼與授權</a></p>
+  </details>
+ </section>
+ <section id="out" aria-label="災害範圍">
+  <div class="nums"><div><b id="oV"></b><span id="oVs"></span></div><div><b id="oE"></b><span id="oEs"></span></div><div><b id="oC"></b><span id="oCs">撞擊坑直徑</span></div><div><b id="oA"></b><span>玻璃破裂範圍面積</span></div></div>
+  <div id="bars"></div>
+ </section>
+</main>
+<script src="three.min.js"></script>
+<script src="i18n.js"></script>
+<script src="physics.js"></script>
+<script src="map.js"></script>
+<script src="scenes.js"></script>
+<script src="sound.js"></script>
+<script src="stats.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

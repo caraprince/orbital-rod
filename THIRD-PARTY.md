@@ -5,7 +5,7 @@
 - 地球影像：NASA Blue Marble。
 - 國界：[Natural Earth](https://www.naturalearthdata.com/)。
 - 撞擊現場地圖：執行時從 [OpenFreeMap](https://openfreemap.org) 載入，© [OpenMapTiles](https://www.openmaptiles.org/)，資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。使用時必須保留畫面上的來源標示。
-- 3D 繪圖：[three.js](https://threejs.org/)，內嵌在 `index.html`，授權全文如下。
+- 3D 繪圖：[three.js](https://threejs.org/)，內嵌在 `index.html`，另有 `src/three.min.js`，授權全文如下。
 
 ```
 MIT License

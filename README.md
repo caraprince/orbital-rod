@@ -6,6 +6,27 @@
 
 地球影像：NASA Blue Marble。國界：Natural Earth。撞擊現場地圖：[OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/)，資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。3D 繪圖：[three.js](https://threejs.org/)（MIT 授權）。
 
+## 修改
+
+原始檔在 `src/`，根目錄的 `index.html` 是合成後的成品，請不要直接改它。
+
+1. 修改 `src/` 裡的檔案。
+2. 在 `src/` 執行 `python -m http.server`，打開 http://localhost:8000 試看。
+3. 執行 `python src/build.py`，合成新的 `index.html`（只需要 Python 3，不用裝套件）。
+
+| 檔案 | 內容 |
+|---|---|
+| `index.html` | 版面與樣式 |
+| `app.js` | 介面、狀態與投放流程 |
+| `physics.js` | 落下、撞擊坑與震波的計算，以及各種金屬的數值 |
+| `scenes.js` | 地球儀、墜落與撞擊現場的 3D 畫面 |
+| `map.js` | 讀取線上地圖 |
+| `i18n.js` | 英文翻譯，以原始碼裡的中文當鍵 |
+| `sound.js` | 即時合成的音效 |
+| `stats.js` | Google Analytics，只在本站網址啟用；架自己的版本時請換成自己的 ID 和網址 |
+| `world.json`、`earth.jpg`、`relief.jpg` | 國界與地球影像 |
+| `three.min.js` | three.js r149 |
+
 ## 授權
 
 程式碼以 [MIT 授權](LICENSE)開源，© 2026 caraprince。任何人都可以使用、修改和散布，但要保留著作權與授權聲明。地圖、影像與 three.js 依各自的條款，見 [THIRD-PARTY.md](THIRD-PARTY.md)。

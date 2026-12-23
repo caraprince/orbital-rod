@@ -1,0 +1,234 @@
+// 線上地圖:讀取 OpenFreeMap 向量圖磚(OpenStreetMap 資料),整理成地面貼圖、建築外形與樹林位置
+const RealMap = (() => {
+  const JSON_URL = 'https://tiles.openfreemap.org/planet', EARTH = 40075016.686, MAXZ = 14;
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), rad = Math.PI / 180;
+  const LAYERS = new Set(['landcover', 'landuse', 'park', 'water', 'waterway', 'aeroway', 'transportation', 'building', 'transportation_name', 'poi']);
+
+  // ---------- 向量圖磚解碼(Mapbox Vector Tile 2.1) ----------
+  function reader(buf) {
+    let p = 0; const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength), td = new TextDecoder();
+    const r = {
+      get more() { return p < buf.length; },
+      varint() { let x = 0, m = 1, b; do { b = buf[p++]; x += (b & 127) * m; m *= 128; } while (b > 127); return x; },
+      sub() { const n = r.varint(), a = p; p += n; return buf.subarray(a, p); },
+      str() { return td.decode(r.sub()); },
+      float() { p += 4; return dv.getFloat32(p - 4, true); }, double() { p += 8; return dv.getFloat64(p - 8, true); },
+      skip(w) { if (w === 0) r.varint(); else if (w === 1) p += 8; else if (w === 2) r.sub(); else p += 4; },
+      each(f) { while (p < buf.length) { const k = r.varint(), w = k & 7; if (!f(k >> 3, w)) r.skip(w); } }
+    };
+    return r;
+  }
+  const zig = n => n % 2 ? -(n + 1) / 2 : n / 2;
+  function value(buf) {
+    const r = reader(buf); let v = null;
+    r.each(f => { if (f === 1) v = r.str(); else if (f === 2) v = r.float(); else if (f === 3) v = r.double(); else if (f === 4 || f === 5) v = r.varint(); else if (f === 6) v = zig(r.varint()); else if (f === 7) v = !!r.varint(); else return false; return true; });
+    return v;
+  }
+  function geometry(buf) {
+    const r = reader(buf), out = []; let x = 0, y = 0, cur = null;
+    while (r.more) {
+      const c = r.varint(), op = c & 7;
+      if (op === 7) continue;
+      for (let n = c >> 3; n > 0; n--) { x += zig(r.varint()); y += zig(r.varint()); if (op === 1) out.push(cur = []); cur.push(x, y); }
+    }
+    return out;
+  }
+  function decode(buf) {
+    const tile = {}, top = reader(buf);
+    top.each(f => {
+      if (f !== 3) return false;
+      const L = { extent: 4096, f: [] }, keys = [], vals = [], raw = [], r = reader(top.sub()); let name = '';
+      r.each(f => { if (f === 1) name = r.str(); else if (f === 2) raw.push(r.sub()); else if (f === 3) keys.push(r.str()); else if (f === 4) vals.push(value(r.sub())); else if (f === 5) L.extent = r.varint(); else return false; return true; });
+      if (LAYERS.has(name)) {
+        for (const b of raw) {
+          const q = reader(b), o = { type: 0, p: {}, g: [] };
+          q.each(f => { if (f === 2) { const t = reader(q.sub()), n = []; while (t.more) n.push(t.varint()); for (let i = 0; i + 1 < n.length; i += 2) o.p[keys[n[i]]] = vals[n[i + 1]]; } else if (f === 3) o.type = q.varint(); else if (f === 4) o.g = geometry(q.sub()); else return false; return true; });
+          L.f.push(o);
+        }
+        tile[name] = L;
+      }
+      return true;
+    });
+    return tile;
+  }
+
+  // ---------- 下載 ----------
+  let meta = null; const cache = new Map();
+  const get = async url => { const r = await fetch(url, { signal: AbortSignal.timeout(20000) }); if (r.status === 404 || r.status === 204) return null; if (!r.ok) throw Error(url + ' ' + r.status); return r; };
+  const template = () => meta ||= get(JSON_URL).then(r => r.json()).then(j => j.tiles[0]).catch(e => { meta = null; throw e; });
+  function tile(z, x, y) {
+    const n = 2 ** z; if (y < 0 || y >= n) return Promise.resolve({}); x = ((x % n) + n) % n;
+    const k = `${z}/${x}/${y}`; let p = cache.get(k);
+    if (p) cache.delete(k);
+    else {
+      p = template().then(t => get(t.replace('{z}', z).replace('{x}', x).replace('{y}', y))).then(async r => r ? decode(new Uint8Array(await r.arrayBuffer())) : {});
+      p.catch(() => cache.delete(k));
+    }
+    cache.set(k, p); while (cache.size > 90) cache.delete(cache.keys().next().value);
+    return p;
+  }
+
+  // 以落點為原點的公尺座標:x 向東、z 向南
+  function frame(lat, lon) {
+    const s = Math.sin(lat * rad), wx = lon / 360 + .5, wy = .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI), M = EARTH * Math.cos(lat * rad);
+    return {
+      size: z => M / 2 ** z,
+      // 涵蓋半徑 R 公尺的圖磚;每塊附上「圖磚單位 → 公尺」的換算
+      cover(z, R) {
+        const n = 2 ** z, out = [], a = R / M;
+        for (let x = Math.floor((wx - a) * n); x <= Math.floor((wx + a) * n); x++) for (let y = Math.floor((wy - a) * n); y <= Math.floor((wy + a) * n); y++) out.push({ z, x, y, ox: (x / n - wx) * M, oz: (y / n - wy) * M, w: M / n });
+        return out;
+      },
+      toXZ(la, lo) { const t = Math.sin(la * rad); let u = lo / 360 + .5 - wx; u -= Math.round(u); return [u * M, (.5 - Math.log((1 + t) / (1 - t)) / (4 * Math.PI) - wy) * M]; },
+      toLatLon: (x, z) => [Math.atan(Math.sinh(Math.PI * (1 - 2 * (wy + z / M)))) / rad, (wx + x / M - .5) * 360]
+    };
+  }
+
+  // ---------- 地面貼圖 ----------
+  const COVER = { wood: '#86a070', grass: '#a8bc88', farmland: '#c9c698', wetland: '#93ad95', sand: '#e0d3ae', ice: '#f2f6f8', rock: '#aaa49a' };
+  const USE = { residential: '#cdc7bb', commercial: '#d0c5bb', retail: '#d0c5bb', industrial: '#c3c0bd', cemetery: '#a9b894', school: '#d3ccb4', university: '#d3ccb4', college: '#d3ccb4', kindergarten: '#d3ccb4', hospital: '#d6c5c0', stadium: '#a9bf8d', pitch: '#93b37c', playground: '#b4c196', track: '#c48f72', railway: '#b8b1a8', quarry: '#b3a893', military: '#c2bda6' };
+  const ROAD = { motorway: 22, trunk: 18, primary: 15, secondary: 12, tertiary: 9, minor: 6, service: 4, busway: 7, raceway: 10, rail: 4, transit: 4 };
+  const BASE = '#cfc9bd', WATER = '#5f93aa', ASPHALT = '#8b8b89';
+  function canvas(px) { const c = document.createElement('canvas'); c.width = c.height = px; return c; }
+  // paint(g, polygons, lines):逐圖磚套用相同的座標轉換
+  function draw(px, half, tiles, bg, steps) {
+    const c = canvas(px), g = c.getContext('2d', { willReadFrequently: px < 1024 }), k = px / (2 * half); g.fillStyle = bg; g.fillRect(0, 0, px, px); g.lineCap = g.lineJoin = 'round';
+    for (const [layer, style] of steps) for (const { t, d } of tiles) {
+      const L = d[layer]; if (!L) continue; const s = t.w / L.extent * k, ox = (t.ox + half) * k, oy = (t.oz + half) * k;
+      for (const f of L.f) {
+        const st = style(f); if (!st || f.type === 1) continue;
+        g.beginPath();
+        for (const r of f.g) { for (let i = 0; i < r.length; i += 2) g[i ? 'lineTo' : 'moveTo'](r[i] * s + ox, r[i + 1] * s + oy); if (f.type === 3) g.closePath(); }
+        if (f.type === 3) { g.fillStyle = st.c; g.fill('evenodd'); if (st.e) { g.strokeStyle = st.e; g.lineWidth = 1; g.stroke(); } } else if (st.w) { g.strokeStyle = st.c; g.lineWidth = Math.max(st.min ?? .7, st.w * k); g.stroke(); }
+      }
+    }
+    return c;
+  }
+  const poly = f => c => f.type === 3 && c ? { c } : null;
+  const wet = f => f.p.brunnel !== 'tunnel';
+  const STEPS = [
+    ['landuse', f => poly(f)(USE[f.p.class])], ['landcover', f => poly(f)(COVER[f.p.class])],
+    ['water', f => wet(f) && poly(f)(WATER)], ['waterway', f => wet(f) && { c: WATER, w: f.p.class === 'river' ? 14 : 4 }],
+    ['aeroway', f => f.type === 3 ? { c: '#b5b4b0' } : { c: '#8f8f8d', w: f.p.class === 'runway' ? 45 : 18 }],
+    ['transportation', f => { const w = ROAD[f.p.class]; return w && f.p.brunnel !== 'tunnel' && f.type === 2 ? { c: /rail|transit/.test(f.p.class) ? '#6f655d' : ASPHALT, w: f.p.ramp ? 6 : w, min: w > 9 ? 1 : .4 } : null; }]
+  ];
+  // 紅:水域(海或湖)、綠:樹林、藍:草地公園
+  const MASK = [['landcover', f => poly(f)({ wood: '#00ff00', grass: '#0000ff' }[f.p.class])], ['water', f => wet(f) && poly(f)(/river|stream|canal|swimming/.test(f.p.class) ? '#7f0000' : '#ff0000')], ['transportation', f => ROAD[f.p.class] ? { c: '#000', w: ROAD[f.p.class] + 5 } : null], ['building', f => ({ c: '#000' })]];
+
+  // ---------- 建築 ----------
+  const areaOf = r => { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; return a / 2; };
+  const MAXV = matchMedia('(pointer:coarse)').matches ? 260000 : 700000;
+  // 落點到外牆的最短距離;落點在建築內為 0
+  function edge(r) {
+    let best = Infinity, inside = false;
+    r.forEach((a, i) => {
+      const b = r[(i + 1) % r.length], dx = b.x - a.x, dy = b.y - a.y, t = clamp(-(a.x * dx + a.y * dy) / (dx * dx + dy * dy || 1), 0, 1);
+      best = Math.min(best, Math.hypot(a.x + dx * t, a.y + dy * t)); if ((a.y > 0) !== (b.y > 0) && 0 < dx * -a.y / dy + a.x) inside = !inside;
+    });
+    return inside ? 0 : best;
+  }
+  function buildings(tiles, R) {
+    let list = [];
+    for (const { t, d } of tiles) {
+      const L = d.building; if (!L) continue; const k = t.w / L.extent;
+      for (const f of L.f) {
+        if (f.type !== 3 || f.p.hide_3d) continue; let cur = null;
+        for (const r of f.g) {
+          const a = areaOf(r); if (!a) continue;
+          if (a < 0) { cur?.h.push(r); continue; }
+          let cx = 0, cy = 0, n = r.length / 2; for (let i = 0; i < r.length; i += 2) { cx += r[i] / n; cy += r[i + 1] / n; }
+          // 跨圖磚的重複建築只留中心所在的那一塊
+          if (cx < 0 || cy < 0 || cx >= L.extent || cy >= L.extent) { cur = null; continue; }
+          cx = cx * k + t.ox; cy = cy * k + t.oz; if (Math.hypot(cx, cy) > R) { cur = null; continue; }
+          list.push(cur = { r, h: [], k, t, cx, cy, a: a * k * k, top: Math.max(2.5, +f.p.render_height || 5), bot: +f.p.render_min_height || 0 });
+        }
+      }
+    }
+    const total = list.length; let nv = 0; const size = b => b.r.length + b.h.reduce((a, h) => a + h.length, 0);
+    for (const b of list) nv += size(b);
+    if (nv > MAXV) { list.sort((a, b) => b.a - a.a); nv = 0; let i = 0; while (i < list.length && nv + size(list[i]) <= MAXV) nv += size(list[i++]); list.length = i; }
+    const pos = new Float32Array(nv * 3), cen = new Float32Array(nv * 4), idx = [], stat = new Float32Array(list.length); let v = 0;
+    list.forEach((b, bi) => {
+      const V = r => { const o = []; for (let i = 0; i < r.length; i += 2) o.push(new THREE.Vector2(r[i] * b.k + b.t.ox, r[i + 1] * b.k + b.t.oz)); return o; };
+      const rings = [V(b.r), ...b.h.map(V)], n = rings.reduce((a, r) => a + r.length, 0), tone = ((bi * 7919) % 101) / 100; dist = (edge(rings[0]) + Math.hypot(b.cx, b.cy)) / 2; stat[bi] = dist;
+      let q = v;
+      for (const r of rings) {
+        const m = r.length;
+        r.forEach((p, i) => {
+          for (const [o, y] of [[0, b.bot], [n, b.top]]) { const e = (q + i + o) * 3; pos[e] = p.x; pos[e + 1] = y; pos[e + 2] = p.y; const c = (q + i + o) * 4; cen[c] = b.cx; cen[c + 1] = b.cy; cen[c + 2] = tone; cen[c + 3] = dist; }
+          const a = q + i, c = q + (i + 1) % m; idx.push(a, a + n, c, c, a + n, c + n);
+        });
+        q += m;
+      }
+      for (const [a, c, e] of THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1))) idx.push(v + n + a, v + n + c, v + n + e);
+      v += 2 * n;
+    });
+    return { pos, cen, idx: new Uint32Array(idx), dist: stat, total };
+  }
+
+  // ---------- 瞄準鏡 ----------
+  // 以最高倍率的圖磚畫一張正上方俯視圖,範圍比鏡面大,小幅移動時不用重畫
+  const LENS = 600, LPX = 1800;
+  async function scope(lat, lon) {
+    if (Math.abs(lat) > 84) return null;
+    const F = frame(lat, lon), tiles = await Promise.all(F.cover(MAXZ, LENS).map(async t => ({ t, d: await tile(MAXZ, t.x, t.y) })));
+    if (!tiles.some(o => Object.keys(o.d).length)) return null;
+    const c = draw(LPX, LENS, tiles, BASE, [...STEPS, ['building', f => f.type === 3 ? { c: '#f1ebdf', e: '#a39c90' } : null]]), roads = [], pois = [];
+    for (const { t, d } of tiles) for (const [layer, list] of [['transportation_name', roads], ['poi', pois]]) for (const f of d[layer]?.f || []) {
+      if (!f.p.name || (layer === 'poi' ? f.type !== 1 || f.p.rank > 40 : f.type !== 2 || /path|track|rail/.test(f.p.class))) continue;
+      const k = t.w / d[layer].extent, g = f.g.map(r => r.map((v, i) => v * k + (i % 2 ? t.oz : t.ox))).filter(r => Math.hypot(r[0], r[1]) < 2600);
+      if (g.length) list.push({ zh: f.p['name:zh-Hant'] || f.p.name, en: f.p['name:en'] || f.p['name:latin'] || f.p.name, g, rank: f.p.rank || 0 });
+    }
+    pois.sort((a, b) => a.rank - b.rank);
+    return { c, roads, pois, half: LENS, toXZ: F.toXZ };
+  }
+  // 把地圖畫進圓形鏡面。half:鏡面半徑對應的公尺數;[ox, oz]:落點離地圖中心的公尺數
+  function drawScope(cv, m, ox, oz, half, circles, lang) {
+    const g = cv.getContext('2d'), n = cv.width, k = n / (2 * half), q = LPX / (2 * m.half), u = n / 230;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = BASE; g.fillRect(0, 0, n, n); g.imageSmoothingQuality = 'high';
+    g.drawImage(m.c, (ox - half + m.half) * q, (oz - half + m.half) * q, 2 * half * q, 2 * half * q, 0, 0, n, n);
+    g.lineWidth = 1.6 * u; for (const [r, c] of circles) if (r < half * 1.1) { g.strokeStyle = c; g.beginPath(); g.arc(n / 2, n / 2, Math.max(2 * u, r * k), 0, 7); g.stroke(); }
+    const boxes = [[n / 2 - 14 * u, n / 2 - 14 * u, n / 2 + 14 * u, n / 2 + 14 * u], [76 * u, 186 * u, 156 * u, 212 * u]], seen = new Set(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const put = (text, x, y, a, size, color) => {
+      g.font = `600 ${size * u}px "Barlow Semi Condensed","Noto Sans TC","Microsoft JhengHei",sans-serif`; const w = g.measureText(text).width / 2 + 2 * u, h = size * u * .6, bw = Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a)), bh = Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a));
+      const b = [x - bw, y - bh, x + bw, y + bh]; if (Math.hypot(Math.abs(x - n / 2) + bw, Math.abs(y - n / 2) + bh) > n * .5 || boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) return false;
+      boxes.push(b); seen.add(text); g.save(); g.translate(x, y); g.rotate(a); g.lineWidth = 3 * u; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(text, 0, 0); g.fillStyle = color; g.fillText(text, 0, 0); g.restore(); return true;
+    };
+    for (const r of m.roads) {
+      const text = r[lang]; if (seen.has(text)) continue; const spots = [];
+      for (const l of r.g) for (let i = 0; i + 3 < l.length; i += 2) {
+        const len = Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]); let a = Math.atan2(l[i + 3] - l[i + 1], l[i + 2] - l[i]); if (Math.abs(a) > Math.PI / 2) a -= Math.sign(a) * Math.PI;
+        for (let s = 0; s <= len; s += 25) { const x = l[i] + (l[i + 2] - l[i]) * s / (len || 1) - ox, z = l[i + 1] + (l[i + 3] - l[i + 1]) * s / (len || 1) - oz, D = Math.hypot(x, z); if (D < half * .85) spots.push([D, x, z, a]); }
+      }
+      spots.sort((a, b) => a[0] - b[0]); for (const p of spots) if (put(text, n / 2 + p[1] * k, n / 2 + p[2] * k, p[3], 11, '#4a4a48')) break;
+    }
+    let left = 5; for (const p of m.pois) { if (!left) break; const text = p[lang]; if (text.length > 22 || seen.has(text)) continue; if (put(text, n / 2 + (p.g[0][0] - ox) * k, n / 2 + (p.g[0][1] - oz) * k, 0, 11, '#7a2f1d')) left--; }
+  }
+
+  // X:場景 100 單位所代表的公尺數
+  async function load(lat, lon, X) {
+    if (Math.abs(lat) > 84) return null;
+    const F = frame(lat, lon), inner = 2 * X, outer = 7 * X, zf = (R, n) => clamp(Math.floor(Math.log2(F.size(0) * n / (2 * R))), 0, MAXZ);
+    const zi = zf(inner, 3), zo = zf(outer, 3);
+    let zb = 14, B = Math.max(3.4 * X, 350); if (2 * B > 3 * F.size(14)) { B = 2 * X; if (2 * B > 4 * F.size(14)) { zb = 13; B = Math.min(B, 2.2 * F.size(13)); } }
+    const fetchAll = (z, R) => Promise.all(F.cover(z, R).map(async t => ({ t, d: await tile(z, t.x, t.y) })));
+    const [ti, to, tb] = await Promise.all([fetchAll(zi, inner), fetchAll(zo, outer), fetchAll(zb, B)]);
+    if (!ti.some(o => Object.keys(o.d).length)) return null;
+    const pause = () => new Promise(r => setTimeout(r));
+    const near = draw(2048, inner, ti, BASE, STEPS); await pause();
+    const far = draw(1024, outer, to, BASE, STEPS); await pause();
+    const mk = draw(512, inner, ti, '#000', MASK).getContext('2d').getImageData(0, 0, 512, 512).data; await pause();
+    const mask = (x, z, c) => { const i = Math.floor((x / inner + 1) * 256), j = Math.floor((z / inner + 1) * 256); return i < 0 || j < 0 || i > 511 || j > 511 ? 0 : mk[(j * 512 + i) * 4 + c]; };
+    const b = buildings(tb, B); b.merged = zb < 14; // 第 13 級圖磚會合併或省略小建築
+    const trees = []; if (X < 1500) {
+      const step = Math.max(6, inner / 75); let q = 1; const rnd = () => (q = q * 16807 % 2147483647) / 2147483647;
+      for (let x = -inner; x < inner; x += step) for (let z = -inner; z < inner; z += step) {
+        const px = x + rnd() * step, pz = z + rnd() * step, u = rnd(), s = rnd(); if (mask(px, pz, 1) > 200 ? u < .8 : mask(px, pz, 2) > 200 && u < .12) trees.push([px, pz, .7 + .6 * s]);
+      }
+      if (trees.length > 4000) { trees.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])); trees.length = 4000; }
+    }
+    const w = mask(0, 0, 0);
+    return { lat, lon, X, near, far, inner, outer, b, B, trees, mask, water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
+  }
+  return { load, decode, frame, scope, drawScope };
+})();
