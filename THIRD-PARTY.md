@@ -6,6 +6,18 @@
 - 夜間燈光：NASA Black Marble，取自 three-globe 範例附的版本，只留下燈光並轉成灰階。
 - 國界：[Natural Earth](https://www.naturalearthdata.com/)。
 - 撞擊現場地圖：執行時從 [OpenFreeMap](https://openfreemap.org) 載入，© [OpenMapTiles](https://www.openmaptiles.org/)，資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。使用時必須保留畫面上的來源標示。
+- 撞擊現場地形：執行時從 AWS 上的 [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)（Mapzen 彙整）載入，各國資料要求的標示如下。
+  - ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736
+  - Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017
+  - Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich
+  - Canada terrain data contains information licensed under the Open Government Licence – Canada
+  - Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers
+  - Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration
+  - Mexico terrain data source: INEGI, Continental relief, 2016
+  - New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved)
+  - Norway terrain data © Kartverket
+  - United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved
+  - United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey
 - 3D 繪圖：[three.js](https://threejs.org/)，內嵌在 `index.html`，另有 `src/three.min.js`，授權全文如下。
 
 ```

@@ -30,14 +30,14 @@ float fbm(vec2 p){return vn(p)*.55+vn(p*2.3+7.)*.3+vn(p*5.1+19.)*.15;}`;
   function Sprites(scene, MAX, SUN, ground = 0) {
     const quad = new T.PlaneGeometry(2, 2), geo = new T.InstancedBufferGeometry(); geo.index = quad.index; geo.setAttribute('position', quad.attributes.position);
     const A = new Float32Array(MAX * 4), B = new Float32Array(MAX * 4), Cc = new Float32Array(MAX * 4), attr = (n, a) => { const t = new T.InstancedBufferAttribute(a, 4); t.setUsage(T.DynamicDrawUsage); geo.setAttribute(n, t); return t; };
-    const at = [attr('iA', A), attr('iB', B), attr('iC', Cc)];
+    const at = [attr('iA', A), attr('iB', B), attr('iC', Cc)], Gd = new Float32Array(MAX), gA = new T.InstancedBufferAttribute(Gd, 1); gA.setUsage(T.DynamicDrawUsage); geo.setAttribute('iG', gA);
     const mat = new T.ShaderMaterial({
       transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
       uniforms: { tex: { value: tex ||= puffs() }, sun: { value: new T.Vector3() }, floor_: { value: ground }, lit: { value: new T.Vector3(1, 1, 1) }, shade: { value: new T.Vector3(1, 1, 1) } },
-      // iA:位置與大小;iB:旋轉、不透明度、熱度、消散程度;iC:顏色與花樣編號
-      vertexShader: `attribute vec4 iA,iB,iC;varying vec2 vU,vR,vQ;varying vec4 vB,vC;varying float vY,vS;
+      // iA:位置與大小;iB:旋轉、不透明度、熱度、消散程度;iC:顏色與花樣編號;iG:腳下地面的高度
+      vertexShader: `attribute vec4 iA,iB,iC;attribute float iG;varying vec2 vU,vR,vQ;varying vec4 vB,vC;varying float vY,vS;
 void main(){vQ=position.xy;float c=cos(iB.x),s=sin(iB.x);vec2 q=position.xy;vR=vec2(c,s);vec4 m=viewMatrix*vec4(iA.xyz,1.);m.xy+=q*iA.w;
-vec3 up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vY=iA.y+q.y*iA.w*up.y;vS=iA.w;
+vec3 up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vY=iA.y-iG+q.y*iA.w*up.y;vS=iA.w;
 vec2 r=vec2(c*q.x+s*q.y,-s*q.x+c*q.y);float k=floor(iC.w);vU=(r*.485+.5+vec2(mod(k,2.),floor(k/2.)))*.5;vB=iB;vC=iC;gl_Position=projectionMatrix*m;}`,
       fragmentShader: `uniform sampler2D tex;uniform vec3 sun,lit,shade;uniform float floor_;varying vec2 vU,vR,vQ;varying vec4 vB,vC;varying float vY,vS;
 void main(){if(dot(vQ,vQ)>1.)discard;vec4 t=texture2D(tex,vU);float d=smoothstep(vB.w,vB.w+.5,t.a)*vB.y*smoothstep(floor_,floor_+vS*.35,vY);if(d<.004)discard;
@@ -51,20 +51,20 @@ gl_FragColor=vec4(mix(c,f*(.9+h*.5),e)*d,d*(1.-.45*e));
     // 直接以螢幕顏色計算,不再轉換色彩空間
     mat.toneMapped = false; mat.fragmentShader = mat.fragmentShader.replace('#include <encodings_fragment>\n', '');
     const cloud = new T.Mesh(geo, mat); cloud.frustumCulled = false; cloud.renderOrder = 4; cloud.visible = false; scene.add(cloud);
-    const vis = Array(MAX).fill(null).map(() => new Float32Array(12)), depth = new Float32Array(MAX), order = [], dir = new T.Vector3(); let n = 0;
+    const vis = Array(MAX).fill(null).map(() => new Float32Array(13)), depth = new Float32Array(MAX), order = [], dir = new T.Vector3(); let n = 0;
     return {
       show(on) { cloud.visible = on; },
       // 日夜的亮度;dir 為光的方向
       light(L, dir) { mat.uniforms.lit.value.fromArray(L.lit); mat.uniforms.shade.value.fromArray(L.shade); if (dir) SUN.copy(dir); },
       begin(cam) { n = 0; cam.updateMatrixWorld(); cam.getWorldDirection(dir); mat.uniforms.sun.value.copy(SUN).transformDirection(cam.matrixWorldInverse); },
-      add(x, y, z, size, rot, alpha, heat, er, col, k) {
-        if (n >= MAX || alpha < .004) return; const v = vis[n]; v[0] = x; v[1] = y; v[2] = z; v[3] = size; v[4] = rot; v[5] = alpha; v[6] = heat; v[7] = er; v[8] = col[0]; v[9] = col[1]; v[10] = col[2]; v[11] = k; depth[n++] = x * dir.x + y * dir.y + z * dir.z;
+      add(x, y, z, size, rot, alpha, heat, er, col, k, base = 0) {
+        if (n >= MAX || alpha < .004) return; const v = vis[n]; v[0] = x; v[1] = y; v[2] = z; v[3] = size; v[4] = rot; v[5] = alpha; v[6] = heat; v[7] = er; v[8] = col[0]; v[9] = col[1]; v[10] = col[2]; v[11] = k; v[12] = base; depth[n++] = x * dir.x + y * dir.y + z * dir.z;
       },
       // 由遠到近畫,煙霧才會正確重疊
       end() {
         order.length = n; for (let i = 0; i < n; i++) order[i] = i; order.sort((a, b) => depth[b] - depth[a]);
-        for (let i = 0; i < n; i++) { const v = vis[order[i]], o = i * 4; for (let j = 0; j < 4; j++) { A[o + j] = v[j]; B[o + j] = v[4 + j]; Cc[o + j] = v[8 + j]; } }
-        geo.instanceCount = n; at.forEach(a => { a.updateRange.count = n * 4; a.needsUpdate = true; });
+        for (let i = 0; i < n; i++) { const v = vis[order[i]], o = i * 4; for (let j = 0; j < 4; j++) { A[o + j] = v[j]; B[o + j] = v[4 + j]; Cc[o + j] = v[8 + j]; } Gd[i] = v[12]; }
+        geo.instanceCount = n; at.forEach(a => { a.updateRange.count = n * 4; a.needsUpdate = true; }); gA.updateRange.count = n; gA.needsUpdate = true;
       }
     };
   }
@@ -75,14 +75,15 @@ gl_FragColor=vec4(mix(c,f*(.9+h*.5),e)*d,d*(1.-.45*e));
     const chunk = new T.BoxGeometry(1, .7, .8); { const p = chunk.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = Math.sin(x * 91 + y * 57 + z * 33); p.setXYZ(i, x * (1 + .35 * q), y * (1 - .3 * Math.sin(q * 9)), z * (1 + .3 * Math.cos(q * 7))); } }
     const DM = 1500, dg = new T.InstancedBufferGeometry(); dg.index = chunk.index; dg.setAttribute('position', chunk.attributes.position); dg.setAttribute('normal', chunk.attributes.normal);
     const dP = new Float32Array(DM * 4), dV = new Float32Array(DM * 4), dC = new Float32Array(DM * 4), dA = [['iP', dP], ['iV', dV], ['iK', dC]].map(([n, a]) => { const t = new T.InstancedBufferAttribute(a, 4); dg.setAttribute(n, t); return t; });
+    const dL = new Float32Array(DM * 2), dG = new T.InstancedBufferAttribute(dL, 2); dg.setAttribute('iL', dG);
     const dU = { tt: { value: 0 } }, dMat = new T.MeshStandardMaterial({ roughness: .95, flatShading: true });
     dMat.onBeforeCompile = s => {
       s.uniforms.tt = dU.tt;
-      // iP:起點與出發時間;iV:速度與大小;iK:顏色與熱度
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iP,iV,iK;uniform float tt;varying vec4 vK;').replace('#include <begin_vertex>', `
+      // iP:起點與出發時間;iV:速度與大小;iK:顏色與熱度;iL:起點與落點的地面高度
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iP,iV,iK;attribute vec2 iL;uniform float tt;varying vec4 vK;').replace('#include <begin_vertex>', `
 float age=tt-iP.w,G=26.,tl=(iV.y+sqrt(iV.y*iV.y+2.*G*iP.y))/G,a=clamp(age,0.,tl);vec3 ax=normalize(vec3(iV.z+.3,.4,-iV.x+.2));float w=iK.x*40.+a*(4.+9.*fract(iV.x*7.3)),cw=cos(w),sw=sin(w);
 vec3 q=position*iV.w;q=q*cw+cross(ax,q)*sw+ax*dot(ax,q)*(1.-cw);
-vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));transformed.y=max(transformed.y,-.2*iV.w);vK=vec4(iK.rgb,iK.w*exp(-max(age,0.)*.9));if(age<0.)transformed=vec3(0.,-50.,0.);`);
+vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));transformed.y=max(transformed.y,-.2*iV.w)+mix(iL.x,iL.y,a/tl);vK=vec4(iK.rgb,iK.w*exp(-max(age,0.)*.9));if(age<0.)transformed=vec3(0.,-50.,0.);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vK;').replace('#include <color_fragment>', 'diffuseColor.rgb=vK.rgb;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vec3(1.6,.42,.07)*vK.w;');
     };
     const debris = new T.Mesh(dg, dMat); debris.frustumCulled = false; debris.visible = false; scene.add(debris);
@@ -92,7 +93,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
     // 固定的亂數,重建後火場位置不會跳動
     let seed = 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 
-    // o:{ R 坑緣尺度, fire 0–1, water, soil, homes:[x, z, r, 高, 半寬], r20, r5, ej, unit 一公尺的長度 }(場景單位)
+    // o:{ R 坑緣尺度, fire 0–1, water, soil, homes:[x, z, r, 高, 半寬], r20, r5, ej, unit 一公尺的長度, ground(x, z) 地面高度 }(場景單位)
     function build(o) {
       W = o; seed = 20261224; P = []; fires = []; const n = k => Math.round(k * lv.p), add = (type, count, f) => { for (let i = 0; i < count && P.length < MAX; i++) P.push({ type, a: rnd() * TAU, u: rnd(), v: rnd(), w: rnd(), k: Math.floor(rnd() * 4), s: rnd() * TAU, ...f?.(i) }); };
       const hurt = o.homes.filter(b => b[2] > o.R * .8 && b[2] < o.r5);
@@ -108,7 +109,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
         const each = n(13); for (const f of fires) { add('smoke', each, i => ({ f, u: (i + rnd() * .5) / each })); add('flame', Math.max(3, n(8)), () => ({ f })); }
       }
       add('ring', n(90));
-      let c = 0; const put = (x, y, z, t, vx, vy, vz, size, col, hot) => { if (c >= DM) return; dP.set([x, y, z, t], c * 4); dV.set([vx, vy, vz, size], c * 4); dC.set([...col, hot], c * 4); c++; };
+      let c = 0; const put = (x, y, z, t, vx, vy, vz, size, col, hot) => { if (c >= DM) return; dP.set([x, y, z, t], c * 4); dV.set([vx, vy, vz, size], c * 4); dC.set([...col, hot], c * 4); const tl = (vy + Math.sqrt(vy * vy + 52 * y)) / 26; dL[c * 2] = o.ground(x, z); dL[c * 2 + 1] = o.ground(x + vx * tl, z + vz * tl); c++; };
       if (!o.water) {
         const G = 26, unit = clamp(o.unit * 1.5, .3, 1.5), reach = clamp(o.ej * 1.4, o.R * 1.8, 95);
         for (let i = 0; i < 520 * lv.d; i++) {
@@ -121,7 +122,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
           put(x, b[3] * rnd(), z, b[2] / 46 + rnd() * .7, b[0] / l * s + (rnd() - .5) * 3, rnd() * (wreck ? 7 : 3), b[1] / l * s + (rnd() - .5) * 3, unit * (.4 + .9 * rnd() ** 2), rnd() < .15 ? [.3 * q, .13 * q, .09 * q] : [q, q * .94, q * .85], 0);
         }
       }
-      dg.instanceCount = c; dA.forEach(a => a.needsUpdate = true);
+      dg.instanceCount = c; dA.forEach(a => a.needsUpdate = true); dG.needsUpdate = true;
     }
 
     const DUST = [.6, .52, .42], SOOT = [.17, .155, .15], FOAM = [.9, .95, .98], EARTH = [.56, .48, .4];
@@ -143,11 +144,11 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
           x = r * ca + wx * dr; z = r * sa + wz * dr; s = R * (.42 + .3 * p.v); al = .75 * fade * smooth(.15, .7, t) * smooth(0, .08, up) * smooth(1, .9, up); h = F * 1.1 * Math.exp(-t / 1.1) * (1 - up * .3); er = .05 + .5 * (1 - fade); col = EARTH; break;
         }
         case 'surge': { // 貼地向外湧的塵浪
-          const q = 1 - Math.exp(-t * (.5 + .5 * p.u)), f2 = 1 - smooth(3.2, 8, t); if (end || f2 <= 0) return false; const r = R * (.8 + (1.2 + 3 * p.v) * q); x = r * ca + wx * t * .4; z = r * sa + wz * t * .4; s = R * (.22 + (.5 + .4 * p.w) * q); y = s * .45 + R * .5 * p.w * q * (1 - p.v);
+          const q = 1 - Math.exp(-t * (.5 + .5 * p.u)), f2 = 1 - (W.water ? smooth(1.6, 5, t) : smooth(3.2, 8, t)); if (end || f2 <= 0) return false; const r = R * (.8 + (1.2 + 3 * p.v) * q); x = r * ca + wx * t * .4; z = r * sa + wz * t * .4; s = R * (.22 + (.5 + .4 * p.w) * q); y = s * .45 + R * .5 * p.w * q * (1 - p.v);
           al = .62 * f2 * smooth(0, .2, t); er = .45 * (1 - f2); h = W.water ? 0 : F * .7 * Math.exp(-t / .35); col = W.water ? FOAM : DUST; rot += t * .25 * (p.w - .5); break;
         }
         case 'jet': { // 水柱
-          const v = R * (1 + 3.1 * p.u), f2 = 1 - smooth(4.5, 8, t); y = v * t * 1.5 - R * .62 * t * t * (.8 + .4 * p.v); if (end || y < 0 || f2 <= 0) return false; const r = R * (.25 + .5 * p.v + (.12 + .3 * (1 - p.u)) * t * (1 + p.w)); x = r * ca + wx * t * .5; z = r * sa + wz * t * .5;
+          const v = R * (1 + 3.1 * p.u), f2 = 1 - smooth(3, 6, t); y = v * t * 1.5 - R * .62 * t * t * (.8 + .4 * p.v); if (end || y < 0 || f2 <= 0) return false; const r = R * (.25 + .5 * p.v + (.12 + .3 * (1 - p.u)) * t * (1 + p.w)); x = r * ca + wx * t * .5; z = r * sa + wz * t * .5;
           s = R * (.25 + .16 * t) * (.6 + .7 * p.w); al = .7 * f2 * smooth(0, .15, t); er = clamp(.06 * t + .4 * (1 - f2)); h = F * .8 * Math.exp(-t / .16); col = FOAM; break;
         }
         case 'ring': { // 震波掃過地面揚起的塵
@@ -176,7 +177,8 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       update(t, now, cam) {
         const on = t > 0 && !!W; sprites.show(on); debris.visible = on; if (!on) return;
         const end = t === Infinity; dU.tt.value = end ? 1e3 : t; sprites.begin(cam);
-        for (const p of P) if (place(p, end ? 1e3 : t, now, end)) sprites.add(o4[0], o4[1], o4[2], o4[3], o4[7], o4[4], o4[5], o4[6], col, p.k);
+        // 火球與水柱從落點升起,其餘的煙塵貼著各處的地面
+        for (const p of P) if (place(p, end ? 1e3 : t, now, end)) { const g = p.type === 'cap' || p.type === 'stem' || p.type === 'jet' ? 0 : W.ground(o4[0], o4[2]); sprites.add(o4[0], o4[1] + g, o4[2], o4[3], o4[7], o4[4], o4[5], o4[6], col, p.k, g); }
         sprites.end();
       }
     };

@@ -54,12 +54,31 @@ const Scenes = (() => {
     const trailG = lineG.clone(), trail = new T.Line(trailG, new T.LineBasicMaterial({ color: 0xff6a3c }));
     const head = new T.Sprite(new T.SpriteMaterial({ map: glow, sizeAttenuation: false, blending: T.AdditiveBlending, depthWrite: false })); head.scale.setScalar(.05);
     [line, trail, head].forEach(o => { o.visible = false; o.frustumCulled = false; o.renderOrder = 5; scene.add(o); });
+    // 從太空看撞擊時的閃光與升起的塵雲
+    const burst = head.clone(); burst.material = head.material.clone(); burst.material.depthTest = false; burst.visible = false; scene.add(burst);
+    const dust = Effects.Sprites(scene, 300, new T.Vector3(0, 1, 0), -1e6), puff = Array.from({ length: 300 }, (_, i) => ({ a: Math.random() * Math.PI * 2, u: Math.random(), v: Math.random(), w: Math.random(), s: Math.random() * 6, k: i & 3, cap: i % 5 < 3 })); let blast = null, tone = null;
+    const smooth = Effects.smooth;
+    function showBlast(t) {
+      const { R, water } = blast, q = 1 - Math.exp(-t * .75), front = R * 1.6 * q, H = R * .6 * (1 - Math.exp(-t * .55)), flash = t < .06 ? t / .06 : Math.exp(-(t - .06) * 1.7);
+      earth.hitD.copy(n); earth.hitV.set(front, R, flash, 1);
+      burst.visible = true; burst.position.copy(n).multiplyScalar(1 + R * .1 + H * .4); burst.scale.setScalar(.05 + .75 * flash); burst.material.opacity = Math.min(1, flash * 1.4);
+      const e = new T.Vector3(0, 1, 0).cross(n); if (e.lengthSq() < 1e-4) e.set(1, 0, 0); e.normalize(); const f = new T.Vector3().crossVectors(n, e);
+      dust.light(tone, earth.sun); dust.show(true); dust.begin(cam); const col = water ? [.9, .95, .98] : [.62, .54, .45], p = new T.Vector3();
+      for (const o of puff) {
+        // 雲頂向外翻捲、攤平,雲柱往上收細
+        let r, y, s; if (o.cap) { const b = o.v * Math.PI * 2 - t * 1.1, m = R * (.05 + .16 * q), k = Math.sqrt(o.u) * R * (.03 + .1 * q); r = m + k * Math.cos(b); y = H + k * Math.sin(b) * .55; s = R * (.05 + .1 * q) * (.7 + .6 * o.w); }
+        else { const h = (o.u + t * .12) % 1; y = h * H; r = R * (.035 + .13 * (1 - h) ** 3 * q) * (.4 + o.w); s = R * (.03 + .035 * o.v + .03 * q); }
+        p.copy(n).multiplyScalar(1 + y + s * .3).addScaledVector(e, r * Math.cos(o.a) + H * .12 * q).addScaledVector(f, r * Math.sin(o.a));
+        dust.add(p.x, p.y, p.z, s, o.s + t * (o.w - .5) * .5, .6 * smooth(.05, .5, t), (water ? .35 : 1.5) * Math.exp(-t / (o.cap ? 1.3 : .8)) * (.6 + .6 * o.w), .04 + .3 * smooth(1.5, 6.5, t), col, o.k);
+      }
+      dust.end();
+    }
     let n = vec(23.7, 121), drop = null, fly = null;
     const seg = (g, a, b) => { const p = g.attributes.position; p.setXYZ(0, a.x, a.y, a.z); p.setXYZ(1, b.x, b.y, b.z); p.needsUpdate = true; };
     return {
       scene, cam, cur,
       // 真實時間的太陽只算一次方向;固定光線則一直保持在畫面中央落點的同一個角度
-      light(p, lat, lon) { sunAt = p; fixed = lat !== undefined; if (fixed) earth.sun.copy(Earth.toward(lat, lon, p)); },
+      light(p, L, lat, lon) { sunAt = p; tone = L; fixed = lat !== undefined; if (fixed) earth.sun.copy(Earth.toward(lat, lon, p)); },
       target(lat, lon, go) {
         n = vec(lat, lon);
         if (go) { let d = lon - cur.lon; d -= 360 * Math.round(d / 360); fly = { a: { ...cur }, b: { lat: clamp(lat, -89.9, 89.9), lon: cur.lon + d, dist: Math.min(cur.dist, 3) }, k: 0 }; }
@@ -70,6 +89,8 @@ const Scenes = (() => {
       },
       stopFly() { fly = null; },
       // alt、h0 以地球半徑為單位;k 為鏡頭進度
+      // 從太空看的撞擊:{ t 秒數, R 顯示的影響半徑, water };null 為結束
+      setBlast(b) { blast = b; if (!b) { earth.hitV.set(0, 0, 0, 0); burst.visible = false; dust.show(false); } pin.visible = pulse.visible = rings.visible = !b; },
       setDrop(d) { drop = d; [line, trail, head].forEach(o => o.visible = !!d); },
       update(dt, time, still) {
         earth.drift(still ? 0 : time);
@@ -85,13 +106,19 @@ const Scenes = (() => {
           const from = vec(cur.lat, cur.lon, cur.dist * s), e = ease(clamp(k * 3));
           cam.position.lerpVectors(from, want, e); cam.up.set(0, 1, 0);
           cam.lookAt(n.clone().multiplyScalar((1 + alt * .45) * e));
+        } else if (blast) {
+          // 低軌道的高度斜看,上方留一點地平線
+          const east = new T.Vector3(0, 1, 0).cross(n); if (east.lengthSq() < 1e-4) east.set(1, 0, 0); east.normalize(); const south = new T.Vector3().crossVectors(east, n);
+          const a = blast.t * .035 - .5, away = east.clone().multiplyScalar(Math.sin(a)).addScaledVector(south, Math.cos(a)), k = 1 + .12 * Math.exp(-blast.t);
+          cam.position.copy(n).multiplyScalar(Math.cos(.17 * k * s)).addScaledVector(away, Math.sin(.17 * k * s)).multiplyScalar(1 + .115 * k * s); cam.up.copy(n); cam.lookAt(n.clone().multiplyScalar(1 + blast.R * .55).addScaledVector(away, -.012));
         } else { cam.position.copy(vec(cur.lat, cur.lon, cur.dist * s)); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0); }
         // 標記永遠在畫面中央;投放時才固定在落點上
         const c = drop ? n : vec(cur.lat, cur.lon);
         for (const o of [pin, pulse, rings]) { o.position.copy(c).multiplyScalar(1.002); o.lookAt(c.clone().multiplyScalar(3)); }
         const d = cam.position.distanceTo(c); pin.scale.setScalar(clamp(d / 1.5, .03, 5));
         const f = (time * .6) % 1; pulse.scale.setScalar(pin.scale.x * (.025 + .05 * f)); pulse.material.opacity = 1 - f;
-        if (!fixed) earth.sun.copy(drop ? Earth.toward(...toLatLon(n), sunAt) : Earth.toward(cur.lat, cur.lon, sunAt));
+        if (blast) showBlast(blast.t);
+        if (!fixed) earth.sun.copy(drop || blast ? Earth.toward(...toLatLon(n), sunAt) : Earth.toward(cur.lat, cur.lon, sunAt));
       }
     };
   }
@@ -240,54 +267,86 @@ gl_FragColor=vec4(c,1.);}`
     const fill = new T.HemisphereLight(0xffffff, 0x8a8074, .53), sun = new T.DirectionalLight(0xffffff, 1); scene.add(fill, sun, sun.target);
     Object.assign(sun.shadow.camera, { left: -175, right: 175, top: 175, bottom: -175, near: 50, far: 850 }); sun.shadow.bias = -.0009; sun.castShadow = true; let light = Sky.at(Sky.PRESET.day), shade = true, every = 0;
     const cur = { az: .6, el: .5, dist: 270 };
-    const NR = 110, NA = 120, gg = new T.BufferGeometry(), pos = new Float32Array((NR + 1) * (NA + 1) * 3), col = new Float32Array(pos.length), idx = [], rr = [];
+    const NR = 140, NA = 160, gg = new T.BufferGeometry(), pos = new Float32Array((NR + 1) * (NA + 1) * 3), col = new Float32Array(pos.length), idx = [], rr = [];
     for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     gg.setIndex(idx); gg.setAttribute('position', new T.BufferAttribute(pos, 3)); gg.setAttribute('color', new T.BufferAttribute(col, 3));
-    const N = Effects.NOISE, U = { hot: { value: 0 }, wave: { value: 0 }, mapOn: { value: 0 }, near: { value: null }, far: { value: null }, half: { value: new T.Vector2(1, 1) }, zone: { value: new T.Vector4() }, ej: { value: 1 }, kk: { value: 0 }, front: { value: 0 }, uS: { value: 1 }, ex: { value: 1 }, fireK: { value: 0 }, lamps: { value: 0 }, eye: { value: new T.Vector3() }, wet: { value: 0 }, off: { value: new T.Vector2() } };
+    const N = Effects.NOISE, U = { hot: { value: 0 }, wave: { value: 0 }, mapOn: { value: 0 }, near: { value: null }, far: { value: null }, half: { value: new T.Vector2(1, 1) }, zone: { value: new T.Vector4() }, ej: { value: 1 }, kk: { value: 0 }, front: { value: 0 }, uS: { value: 1 }, ex: { value: 1 }, fireK: { value: 0 }, lamps: { value: 0 }, eye: { value: new T.Vector3() }, wet: { value: 0 }, off: { value: new T.Vector2() },
+      hgt: { value: null }, hP: { value: new T.Vector4(0, 1, 0, 1) }, seaN: { value: null }, seaF: { value: null }, wv: { value: new T.Vector4(0, 0, 4, 0) }, cav: { value: new T.Vector3(0, 1, 1) }, tm: { value: 0 }, skyH: { value: new T.Vector3() }, skyZ: { value: new T.Vector3() } };
+    // 地形高度(公尺,相對於落點)與水面波浪;座標 g 為離落點的公尺數,r 為場景單位
+    // hP:有無地形、格網半寬、落點高度、抵銷建築高度放大的比例;wv:波前半徑、振幅、波長、湧上岸的距離;cav:水面空腔深度、消退、半徑
+    const TERR = `uniform highp sampler2D hgt;uniform vec4 hP;uniform vec2 off;
+float terr(vec2 g){return hP.x>.5?(texture2D(hgt,(g+off)/hP.y*.5+.5).r-hP.z)*hP.w:0.;}`;
+    const WAVE = `uniform sampler2D seaN,seaF;uniform vec4 wv;uniform vec3 cav;uniform vec2 halfs;uniform float wet,mapOn;
+float seaAt(vec2 g){if(mapOn<.5)return wet;vec2 n=(g+off)/halfs.x,f=(g+off)/halfs.y;float w=max(abs(n.x),abs(n.y))<.98?texture2D(seaN,n*.5+.5).r:texture2D(seaF,f*.5+.5).r;return smoothstep(.2,.45,w);}
+float wave(float r){float a=wv.x-r,q=r/cav.z,h=0.;if(a>0.)h=sin(a/wv.z)*wv.y*exp(-a/(wv.z*9.))*cav.y/sqrt(max(q,1.));
+return h+cav.x*(q<1.?-(1.-q*q)+.25*pow(q,6.):.25*exp(-(q-1.)*2.5));}`;
     const gMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide });
     // 有線上地圖時,地面改用地圖貼圖,再疊上撞擊坑、噴出物與落塵。zone:坑緣、20、5、1 psi 半徑(公尺)
     gMat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;varying float vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;vH=position.y;');
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${TERR}${WAVE}varying vec2 vG;varying float vH;uniform float uS,ex;`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;vH=position.y;transformed.y+=terr(vG/uS)*ex*uS+wave(length(vG))*seaAt(vG/uS);');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-${N}float lump(vec2 p){return fbm(p*.62)*1.7+vn(p*2.6)*.3;}
-varying vec2 vG;varying float vH;uniform float mapOn,ej,kk,front,uS,wet,hot,wave;uniform sampler2D near,far;uniform vec2 half_,off;uniform vec4 zone;`.replace('half_', 'halfs')).replace('#include <color_fragment>', `vec2 g=vG/uS;float r=length(g),a=atan(g.y,g.x);
+${N}${TERR}${WAVE}float lump(vec2 p){return fbm(p*.62)*1.7+vn(p*2.6)*.3;}
+varying vec2 vG;varying float vH;uniform float ej,kk,front,uS,ex,hot,flare,tm;uniform sampler2D near,far;uniform vec4 zone;uniform vec3 skyH,skyZ;`).replace('#include <color_fragment>', `vec2 g=vG/uS;float r=length(g),a=atan(g.y,g.x),sea=seaAt(g),flood=0.,foam=0.;vec2 e_=vec2(hP.y/200.,0.);
+vec2 slope=hP.x>.5?vec2(terr(g+e_)-terr(g-e_),terr(g+e_.yx)-terr(g-e_.yx))/(2.*e_.x)*ex*(1.-sea):vec2(0.);if(wet<.5)sea*=1.-kk*(1.-smoothstep(zone.x*1.02,zone.x*1.3,r));
 if(mapOn>.5){
 vec2 n=(g+off)/halfs.x,f=(g+off)/halfs.y;float en=max(abs(n.x),abs(n.y)),ef=max(abs(f.x),abs(f.y));
 vec3 c=texture2D(far,vec2(.5+.5*f.x,.5-.5*f.y)).rgb;vec3 cn=texture2D(near,vec2(.5+.5*n.x,.5-.5*n.y)).rgb;
 c=mix(cn,c,smoothstep(.94,1.,en));c=mix(c,vec3(.52,.57,.6),smoothstep(.8,1.,ef));
-if(wet>.5&&r<zone.x)c=mix(c,vec3(.01,.06,.1),kk*.7);
+// 陡坡露出岩土
+c=mix(c,vec3(.3,.27,.23)*(.7+.6*vn(g*.05)),smoothstep(.55,1.3,length(slope))*.6);
 diffuseColor.rgb=c;}else{
 #include <color_fragment>
 }
 float fine=fbm(vG*.55),rough=fbm(vG*.13+3.);
-if(wet<.5){vec3 c=diffuseColor.rgb;float hit=clamp((front-r)*uS/12.,0.,1.),q=r*(.6+.8*rough);
+vec3 dry=diffuseColor.rgb;if(wet<.5){vec3 c=dry;float hit=clamp((front-r)*uS/12.,0.,1.),q=r*(.6+.8*rough);
 c=mix(c,vec3(.25,.205,.16)*(.7+.6*fine),hit*.55*(1.-smoothstep(zone.z*.55,zone.z*1.35,q)));
 float ray=.45+.75*vn(vec2(a*7.,1.5))*(.6+.8*vn(vec2(a*23.,4.)));
 c=mix(c,vec3(.27,.2,.14)*(.5+.95*fine),kk*pow(clamp(1.-(r-zone.x)/max(ej*1.4*ray-zone.x,.01),0.,1.),.6)*.92);
 c=mix(c,vec3(.05,.041,.036)*(.6+.9*fine),hit*.78*(1.-smoothstep(zone.y*.35,zone.y*1.3,q))*smoothstep(zone.x*1.05,zone.x*1.6,r));
 // 坑壁露出一層層的土石
 float bed=vn(vec2(vH*1.7+rough*1.5,a*1.2));if(r<zone.x*1.08)c=mix(c,mix(vec3(.13,.09,.062),vec3(.25,.19,.135),bed)*(.5+.9*fine)*(.55+.45*smoothstep(.1,.95,r/zone.x)),kk*.95*(1.-smoothstep(zone.x*.98,zone.x*1.08,r)));
-c+=vec3(.5,.46,.4)*wave*exp(-pow((front-r)*uS/4.,2.));diffuseColor.rgb=c;}
-else{float foam=smoothstep(.35,.85,fine*.6+rough*.5)*hot*(1.-smoothstep(zone.x*1.2,zone.x*5.,r));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.88,.92),clamp(foam*.75+wave*.8*exp(-pow((front-r)*uS/3.,2.)),0.,1.));}`).replace('#include <normal_fragment_maps>',`
+c+=vec3(.5,.46,.4)*flare*exp(-pow((front-r)*uS/4.,2.));dry=c;}
+{float R=r*uS,ar=wv.x-R,rise=smoothstep(0.,9.,ar),k=pow(1./max(R/cav.z,1.),.3);
+// 岸邊:離水面的距離加上高度,小於浪湧上的距離就會淹到,退去後留下濕地
+if(mapOn>.5&&sea<.99&&wv.w>0.){vec2 n=(g+off)/halfs.x;if(max(abs(n.x),abs(n.y))<.97){float d=texture2D(seaN,n*.5+.5).g*255./4.*(2.*halfs.x/512.)*uS+max(0.,wet>.5?terr(g)*uS*ex*1.5:0.)+(vn(vG*.5)-.5)*2.5,top=wv.w*k*rise;
+flood=smoothstep(-.8,.4,top*exp(-max(ar-12.,0.)/20.)-d)*(1.-sea);dry*=1.-.5*smoothstep(-1.,.5,top-d)*(1.-sea);foam+=flood*(.3+.5*smoothstep(.35,.7,fine));}}
+float w=max(sea,flood);if(w>0.){vec3 c=mix(mapOn>.5?dry:diffuseColor.rgb,vec3(.012,.07,.1),.72);
+foam+=smoothstep(.3,1.,wave(R)/max(wv.y,.01)*sqrt(max(R/cav.z,1.)))*cav.y*step(.02,wv.y)*(.25+.5*rough)*step(0.,ar);
+foam+=smoothstep(.35,.85,fine*.6+rough*.5)*hot*wet*(1.-smoothstep(zone.x*1.2,zone.x*5.,r));foam+=flare*.8*exp(-pow((front-r)*uS/3.,2.));
+dry=mix(dry,mix(c,vec3(.72,.8,.84),clamp(foam,0.,.92)),w);}sea=w;diffuseColor.rgb=dry;}`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.2+.25*smoothstep(.2,1.5,fwidth(vG.x)+fwidth(vG.y))+.6*clamp(foam,0.,1.),sea);').replace('#include <normal_fragment_maps>',`
+normal=normalize(normal-mat3(viewMatrix)*vec3(slope.x,0.,slope.y));
 // 翻起的土石在光線下的凹凸
 if(wet<.5){float rough_=kk*(1.-smoothstep(zone.x*.9,max(ej*1.25,zone.x*1.6),r))+.25*clamp((front-r)*uS/12.,0.,1.)*(1.-smoothstep(zone.y*.6,zone.y*1.3,r));
 if(rough_>.01){float amp=rough_*(1.-smoothstep(.25,.7,fwidth(vG.x)+fwidth(vG.y)));vec2 ex_=vec2(.12,0.);float b0=lump(vG);
-normal=normalize(normal-mat3(viewMatrix)*vec3(lump(vG+ex_)-b0,0.,lump(vG+ex_.yx)-b0)/.12*amp*faceDirection);}}`).replace('#include <emissivemap_fragment>',`
-if(wet<.5&&r<zone.x*1.6){float em=smoothstep(.42,.72,fbm(vG*.8+11.))*(1.-smoothstep(zone.x*.3,zone.x*1.5,r))*hot;totalEmissiveRadiance+=vec3(2.2,.42,.05)*em;}`);
-      s.uniforms.halfs = U.half;
+normal=normalize(normal-mat3(viewMatrix)*vec3(lump(vG+ex_)-b0,0.,lump(vG+ex_.yx)-b0)/.12*amp*faceDirection);}}
+// 水面:細碎的波紋加上撞擊造成的浪
+if(sea>0.){float R=length(vG),px=fwidth(vG.x)+fwidth(vG.y);vec2 q=vG*.55,d1=vec2(.13,0.),t1=vec2(tm*.35,tm*.22),t2=vec2(-tm*.27,tm*.3);
+#define RIP(p) (vn((p)+t1)+.6*vn((p)*2.3+t2)+.35*vn((p)*5.1-t1))
+float h0=RIP(q);vec2 gr=vec2(RIP(q+d1)-h0,RIP(q+d1.yx)-h0)/.13*.16*(1.-smoothstep(.25,1.6,px)*.85);
+gr+=vG/max(R,.01)*(wave(R+.4)-wave(R-.4))/.8;vec3 wn=normalize(mat3(viewMatrix)*vec3(-gr.x,1.,-gr.y));normal=normalize(mix(normal,wn,sea));}`).replace('#include <emissivemap_fragment>',`
+if(wet<.5&&r<zone.x*1.6){float em=smoothstep(.42,.72,fbm(vG*.8+11.))*(1.-smoothstep(zone.x*.3,zone.x*1.5,r))*hot;totalEmissiveRadiance+=vec3(2.2,.42,.05)*em*(1.-sea);}
+// 倒映的天空:越斜著看越亮
+if(sea>0.){vec3 v=normalize(vViewPosition),up=mat3(viewMatrix)*vec3(0.,1.,0.);float f=.03+.97*pow(1.-clamp(dot(normal,v),0.,1.),4.);vec3 rf=reflect(-v,normal);
+totalEmissiveRadiance+=mix(skyH,skyZ,pow(clamp(dot(rf,up),0.,1.),.55))*f*.75*sea*(1.-clamp(foam,0.,1.));}`);
+      s.uniforms.halfs = U.half; s.uniforms.flare = U.wave;
     };
     const ground = new T.Mesh(gg, gMat); ground.frustumCulled = false; ground.castShadow = ground.receiveShadow = true; scene.add(ground);
+    const gDepth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); ground.customDepthMaterial = gDepth;
+    gDepth.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${TERR}uniform float uS,ex;`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y+=terr(position.xz/uS)*ex*uS;'); };
     // 建築:頂點座標為公尺,崩塌、殘牆與破窗都在著色器裡計算
     const HEAD = `#include <common>
+${TERR}
 attribute vec4 cen;attribute float top;varying vec4 vC;varying vec4 vP;varying vec3 vW;uniform float front,uS,ex;uniform vec4 zone;`, BEND = `
-float r=cen.w,age=(front-r)*uS/46.,k=smoothstep(0.,1.5,age);vec3 transformed=position;transformed.y*=ex;vP=vec4(transformed,top*ex);vC=vec4(cen.zw,age,0.);
+float r=cen.w,age=(front-r)*uS/46.,k=smoothstep(0.,1.5,age);vec3 transformed=position;transformed.y*=ex;
+// 斜坡上的房子把地基往下延伸,不會懸空
+if(position.y<.01)transformed.y-=hP.x*(3.+.02*r)*ex;vP=vec4(transformed,top*ex);vC=vec4(cen.zw,age,0.);
 vec2 o=length(cen.xy)>.01?normalize(cen.xy):vec2(1.,0.);float h=transformed.y;
 if(r<zone.x*1.05){if(front>0.)transformed=vec3(cen.x,-1.,cen.y);}
 else if(r<zone.y){transformed.y*=mix(1.,.8,k);transformed.xz+=o*k*h*.16;}
 else if(r<zone.z){transformed.y*=mix(1.,.93,k);transformed.xz+=o*k*min(h*(.04+.12*cen.z),5.);}
 else if(r<zone.w&&age>0.)transformed.xz+=o*h*.035*sin(age*13.)*exp(-age*2.6);
-vW=transformed;`;
+transformed.y+=terr(cen.xy-off)*ex;vW=transformed;`;
     // 殘牆的高度:超過 cut 的部分不畫
     const CUT = `float big=vn(vP.xz/(7.*q)+vC.x*31.),small=vn(vP.xz/(1.7*q)+5.),n=big*.72+small*.28;
 float f=lv>2.5?.04+.62*n*n:.3+1.05*n;f=mix(f,.03,1.-smoothstep(zone.x,zone.x*1.35,lr));float cut=mix(1.03,min(f,1.03),smoothstep(0.,1.4,age-.25*small))*vP.w;
@@ -338,12 +397,14 @@ float on=lamps*(1.-(r<zone.w*1.15?smoothstep(0.,.5,(front-r)*uS/46.):0.)),litW=o
       map.trees.forEach(([x, z, s], i) => {
         const r = Math.hypot(x, z), k = clamp((front - r * S) / 12), down = r < d.r5, gone = r < Math.max(d.rim * 1.05, d.r20 * .7) && front > 0;
         // 被震波推倒的樹朝外倒下
-        const lay = down ? k * 1.45 : 0; eu.set(z / (r || 1) * lay, 0, -x / (r || 1) * lay); qt.setFromEuler(eu); ts.setScalar(gone ? 0 : s * S); trees.setMatrixAt(i, m4.compose(tv.set(x * S, .02, z * S), qt, ts));
+        const lay = down ? k * 1.45 : 0; eu.set(z / (r || 1) * lay, 0, -x / (r || 1) * lay); qt.setFromEuler(eu); ts.setScalar(gone ? 0 : s * S); trees.setMatrixAt(i, m4.compose(tv.set(x * S, map.hill ? map.hill.H(x, z) * S : .02, z * S), qt, ts));
         trees.setColorAt(i, cc.copy(TC.ok).lerp(r < d.r20 ? TC.burn : TC.down, down ? k : 0));
       });
       trees.instanceMatrix.needsUpdate = true; if (trees.instanceColor) trees.instanceColor.needsUpdate = true;
     }
     const cc = new T.Color();
+    // 貼著地形起伏的災害範圍圈
+    const ringMat = color => { const m = new T.MeshBasicMaterial({ color, side: T.DoubleSide, depthTest: false, transparent: true }); m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${TERR}uniform float uS,ex;`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.z+=terr(vec2(position.x,-position.y)/uS)*ex*uS;'); }; return m; };
     let fake = null, fresh = false, rings = new T.Group(), S = 1, d = null, water = false, labels = [];
     scene.add(rings);
     const shock = new T.Mesh(new T.SphereGeometry(1, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), new T.ShaderMaterial({
@@ -356,18 +417,14 @@ float on=lamps*(1.-(r<zone.w*1.15?smoothstep(0.,.5,(front-r)*uS/46.):0.)),litW=o
     // 滿版白光,以及火球照亮四周的光
     const white = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { a: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float a;void main(){gl_FragColor=vec4(1.,.97,.9,a);}' }));
     white.frustumCulled = false; white.renderOrder = 9; const lamp = new T.PointLight(0xff8a3c, 0, 260, 1.4); scene.add(white, lamp);
-    const HAZE = [.66, .61, .55], raw = [0, 0, 0]; let fireK = 0, power = 1;
+    const HAZE = [.66, .61, .55], raw = [0, 0, 0]; let fireK = 0, power = 1, tide = 0, tick = 0;
     scene.add(shock, flash, streak);
     const m4 = new T.Matrix4(), hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
     const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
     // 坑緣高低不齊,坑壁有崩落的階地,坑外的噴出物堆成一道道土丘
     const height = (r, k, a = 0) => {
       const R = d.rim * S, D = d.depth * S;
-      if (water) {
-        const c = r < R ? -D * (1 - (r / R) ** 2) : 0, open = Math.sin(Math.min(1, k * 1.6) * Math.PI);
-        const fr = k * 260, w = r < fr ? Math.sin((fr - r) / Math.max(3, R * .5)) * D * .22 * Math.exp(-(fr - r) / (R * 1.6 + 6)) * Math.sqrt(R / Math.max(r, R)) * (1 - k * .5) : 0;
-        return c * open + w * (k >= 1 ? 0 : 1);
-      }
+      if (water) return 0; // 水面的空腔與波浪在著色器裡計算
       const q = r / R, x = Math.cos(a), z = Math.sin(a), edge = vn(x * 3.2 + 9, z * 3.2 + 9), lip = D * (.17 + .22 * edge);
       if (q < 1) return k * (-D + (D + lip) * q ** 2.3 + D * (.09 * Math.sin(q * 17 + edge * 5) * q * q * (1 - q) * 2 + .16 * (vn(x * q * 5 + 3, z * q * 5 + 3) - .5) * (1 - q * .6)));
       const E = Math.max(d.ejecta * S * 1.2, R * 1.6), out = clamp(1 - (r - R) / (E - R)), ray = vn(x * 6 + 20, z * 6 + 20);
@@ -377,14 +434,17 @@ float on=lamps*(1.-(r<zone.w*1.15?smoothstep(0.,.5,(front-r)*uS/46.):0.)),litW=o
       const base = new T.Color(water ? 0x2f6d86 : 0xb3ab9d), pit = new T.Color(water ? 0x174458 : 0x5c4a3c), ej = new T.Color(0x9a8871), c = new T.Color(), R = d.rim * S, E = d.ejecta * S;
       for (let i = 0; i <= NR; i++) for (let j = 0; j <= NA; j++) {
         const o = (i * (NA + 1) + j) * 3, a = j / NA * Math.PI * 2, r = rr[i];
-        pos[o] = r * Math.cos(a); pos[o + 2] = r * Math.sin(a); pos[o + 1] = water && map && r > R && map.mask(pos[o] / S, pos[o + 2] / S, 0) < 90 ? 0 : height(r, k, a);
+        pos[o] = r * Math.cos(a); pos[o + 2] = r * Math.sin(a); pos[o + 1] = height(r, k, a);
         c.copy(base);
-        if (r < R) c.lerp(pit, k * (.55 + .45 * (1 - r / R)));
+        if (r < R && !water) c.lerp(pit, k * (.55 + .45 * (1 - r / R)));
         else if (!water && r < E * 1.3) { const ray = .6 + .4 * Math.sin(a * 11 + Math.sin(a * 5) * 3); c.lerp(ej, k * clamp(1 - (r - R) / (E * 1.3 * ray - R)) ** .7 || 0); }
         col[o] = c.r; col[o + 1] = c.g; col[o + 2] = c.b;
       }
       gg.attributes.position.needsUpdate = gg.attributes.color.needsUpdate = true; gg.computeVertexNormals();
     }
+    // 離落點 (x, z) 處的地面高度(場景單位)
+    const at0 = () => map?.hill ? map.hill.H(U.off.value.x, U.off.value.y) : 0;
+    const land = (x, z) => map?.hill ? (map.hill.H(x / S + U.off.value.x, z / S + U.off.value.y) - U.hP.value.z) * S : 0;
     const drop3 = o => { scene.remove(o); o.dispose?.(); };
     function raise(b) {
       if (houses) { scene.remove(houses); houses.geometry.dispose(); houses = null; } if (!b.idx.length) return;
@@ -394,9 +454,12 @@ float on=lamps*(1.-(r<zone.w*1.15?smoothstep(0.,.5,(front-r)*uS/46.):0.)),litW=o
     // 換上新的地圖資料;null 代表沒有地圖,改用示意街區
     function setMap(m) {
       if (houses) { scene.remove(houses); houses.geometry.dispose(); houses = null; } fake = null; if (trees) { drop3(trees); trees.material.dispose(); trees = null; }
-      U.near.value?.dispose(); U.far.value?.dispose(); U.near.value = U.far.value = null; map = m; U.mapOn.value = m ? 1 : 0; if (!m) return;
+      for (const k of ['near', 'far', 'hgt', 'seaN', 'seaF']) { U[k].value?.dispose(); U[k].value = null; } U.hP.value.set(0, 1, 0, 1); map = m; U.mapOn.value = m ? 1 : 0; if (!m) return;
       const tx = c => { const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; };
       U.near.value = tx(m.near); U.far.value = tx(m.far); U.half.value.set(m.inner, m.outer);
+      const sea = d => { const t = new T.DataTexture(new Uint8Array(d.buffer), 512, 512); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t; }; U.seaN.value = sea(m.sea[0]); U.seaF.value = sea(m.sea[1]);
+      if (m.hill && !window.WebGL2RenderingContext) m.hill = null; // 舊瀏覽器無法在頂點著色器讀高度圖,改用平地
+      if (m.hill) { const { data, n, R } = m.hill, h = new Uint16Array(n * n); for (let i = 0; i < h.length; i++) h[i] = T.DataUtils.toHalfFloat(T.MathUtils.clamp(data[i], -6e4, 6e4)); const t = new T.DataTexture(h, n, n, T.RedFormat, T.HalfFloatType); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; U.hgt.value = t; U.hP.value.set(1, R, 0, 1); }
       raise(m.b);
       if (m.trees.length) { trees = new T.InstancedMesh(tGeo, new T.MeshStandardMaterial({ roughness: 1, flatShading: true }), m.trees.length); trees.frustumCulled = false; trees.castShadow = trees.receiveShadow = true; scene.add(trees); }
     }
@@ -408,20 +471,20 @@ float on=lamps*(1.-(r<zone.w*1.15?smoothstep(0.,.5,(front-r)*uS/46.):0.)),litW=o
       },
       light(L) {
         light = L; sun.position.copy(L.dir).multiplyScalar(430); sun.color.setRGB(...L.color); sun.intensity = L.power; fill.color.setRGB(...L.fillColor); fill.groundColor.setRGB(.5, .46, .42); fill.intensity = L.fill;
-        U.lamps.value = L.lamps; dome.U.zen.value.fromArray(L.zen); dome.U.sunD.value.copy(L.sun); dome.U.sunC.value.set(1, .62 + .3 * L.day, .3 + .45 * L.day).multiplyScalar(L.up ? .5 + .5 * L.dusk : 0); dome.U.night.value = L.lamps; fx.light(L); shade = true;
+        U.lamps.value = L.lamps; dome.U.zen.value.fromArray(L.zen); dome.U.sunD.value.copy(L.sun); dome.U.sunC.value.set(1, .62 + .3 * L.day, .3 + .45 * L.day).multiplyScalar(L.up ? .5 + .5 * L.dusk : 0); dome.U.night.value = L.lamps; U.skyH.value.set(...L.hor.map(v => v ** 2.2)); U.skyZ.value.set(...L.zen.map(v => v ** 2.2)); fx.light(L); shade = true;
       },
       // 影子只在畫面有變動時重畫
       shadows(t) { const live = t > 0 && t < 5; if (live && every > 1 && ++this.sk % every) return false; const on = shade || live; shade = false; return on && sun.castShadow; }, sk: 0, get labels() { return labels; }, info: '',
       // 選落點時平移地圖,x、z 為落點離地圖原點的公尺數
-      slide(x, z) { U.off.value.set(x, z); for (const o of [houses, trees]) o?.position.set(-x * S, 0, -z * S); shade = true; },
+      slide(x, z) { U.off.value.set(x, z); U.hP.value.z = at0(); houses?.position.set(-x * S, 0, -z * S); trees?.position.set(-x * S, -U.hP.value.z * S, -z * S); for (const l of labels) l.p.y = 1 + land(l.p.x, l.p.z); shade = true; },
       // 找一個不會被高樓擋住落點的觀看方位
       clearView(from) {
         const homes = (map ? map.b : fake)?.homes || [], far = 300; let best = from, low = Infinity;
         for (let i = 0; i < 24; i++) {
-          const az = from + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 12, ux = Math.sin(az), uz = Math.cos(az); let c = i * .15;
+          const az = from + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 12, ux = Math.sin(az), uz = Math.cos(az); let c = i * .15; for (let f = 20; f < far; f += 14) c += Math.max(0, land(ux * f, uz * f) - f * .42) * .5;
           for (const [x, z, r, h, w] of homes) {
             if (r < d.r20 || r * S > far) continue; const f = (x * ux + z * uz) * S, side = Math.abs(x * uz - z * ux) * S - w * S; if (f < 0 || side > 26) continue;
-            const over = h * S * U.ex.value - f * .42; if (over > 0) c += Math.min(over, 60) * (side > 0 ? .6 * (1 - side / 26) : 1);
+            const over = h * S * U.ex.value + land(x * S, z * S) - f * .42; if (over > 0) c += Math.min(over, 60) * (side > 0 ? .6 * (1 - side / 26) : 1);
           }
           if (c < low) { low = c; best = az; }
         }
@@ -431,14 +494,14 @@ float on=lamps*(1.-(r<zone.w*1.15?smoothstep(0.,.5,(front-r)*uS/46.):0.)),litW=o
       // m:地圖資料、'wait'(載入中)或 null(無法取得)
       build(data, isWater, ringList, m) {
         const real = m && m !== 'wait' ? m : null; if (real !== map) setMap(real);
-        d = data; water = isWater; S = 100 / span(d); this.lb = null; this.ld = null;
+        d = data; water = isWater; S = 100 / span(d); U.off.value.set(0, 0); U.hP.value.z = at0(); this.lb = null; this.ld = null;
         U.zone.value.set(d.rim, d.r20, d.r5, d.r1); U.ej.value = d.ejecta; U.uS.value = S; U.wet.value = water ? 1 : 0;
-        const ex = U.ex.value = clamp(.1 / S, 1, 3); fresh = shade = true;
+        const ex = U.ex.value = clamp(.1 / S, 1, 3); U.hP.value.w = 1 / ex; fresh = shade = true;
         rr.length = 0; const R = d.rim * S;
         for (let i = 0; i <= NR; i++) rr.push(i <= 60 ? i / 60 * R * 1.5 : R * 1.5 * Math.pow(1400 / (R * 1.5), (i - 60) / (NR - 60)));
         const ext = 190 / S, pitch = Math.max(24, ext * 2 / 84);
         const wide = pitch >= 1000 ? (pitch / 1000).toFixed(1) + tr(' 公里') : Math.round(pitch / 10) * 10 + tr(' 公尺');
-        this.info = m === 'wait' ? tr('正在載入當地地圖') : real ? (real.b.total ? tr('真實街道與建築') + (ex > 1.05 ? tr(',高度放大 {0} 倍', ex.toFixed(1)) : '') : tr('真實地圖,這一帶沒有建築資料')) : isWater ? tr('海面示意') : pitch < 60 ? tr('示意街區,每棟建築寬約 15 公尺') : tr('示意街區,每個方塊代表約 {0}見方的街廓', wide);
+        this.info = m === 'wait' ? tr('正在載入當地地圖') : real ? (real.b.total ? tr('真實街道與建築') + (ex > 1.05 ? tr(',建築高度放大 {0} 倍', ex.toFixed(1)) : '') : tr('真實地圖,這一帶沒有建築資料')) : isWater ? tr('海面示意') : pitch < 60 ? tr('示意街區,每棟建築寬約 15 公尺') : tr('示意街區,每個方塊代表約 {0}見方的街廓', wide);
         if (!water && !m) {
           const n = Math.ceil(ext / pitch), list = [], w = pitch * .32;
           for (let x = -n; x <= n; x++) for (let y = -n; y <= n; y++) {
@@ -451,27 +514,36 @@ float on=lamps*(1.-(r<zone.w*1.15?smoothstep(0.,.5,(front-r)*uS/46.):0.)),litW=o
         if (houses) houses.scale.setScalar(S);
         rings.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); rings.clear();
         labels = ringList.map(([r, c, t], i) => {
-          const q = r * S, m = new T.Mesh(new T.RingGeometry(Math.max(0, q - .8), q, 160), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide, depthTest: false, transparent: true }));
+          const q = r * S, m = new T.Mesh(new T.RingGeometry(Math.max(0, q - .8), q, 160), ringMat(c));
           m.rotation.x = -Math.PI / 2; m.position.y = .3; m.renderOrder = 2; rings.add(m);
           const a = [2.5, -.95, -.15, 2.3][i]; return { t, c, p: new T.Vector3(q * Math.cos(a), 1, q * Math.sin(a)) };
         });
       },
       // t:撞擊後秒數(動畫時間);負值為撞擊前;Infinity 為最終狀態
       update(t, now = 0) {
-        const end = t === Infinity, pre = t === -Infinity, sc = cam.aspect < 1 ? 1.35 : 1, e = cur.el, D = cur.dist * sc;
+        const end = t === Infinity, pre = t === -Infinity, sc = cam.aspect < 1 ? 1.35 : 1, D = cur.dist * sc; let e = cur.el;
+        // 山擋在鏡頭與落點之間時抬高鏡頭
+        if (map?.hill) { let up = 0; for (let f = 12; f <= D; f += 8) up = Math.max(up, Math.atan2(land(Math.sin(cur.az) * f, Math.cos(cur.az) * f) + 5, f)); e = Math.min(1.5, Math.max(e, up + .06)); }
         if (t > 0 && fresh) {
           const homes = (map ? map.b : fake)?.homes || []; fresh = false;
           // 落地太慢就沒有火球,只有塵土
           fireK = clamp((d.v - 500) / 1500) * clamp((Math.log10(Math.max(d.tnt, 1e-6)) + 3) / 2); power = clamp((Math.log10(Math.max(d.tnt, 1e-6)) + 4) / 5, .25, 1.3);
-          fx.build({ R: Math.max(5, Math.min(24, d.rim * S * 1.3)), fire: fireK, water, unit: S, r20: d.r20 * S, r5: d.r5 * S, ej: d.ejecta * S, homes: water ? [] : homes.filter(b => b[2] < d.r5).map(b => [b[0] * S, b[1] * S, b[2] * S, b[3] * S * U.ex.value, b[4] * S]) });
+          fx.build({ R: water ? clamp(d.rim * S * .5, 4, 12) : Math.max(5, Math.min(24, d.rim * S * 1.3)), fire: fireK, water, unit: S, r20: d.r20 * S, r5: d.r5 * S, ej: d.ejecta * S, ground: land, homes: water ? [] : homes.filter(b => b[2] < d.r5).map(b => [b[0] * S, b[1] * S, b[2] * S, b[3] * S * U.ex.value, b[4] * S]) });
         }
         // 先猛烈再漸弱的地面震動
         const sh = !end && t > 0 && t < 3 ? power * (3.6 * Math.exp(-t * 2.6) + .8 * (1 - t / 3)) : 0, wob = f => Math.sin(t * f) * .6 + Math.sin(t * f * 1.73 + 1) * .4, sx = sh && sh * wob(61), sy = sh && sh * wob(83);
         cam.position.set(D * Math.cos(e) * Math.sin(cur.az) + sx, D * Math.sin(e) + sy, D * Math.cos(e) * Math.cos(cur.az)); cam.lookAt(sx * .4, (pre ? 0 : 4) + sy * .4, 0); U.eye.value.copy(cam.position); mark.visible = pre; mark.scale.setScalar(cur.dist / 270);
-        const k = end ? 1 : clamp(t / (water ? 4.5 : .7)), front = end ? 1e4 : t < 0 ? 0 : t * 46;
-        if (this.lk !== k || this.ld !== d) { shapeGround(end && water ? 0 : k); this.lk = k; this.ld = d; }
+        const k = end ? 1 : clamp(t / .7), front = end ? 1e4 : t < 0 ? 0 : t * 46;
+        if (this.lk !== k || this.ld !== d) { shapeGround(k); this.lk = k; this.ld = d; }
         if (!end || this.lf !== front || this.lb !== d) { paintTrees(front); this.lf = front; this.lb = d; }
         U.front.value = front / S; U.kk.value = k;
+        // 波浪的時鐘在動畫結束後繼續走,直到水面平靜
+        if (pre || t <= 0) tide = 0; else if (!end) tide = t; else tide = tide ? Math.min(60, tide + clamp(now - tick, 0, .1)) : 60; tick = now; U.tm.value = now % 1e3;
+        {
+          const R = Math.max(2, d.rim * S), deep = Math.min(d.depth * S, 26), a = tide, big = water ? clamp(deep * .3, .5, 3.6) : .55 * power, calmed = clamp((40 - a) / 25);
+          const open = !water || !a ? 0 : a < .35 ? Math.sin(a / .35 * Math.PI / 2) : Math.exp(-(a - .35) * .85) * Math.cos((a - .35) * 2.1);
+          U.wv.value.set(a >= 60 ? 0 : (a - (water ? .5 : 0)) * 23, big, water ? clamp(R * .32, 2, 5) : 1.6, a > 0 && a < 60 ? clamp(big * 7, 1.5, 22) : 0); U.cav.value.set(open * deep, Math.exp(-a / 14) * calmed, R);
+        }
         rings.children.forEach((m, i) => { m.material.opacity = pre ? .75 : end ? 1 : clamp((front - labels[i].p.length()) / 10); });
         shock.visible = !end && t > 0 && front < 220; shock.scale.setScalar(Math.max(.01, front)); shock.material.uniforms.a.value = clamp(1.2 - front / 150) * power;
         const live = !end && t > 0; flash.visible = live && t < 1.6 && fireK > 0; flash.position.set(0, 5, 0); flash.scale.setScalar(60 + 300 * clamp(t * 9)); flash.material.opacity = fireK * clamp(1 - t / 1.6) ** 2;

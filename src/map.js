@@ -112,8 +112,46 @@ const RealMap = (() => {
     ['aeroway', f => f.type === 3 ? { c: '#b5b4b0' } : { c: '#8f8f8d', w: f.p.class === 'runway' ? 45 : 18 }],
     ['transportation', f => { const w = ROAD[f.p.class]; return w && f.p.brunnel !== 'tunnel' && f.type === 2 ? { c: /rail|transit/.test(f.p.class) ? '#6f655d' : ASPHALT, w: f.p.ramp ? 6 : w, min: w > 9 ? 1 : .4 } : null; }]
   ];
+  // 只取水面:海 255、湖 220、河 127
+  const wetTone = f => wet(f) && poly(f)(/river|stream|canal|swimming/.test(f.p.class) ? '#7f0000' : f.p.class === 'ocean' ? '#ff0000' : '#dc0000');
   // 紅:水域(海或湖)、綠:樹林、藍:草地公園
-  const MASK = [['landcover', f => poly(f)({ wood: '#00ff00', grass: '#0000ff' }[f.p.class])], ['water', f => wet(f) && poly(f)(/river|stream|canal|swimming/.test(f.p.class) ? '#7f0000' : '#ff0000')], ['transportation', f => ROAD[f.p.class] ? { c: '#000', w: ROAD[f.p.class] + 5 } : null], ['building', f => ({ c: '#000' })]];
+  const MASK = [['landcover', f => poly(f)({ wood: '#00ff00', grass: '#0000ff' }[f.p.class])], ['water', wetTone], ['transportation', f => ROAD[f.p.class] ? { c: '#000', w: ROAD[f.p.class] + 5 } : null], ['building', f => ({ c: '#000' })]];
+
+  // ---------- 地形高低 ----------
+  // AWS Terrain Tiles(Mapzen 彙整的公開高程資料),高度以 RGB 編碼
+  const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium', GRID = 512;
+  async function demTile(z, x, y) {
+    const n = 2 ** z; if (y < 0 || y >= n) return null; const r = await get(`${DEM}/${z}/${((x % n) + n) % n}/${y}.png`); if (!r) return null;
+    const bmp = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = canvas(256), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0); return g.getImageData(0, 0, 256, 256).data;
+  }
+  // 半徑 R 公尺內的高度格網(公尺);sea 為同範圍的水面遮罩
+  async function elevation(F, R, sea) {
+    const z = clamp(Math.floor(Math.log2(F.size(0) * 2.2 / (2 * R))), 0, 14), tiles = F.cover(z, R), xs = tiles.map(t => t.x), ys = tiles.map(t => t.y), x0 = Math.min(...xs), y0 = Math.min(...ys), w = (Math.max(...xs) - x0 + 1) * 256, h = (Math.max(...ys) - y0 + 1) * 256;
+    const big = new Float32Array(w * h); let got = 0;
+    await Promise.all(tiles.map(async t => { const d = await demTile(z, t.x, t.y); if (!d) return; got++; const ox = (t.x - x0) * 256, oy = (t.y - y0) * 256; for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const o = (j * 256 + i) * 4; big[(oy + j) * w + ox + i] = d[o] * 256 + d[o + 1] + d[o + 2] / 256 - 32768; } }));
+    if (!got) return null;
+    const first = tiles.find(t => t.x === x0 && t.y === y0), px = first.w / 256, cell = 2 * R / GRID; let a = new Float32Array(GRID * GRID), b = new Float32Array(GRID * GRID);
+    const at = (x, y) => { const i = clamp(Math.floor(x), 0, w - 2), j = clamp(Math.floor(y), 0, h - 2), f = clamp(x - i, 0, 1), g = clamp(y - j, 0, 1), o = j * w + i; return (big[o] * (1 - f) + big[o + 1] * f) * (1 - g) + (big[o + w] * (1 - f) + big[o + w + 1] * f) * g; };
+    for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) a[j * GRID + i] = at(((i + .5) * cell - R - first.ox) / px - .5, ((j + .5) * cell - R - first.oz) / px - .5);
+    // 高程資料含有房屋與樹冠的雜訊,先抹平約 20 公尺
+    const q = Math.min(24, Math.round(18 / cell));
+    if (q) for (let n = 0; n < 4; n++) { const s = n % 2 ? GRID : 1, l = n % 2 ? 1 : GRID; for (let j = 0; j < GRID; j++) { let sum = 0; const v = i => a[j * l + clamp(i, 0, GRID - 1) * s]; for (let i = -q; i <= q; i++) sum += v(i); for (let i = 0; i < GRID; i++) { b[j * l + i * s] = sum / (2 * q + 1); sum += v(i + q + 1) - v(i - q); } } [a, b] = [b, a]; }
+    // 海面一律為 0,岸邊的陸地至少高出水面一點
+    let ocean = false; for (let i = 0; i < a.length && !ocean; i++) ocean = sea[i * 4] > 240;
+    if (ocean) for (let i = 0; i < a.length; i++) { if (sea[i * 4] > 240) a[i] = 0; else if (a[i] < .6 && a[i] > -12) a[i] = .6; }
+    const H = (x, z) => { const u = clamp((x + R) / cell - .5, 0, GRID - 1.001), v = clamp((z + R) / cell - .5, 0, GRID - 1.001), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, o = j * GRID + i; return (a[o] * (1 - f) + a[o + 1] * f) * (1 - g) + (a[o + GRID] * (1 - f) + a[o + GRID + 1] * f) * g; };
+    // 改成相對於地圖原點的高度
+    const base = H(0, 0); for (let i = 0; i < a.length; i++) a[i] -= base;
+    return { data: a, n: GRID, R, H, base };
+  }
+  // 紅:水面;綠:離水面的距離,0–255 對應 0–64 格
+  function shore(mk, n) {
+    const d = new Float32Array(n * n).fill(1e3), out = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) if (mk[i * 4] > 70) d[i] = 0;
+    const relax = (i, j, dx, dy, c) => { const x = i + dx, y = j + dy; if (x >= 0 && y >= 0 && x < n && y < n) d[j * n + i] = Math.min(d[j * n + i], d[y * n + x] + c); };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { relax(i, j, -1, 0, 1); relax(i, j, 0, -1, 1); relax(i, j, -1, -1, 1.41); relax(i, j, 1, -1, 1.41); }
+    for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { relax(i, j, 1, 0, 1); relax(i, j, 0, 1, 1); relax(i, j, 1, 1, 1.41); relax(i, j, -1, 1, 1.41); }
+    for (let i = 0; i < n * n; i++) { out[i * 4] = mk[i * 4]; out[i * 4 + 1] = Math.min(255, d[i] * 4); out[i * 4 + 3] = 255; } return out;
+  }
 
   // ---------- 建築 ----------
   const areaOf = r => { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; return a / 2; };
@@ -224,6 +262,9 @@ const RealMap = (() => {
     const far = draw(1024, outer, to, BASE, STEPS); await pause();
     const mk = draw(512, inner, ti, '#000', MASK).getContext('2d').getImageData(0, 0, 512, 512).data; await pause();
     const mask = (x, z, c) => { const i = Math.floor((x / inner + 1) * 256), j = Math.floor((z / inner + 1) * 256); return i < 0 || j < 0 || i > 511 || j > 511 ? 0 : mk[(j * 512 + i) * 4 + c]; };
+    const pixels = (half, ts, steps) => draw(GRID, half, ts, '#000', steps).getContext('2d').getImageData(0, 0, GRID, GRID).data;
+    const seaFar = pixels(outer, to, [['water', wetTone]]), seaNear = shore(pixels(inner, ti, [['water', wetTone]]), GRID); await pause();
+    let hill = null; try { hill = await elevation(F, outer, seaFar); } catch (e) { console.warn('地形資料載入失敗,改用平地', e); } await pause();
     const b = buildings(tb, B); b.merged = zb < 14; // 第 13 級圖磚會合併或省略小建築
     const trees = []; if (X < 1500) {
       const step = Math.max(6, inner / 75); let q = 1; const rnd = () => (q = q * 16807 % 2147483647) / 2147483647;
@@ -233,7 +274,7 @@ const RealMap = (() => {
       if (trees.length > 4000) { trees.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])); trees.length = 4000; }
     }
     const w = mask(0, 0, 0);
-    return { lat, lon, X, near, far, inner, outer, b, B, trees, mask, water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
+    return { lat, lon, X, near, far, inner, outer, b, B, trees, mask, hill, sea: [seaNear, seaFar], water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
   }
   return { load, decode, frame, scope, drawScope, extrude };
 })();

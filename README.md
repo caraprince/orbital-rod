@@ -4,7 +4,7 @@
 
 線上遊玩：https://caraprince.github.io/orbital-rod/
 
-地球影像：NASA Blue Marble。國界：Natural Earth。撞擊現場地圖：[OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/)，資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。3D 繪圖：[three.js](https://threejs.org/)（MIT 授權）。
+地球影像：NASA Blue Marble。國界：Natural Earth。撞擊現場地圖：[OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/)，資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。地形：[Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)。3D 繪圖：[three.js](https://threejs.org/)（MIT 授權）。
 
 ## 修改
 
@@ -23,7 +23,7 @@
 | `fx.js` | 特效：煙霧與火焰粒子、撞擊的火球與碎片、畫質等級 |
 | `sky.js` | 太陽位置、日夜光線與天空 |
 | `earth.js` | 地球儀的日夜、城市燈光、雲層與大氣光暈 |
-| `map.js` | 讀取線上地圖 |
+| `map.js` | 讀取線上地圖與地形高度 |
 | `i18n.js` | 英文翻譯，以原始碼裡的中文當鍵 |
 | `sound.js` | 即時合成的音效 |
 | `stats.js` | Google Analytics，只在本站網址啟用；架自己的版本時請換成自己的 ID 和網址 |
