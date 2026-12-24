@@ -31,16 +31,16 @@
     return new Blob(parts);
   }
   const texture = async b => { const img = new Image(); img.src = URL.createObjectURL(b); await img.decode(); const t = new THREE.Texture(img); t.needsUpdate = true; return t; };
-  let ren, globe, chase, site, world;
+  let ren, post, globe, chase, site, world;
   try {
-    ren = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true });
+    ren = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, alpha: true }); ren.setClearColor(0, 1);
     ren.outputEncoding = THREE.sRGBEncoding; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false; ren.setPixelRatio(Math.min(2, devicePixelRatio));
     const [e, r, l, c, w] = await Promise.all(['earth.jpg', 'relief.jpg', 'lights.jpg', 'clouds.jpg', 'world.json'].map(load));
     world = JSON.parse(await w.text());
     const tex = await texture(e); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy());
     // 灰階圖只存一個色版,少佔顯示記憶體
     const gray = async b => { const t = await texture(b); if (ren.capabilities.isWebGL2) t.format = THREE.RedFormat; t.anisotropy = tex.anisotropy; return t; };
-    globe = Scenes.Globe(tex, await texture(r), await gray(l), await gray(c), world); chase = Scenes.Chase(); site = Scenes.Site();
+    globe = Scenes.Globe(tex, await texture(r), await gray(l), await gray(c), world); chase = Scenes.Chase(); site = Scenes.Site(); post = Post(ren);
   } catch (err) { console.error(err); $('loadP').hidden = true; $('loadT').textContent = tr(ren ? '地球影像載入失敗,請重新整理頁面。' : '這個瀏覽器無法使用 WebGL,看不到 3D 畫面。'); return; }
 
   // ---------- 落點查詢 ----------
@@ -155,7 +155,7 @@
     $('hint').textContent = v === 'site' ? site.info + tr(s.done ? ',拖曳可環顧' : touch ? '。拖曳地圖移動落點,雙指可旋轉' : '。拖曳地圖移動落點,右鍵拖曳可旋轉') : tr(s.done ? '落點上的圓圈為真實比例,放大也很小。移動地球可換落點' : '移動地球,讓紅色標記對準落點');
   }
   const wrap = lon => ((lon + 180) % 360 + 360) % 360 - 180;
-  const reaim = () => { s.done = false; $('go').textContent = tr('投放'); };
+  const reaim = () => { s.done = false; later = 0; $('laterR').value = 0; $('go').textContent = tr('投放'); };
   function move(lat, lon, go) { s.lat = clamp(lat, -90, 90); s.lon = wrap(lon); known = null; dirty = false; reaim(); globe.target(s.lat, s.lon, go); calc(); view('globe'); }
   // 拖曳時落點跟著畫面中央走;放開後 settle 才重算並載入地圖
   let dirty = false;
@@ -170,12 +170,12 @@
   // ---------- 投放 ----------
   const at = t => { const p = fall.path; let a = 0, b = p.length - 1; while (b - a > 1) { const c = a + b >> 1; p[c].t <= t ? a = c : b = c; } const A = p[a], B = p[b], k = clamp((t - A.t) / (B.t - A.t || 1)); return { t, h: A.h + (B.h - A.h) * k, v: A.v + (B.v - A.v) * k, q: A.q + (B.q - A.q) * k }; };
   const lock = b => { $('go').textContent = tr(b ? '略過動畫' : '再投放一次'); document.querySelectorAll('#panel input,#panel select,#panel button:not(#go)').forEach(e => e.disabled = b); if (!b) $('soil').disabled = water; $('hud').hidden = !b; $('hint').hidden = b; };
-  function finish() { if (!anim?.hit) Sound.stop(); anim = null; s.done = true; globe.setDrop(null); globe.setBlast(null); site.cur.el = .62; lock(false); build(); view('site'); }
+  function finish() { if (!anim?.hit) Sound.stop(); anim = null; s.done = true; globe.setDrop(null); globe.setBlast(null); play(false); site.cur.el = .62; lock(false); build(); setLater(0); view('site'); }
   // 震波以每秒 46 單位擴散,玻璃在它掃過一半範圍時碎裂
   const boom = () => { const n = real && real !== 'wait' ? real.b.dist.some(r => r > hit.rim && r < hit.r1) : real === null && !water; Sound.impact(hit.tnt, water, n ? 1.1 : null); if (anim) anim.hit = true; };
   $('go').onclick = () => {
     if (anim) return finish();
-    settle(); daylight(); Stats.drop(s); Sound.release();
+    settle(); play(false); setLater(0); Stats.drop(s); Sound.release();
     if (innerWidth <= 640) scrollTo({ top: 0 });
     s.done = false; build(); ren.compile(site.scene, site.cam); site.cur.az = site.clearView(.6) - (calm ? 0 : .2); site.cur.el = calm ? .62 : .36; site.cur.dist = 270;
     if (calm) { boom(); return finish(); }
@@ -207,10 +207,22 @@
     return ok;
   }
 
+  // ---------- 災後變化 ----------
+  // 滑桿 0–100 對應撞擊後 0–6 小時,前段走得慢
+  let later = 0, playing = false; const LAST = 360;
+  function setLater(v) {
+    later = v <= 0 ? 0 : LAST * (v / 100) ** 2.2; $('laterR').value = v; const m = Math.round(later), t = m < 1 ? tr('剛撞擊後') : tr('撞擊後 {0}', m < 60 ? tr('{0} 分鐘', m) : m % 60 ? tr('{0} 小時 {1} 分鐘', Math.floor(m / 60), m % 60) : tr('{0} 小時', m / 60));
+    $('laterT').textContent = t; $('laterR').setAttribute('aria-valuetext', t); site.after(later); daylight();
+  }
+  const play = on => { playing = on; $('laterP').setAttribute('aria-pressed', on); $('laterP').setAttribute('aria-label', tr(on ? '暫停' : '快轉災後變化')); };
+  $('laterR').oninput = e => { play(false); setLater(+e.target.value); };
+  $('laterP').onclick = () => { if (!playing && +$('laterR').value >= 100) setLater(0); play(!playing); };
+
   // ---------- 現場光線 ----------
   let sunMode = 'auto'; try { const m = localStorage.getItem('rodSun'); if (Sky.PRESET[m]) sunMode = m; } catch {}
+  // 快轉災後時間時,現場的太陽也跟著走
   function daylight() {
-    const p = sunMode === 'auto' ? Sky.sun(s.lat, s.lon, Date.now()) : Sky.PRESET[sunMode], L = Sky.at(p); site.light(L); chase.light(L); if (sunMode === 'auto') globe.light(p, L, s.lat, s.lon); else globe.light(p, L); $('sunT').hidden = sunMode !== 'auto';
+    const p = sunMode === 'auto' ? Sky.sun(s.lat, s.lon, Date.now()) : Sky.PRESET[sunMode], L = Sky.at(p); site.light(sunMode === 'auto' && later && s.done ? Sky.at(Sky.sun(s.lat, s.lon, Date.now() + later * 6e4)) : L); chase.light(L); if (sunMode === 'auto') globe.light(p, L, s.lat, s.lon); else globe.light(p, L); $('sunT').hidden = sunMode !== 'auto';
     if (sunMode === 'auto') { const m = Math.floor(p.time * 60), n = p.el > 8 ? '白天' : p.el < -6 ? '夜晚' : p.time < 12 ? '日出' : '日落', w = tr(n); $('sunT').textContent = tr('落點現在是{0},太陽時約 {1}。', I18n.lang === 'en' ? w.toLowerCase() : w, `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); }
   }
   $('sunM').value = sunMode; $('sunM').onchange = e => { sunMode = e.target.value; try { localStorage.setItem('rodSun', sunMode); } catch {} daylight(); };
@@ -219,7 +231,7 @@
   // 自動:觸控裝置從「中」開始,連續太慢就再降一級
   let qual = 'auto', level = touch ? 'mid' : 'high', slow = 0;
   try { const q = localStorage.getItem('rodQ'); if (Effects.LEVEL[q]) qual = q; } catch {}
-  const quality = l => { level = l; site.quality(l); chase.quality(l); ren.setPixelRatio(Math.min(Effects.LEVEL[l].dpr, devicePixelRatio)); W = 0; };
+  const quality = l => { level = l; site.quality(l); chase.quality(l); post.level = l; ren.setPixelRatio(Math.min(Effects.LEVEL[l].dpr, devicePixelRatio)); W = 0; };
   function pace(dt, busy) {
     if (hold || qual !== 'auto' || level === 'low' || !busy) return; slow = dt > .038 ? slow + 1 : Math.max(0, slow - 2);
     if (slow > 25) { slow = 0; quality(level === 'high' ? 'mid' : 'low'); }
@@ -242,9 +254,13 @@
         else { const R = clamp(.012 + .0052 * (Math.log10(hit.tnt) + 1), .012, .036); act = globe; lab = false; globe.setBlast({ t: ts, R, water }); $('hint').hidden = false; $('hint').textContent = tr('從太空看同一次撞擊,範圍放大約 {0} 倍才看得見', sig(R * P.RE / hit.r1, 1)); }
       } }
     }
+    $('later').hidden = !(s.done && !anim && act === site && site.windy);
+    if (playing) { if ($('later').hidden) play(false); else { const v = Math.min(100, +$('laterR').value + dt * 6); setLater(v); if (v >= 100) play(false); } }
     if (act === globe) globe.update(dt, now, calm); if (act === site) site.update(tS, calm ? 3 : now); pace(dt, act === chase || act === site && tS > 0); const seen = scope(); $('credit').hidden = !seen && (act !== site || !real || real === 'wait');
     if (act === site && site.shadows(tS)) ren.shadowMap.needsUpdate = true;
     ren.render(act.scene, act.cam);
+    // 低畫質不做後製;減少動態效果時不模糊也不扭曲
+    if (level !== 'low' && act.lens) post.draw(calm ? { ...act.lens, motion: null, heat: null } : { ...act.lens, t: now });
     $('labels').hidden = !lab;
     if (lab) {
       const boxes = [];
@@ -295,7 +311,7 @@
   $('snd').onclick = () => { Sound.toggle(); mute(); };
   lists(); mute();
   document.addEventListener('visibilitychange', () => Sound.hidden(document.hidden));
-  $('lang').onclick = () => { I18n.set(I18n.lang === 'en' ? 'zh' : 'en'); lists(); mute(); $('go').textContent = tr(s.done ? '再投放一次' : '投放'); calc(); view(s.view); };
+  $('lang').onclick = () => { I18n.set(I18n.lang === 'en' ? 'zh' : 'en'); lists(); mute(); $('go').textContent = tr(s.done ? '再投放一次' : '投放'); calc(); view(s.view); setLater(+$('laterR').value); };
   $('shapes').onclick = e => { const b = e.target.closest('button'); if (b) change({ shape: b.dataset.k }); };
   $('city').onchange = e => { const c = CITIES[e.target.value]; if (c) move(c[1], c[2], true); };
   for (const k of ['m', 'h']) $(k + 'R').oninput = e => change({ [k]: fromS(k, +e.target.value) });

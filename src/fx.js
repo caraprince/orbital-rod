@@ -45,7 +45,7 @@ vec2 g=t.rg*2.-1.;vec3 n=vec3(vR.x*g.x-vR.y*g.y,vR.y*g.x+vR.x*g.y,0.);n.z=sqrt(m
 float l=clamp(dot(n,sun)*.55+.5,0.,1.);vec3 c=vC.rgb*mix(mix(vec3(.55,.57,.63),vec3(.8,.86,.92),step(.85,vC.r))*shade,vec3(1.12,1.07,1.)*lit,l)*(.88+.24*t.b);
 float h=clamp(vB.z*(.35+1.1*t.b)*(.55+.6*t.a),0.,1.4),e=smoothstep(.05,.5,h);
 vec3 f=mix(vec3(.75,.09,.01),vec3(1.,.42,.06),smoothstep(.15,.55,h));f=mix(f,vec3(1.,.86,.5),smoothstep(.5,.95,h));f=mix(f,vec3(1.,.98,.92),smoothstep(.95,1.3,h));
-gl_FragColor=vec4(mix(c,f*(.9+h*.5),e)*d,d*(1.-.45*e));
+gl_FragColor=vec4(mix(c,f*(.9+h*.5),e)*d,d*(1.-.22*e));
 #include <encodings_fragment>
 }` });
     // 直接以螢幕顏色計算,不再轉換色彩空間
@@ -95,20 +95,20 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
 
     // o:{ R 坑緣尺度, fire 0–1, water, soil, homes:[x, z, r, 高, 半寬], r20, r5, ej, unit 一公尺的長度, ground(x, z) 地面高度 }(場景單位)
     function build(o) {
-      W = o; seed = 20261224; P = []; fires = []; const n = k => Math.round(k * lv.p), add = (type, count, f) => { for (let i = 0; i < count && P.length < MAX; i++) P.push({ type, a: rnd() * TAU, u: rnd(), v: rnd(), w: rnd(), k: Math.floor(rnd() * 4), s: rnd() * TAU, ...f?.(i) }); };
-      const hurt = o.homes.filter(b => b[2] > o.R * .8 && b[2] < o.r5);
+      W = o; seed = 20261224; P = []; fires = []; const n = k => Math.round(k * lv.p), add = (type, count, f) => { for (let i = 0; i < count && P.length < 2600; i++) P.push({ type, a: rnd() * TAU, u: rnd(), v: rnd(), w: rnd(), k: Math.floor(rnd() * 4), s: rnd() * TAU, ...f?.(i) }); };
+      const hurt = o.homes.filter(b => b[2] > o.R * .8 && b[2] < o.r5), fuel = hurt.length ? hurt : o.trees.filter(b => b[2] > o.R * .8 && b[2] < o.r5);
       if (o.water) { add('jet', n(330)); add('surge', n(170)); }
       else {
         add('cap', n(250)); add('stem', n(110)); add('surge', n(150)); add('crater', n(26));
         if (hurt.length) add('fall', n(Math.min(220, 40 + hurt.length * 4)), () => { const b = hurt[Math.floor(rnd() * hurt.length)]; return { b, dx: (rnd() - .5) * 2 * b[4], dz: (rnd() - .5) * 2 * b[4] }; });
         // 起火點:受損越重越容易起火,彼此隔開
-        if (o.fire > .15) for (let i = 0; i < 400 && fires.length < Math.round(lv.fires * Math.min(1, .35 + o.fire)) && hurt.length; i++) {
-          const b = hurt[Math.floor(rnd() * hurt.length)]; if (rnd() > (b[2] < o.r20 ? 1 : .55) || fires.some(f => Math.hypot(f.x - b[0], f.z - b[1]) < 5)) continue;
-          fires.push({ x: b[0], z: b[1], w: clamp(b[4], .8, 3.2), y: Math.min(b[3] * (b[2] < o.r20 ? .12 : .3), 6), t0: b[2] / 46 + .5 + rnd() * 1.6, big: .7 + rnd() * .6 });
+        if (o.fire > .15) for (let i = 0; i < 400 && fires.length < Math.round(lv.fires * Math.min(1, .35 + o.fire)) && fuel.length; i++) {
+          const b = fuel[Math.floor(rnd() * fuel.length)]; if (rnd() > (b[2] < o.r20 ? 1 : .55) || fires.some(f => Math.hypot(f.x - b[0], f.z - b[1]) < 5)) continue;
+          fires.push({ x: b[0], z: b[1], w: clamp(b[4], .8, 3.2), y: Math.min(b[3] * (b[2] < o.r20 ? .12 : .3), 6), t0: b[2] / 46 + .5 + rnd() * 1.6, big: .7 + rnd() * .6, on: -10, off: 60 + rnd() * 90 });
         }
         const each = n(13); for (const f of fires) { add('smoke', each, i => ({ f, u: (i + rnd() * .5) / each })); add('flame', Math.max(3, n(8)), () => ({ f })); }
       }
-      add('ring', n(90));
+      if (!o.water) add('veil', n(150)); add('ring', n(90));
       let c = 0; const put = (x, y, z, t, vx, vy, vz, size, col, hot) => { if (c >= DM) return; dP.set([x, y, z, t], c * 4); dV.set([vx, vy, vz, size], c * 4); dC.set([...col, hot], c * 4); const tl = (vy + Math.sqrt(vy * vy + 52 * y)) / 26; dL[c * 2] = o.ground(x, z); dL[c * 2 + 1] = o.ground(x + vx * tl, z + vz * tl); c++; };
       if (!o.water) {
         const G = 26, unit = clamp(o.unit * 1.5, .3, 1.5), reach = clamp(o.ej * 1.4, o.R * 1.8, 95);
@@ -125,6 +125,13 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       dg.instanceCount = c; dA.forEach(a => a.needsUpdate = true); dG.needsUpdate = true;
     }
 
+    // 災後蔓延的火場:list 為 { x, z, w, y, on, off }(分鐘)
+    function spread(list) {
+      P = P.filter(p => !p.f?.late); const each = Math.round(9 * lv.p) + 1;
+      for (const f of list) { f.late = true; f.t0 = 0; f.big = .7 + rnd() * .6; for (let i = 0; i < each * 2; i++) P.push({ type: i < each ? 'smoke' : 'flame', a: rnd() * TAU, u: i < each ? (i + rnd() * .5) / each : rnd(), v: rnd(), w: rnd(), k: Math.floor(rnd() * 4), s: rnd() * TAU, f }); }
+    }
+    // 某一分鐘的火勢;smoke 為真時算餘煙,火滅了還會悶燒一陣子
+    let mins = 0; const blaze = (f, smoke) => smooth(f.on, f.on + 6, mins) * (1 - smooth(f.off - 25, f.off + (smoke ? 70 : 0), mins));
     const DUST = [.6, .52, .42], SOOT = [.17, .155, .15], FOAM = [.9, .95, .98], EARTH = [.56, .48, .4];
     const o4 = [0, 0, 0, 0, 0, 0, 0, 0]; // x, y, z, 大小, 不透明度, 熱度, 消散, 旋轉
     let col = DUST;
@@ -158,27 +165,31 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
           const [bx, bz, br, bh] = p.b, q = t - br / 46 - p.u * .5; if (end || q < 0 || q > 6.5) return false; const g2 = 1 - Math.exp(-q * 1.1), l = Math.hypot(bx, bz) || 1; x = bx + p.dx + (bx / l * 5 + wx * q * .8) * g2; z = bz + p.dz + (bz / l * 5 + wz * q * .8) * g2;
           s = clamp(bh * .28, 1.2, 5) * (.5 + 1.5 * g2) * (.7 + .6 * p.w); y = s * .4 + bh * .5 * p.v * (1 - g2 * .5) + q * .5; al = .6 * smooth(0, .2, q) * (1 - smooth(2.2, 6.5, q)); er = .5 * smooth(2, 6.5, q); col = [.66, .61, .54]; rot += q * .3 * (p.w - .5); break;
         }
+        case 'veil': { // 災後順風飄散的塵雲
+          if (!end || mins <= 0) return false; const d = 2.6 * mins ** .86, k = Math.sqrt(p.u), rr = R * 1.3 + d * .34; x = wx * d * (.55 + .75 * p.v) + ca * rr * k; z = wz * d * (.55 + .75 * p.v) + sa * rr * k; y = H * (.25 + .85 * p.w) * Math.exp(-mins / 160) + 4 + d * .03;
+          s = R * (.45 + .4 * p.v) + d * .085; al = .5 * smooth(0, 3, mins) * Math.exp(-mins / 62) * (1 - .5 * k); er = .08 + .45 * smooth(5, 150, mins); col = [.56, .5, .43]; rot += now * .02 * (p.w - .5); break;
+        }
         case 'crater': {
-          const a = end ? 1 : smooth(2.5, 6, t); if (a <= 0) return false; const u = (p.u + now / 9) % 1; x = R * .6 * p.v * ca + wx * u * u * 16; z = R * .6 * p.v * sa + wz * u * u * 16; y = u * R * 2.4; s = R * (.2 + .6 * u); al = a * (end ? .2 : .32) * smooth(0, .15, u) * (1 - smooth(.35, 1, u)); er = .1 + .4 * u; col = F > .15 ? [.4, .37, .35] : DUST; rot += u * 1.5; break;
+          const a = end ? Math.exp(-mins / 70) : smooth(2.5, 6, t); if (a <= 0) return false; const u = (p.u + now / 9) % 1; x = R * .6 * p.v * ca + wx * u * u * 16; z = R * .6 * p.v * sa + wz * u * u * 16; y = u * R * 2.4; s = R * (.2 + .6 * u); al = a * (end ? .2 : .32) * smooth(0, .15, u) * (1 - smooth(.35, 1, u)); er = .1 + .4 * u; col = F > .15 ? [.4, .37, .35] : DUST; rot += u * 1.5; break;
         }
         case 'smoke': {
-          const f = p.f, a = end ? 1 : smooth(f.t0, f.t0 + 2.5, t); if (a <= 0) return false; const u = (p.u + now / 8) % 1, tall = Math.min(1, .3 + .25 * f.w), H2 = 34 * f.big * tall; x = f.x + wx * 20 * tall * u ** 1.5 + (p.v - .5) * f.w * (1 + 2 * u); z = f.z + wz * 20 * tall * u ** 1.5 + (p.w - .5) * f.w * (1 + 2 * u); y = f.y + H2 * u ** .85 * a;
+          const f = p.f, a = end ? blaze(f, true) : f.late ? 0 : smooth(f.t0, f.t0 + 2.5, t); if (a <= 0) return false; const u = (p.u + now / 8) % 1, tall = Math.min(1, .3 + .25 * f.w), H2 = 34 * f.big * tall; x = f.x + wx * 20 * tall * u ** 1.5 + (p.v - .5) * f.w * (1 + 2 * u); z = f.z + wz * 20 * tall * u ** 1.5 + (p.w - .5) * f.w * (1 + 2 * u); y = f.y + H2 * u ** .85 * a;
           s = f.w * f.big * (.6 + 3 * u); al = a * .62 * smooth(0, .1, u) * (1 - smooth(.4, 1, u)); er = .05 + .45 * u; h = .75 * Math.exp(-u * 26); col = SOOT; rot += u * 2 * (p.v - .5) * 3; break;
         }
         case 'flame': {
-          const f = p.f, a = end ? 1 : smooth(f.t0, f.t0 + .8, t); if (a <= 0) return false; const u = (p.u + now * (.9 + .5 * p.v)) % 1; x = f.x + (p.v - .5) * f.w * 1.7 * (1 - .5 * u) + wx * u * 1.2; z = f.z + (p.w - .5) * f.w * 1.7 * (1 - .5 * u); y = f.y * .6 + f.w * f.big * (.3 + 2.1 * u);
+          const f = p.f, a = end ? blaze(f) : f.late ? 0 : smooth(f.t0, f.t0 + .8, t); if (a <= 0) return false; const u = (p.u + now * (.9 + .5 * p.v)) % 1; x = f.x + (p.v - .5) * f.w * 1.7 * (1 - .5 * u) + wx * u * 1.2; z = f.z + (p.w - .5) * f.w * 1.7 * (1 - .5 * u); y = f.y * .6 + f.w * f.big * (.3 + 2.1 * u);
           s = f.w * f.big * (.95 - .6 * u) * a; al = .9 * smooth(0, .12, u) * (1 - smooth(.7, 1, u)); h = .95 - .5 * u; er = .1 + .45 * u; rot += now * (p.v - .5) * 2; col = SOOT;
         }
       }
       o4[0] = x; o4[1] = y; o4[2] = z; o4[3] = s; o4[4] = al; o4[5] = h; o4[6] = er; o4[7] = rot; return al > .004;
     }
     return {
-      LEVEL, build, light(L) { sprites.light(L, L.dir); }, level(name) { lv = LEVEL[name]; },
+      LEVEL, build, spread, get fires() { return fires; }, burning() { return P.filter(p => p.type === 'flame' && p.k === 0).map(p => p.f).filter((f, i, a) => a.indexOf(f) === i && blaze(f) > .3); }, get max() { return Math.round(lv.fires * 2.6); }, set mins(m) { mins = m; }, light(L) { sprites.light(L, L.dir); }, level(name) { lv = LEVEL[name]; },
       update(t, now, cam) {
         const on = t > 0 && !!W; sprites.show(on); debris.visible = on; if (!on) return;
         const end = t === Infinity; dU.tt.value = end ? 1e3 : t; sprites.begin(cam);
         // 火球與水柱從落點升起,其餘的煙塵貼著各處的地面
-        for (const p of P) if (place(p, end ? 1e3 : t, now, end)) { const g = p.type === 'cap' || p.type === 'stem' || p.type === 'jet' ? 0 : W.ground(o4[0], o4[2]); sprites.add(o4[0], o4[1] + g, o4[2], o4[3], o4[7], o4[4], o4[5], o4[6], col, p.k, g); }
+        for (const p of P) if (place(p, end ? 1e3 : t, now, end)) { if (p.type === 'veil') o4[4] *= smooth(o4[3] * .7, o4[3] * 2.4, Math.hypot(o4[0] - cam.position.x, o4[1] - cam.position.y, o4[2] - cam.position.z)); const g = p.type === 'cap' || p.type === 'stem' || p.type === 'jet' ? 0 : W.ground(o4[0], o4[2]); sprites.add(o4[0], o4[1] + g, o4[2], o4[3], o4[7], o4[4], o4[5], o4[6], col, p.k, g); }
         sprites.end();
       }
     };

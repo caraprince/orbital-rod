@@ -191,7 +191,7 @@ const RealMap = (() => {
   // 把建築輪廓拉成立體;top 是屋頂高度,homes 是每棟的 [x, z, 離落點距離, 高, 半寬]
   function extrude(list) {
     const nv = list.reduce((a, b) => a + b.rings.reduce((c, r) => c + r.length * 2, 0), 0);
-    const pos = new Float32Array(nv * 3), cen = new Float32Array(nv * 4), top = new Float32Array(nv), idx = [], stat = new Float32Array(list.length), homes = []; let v = 0;
+    const pos = new Float32Array(nv * 3), cen = new Float32Array(nv * 4), top = new Float32Array(nv), idx = [], stat = new Float32Array(list.length), homes = [], start = new Uint32Array(list.length + 1); let v = 0;
     list.forEach((b, bi) => {
       const { rings } = b, n = rings.reduce((a, r) => a + r.length, 0), tone = ((bi * 7919) % 101) / 100, dist = (edge(rings[0]) + Math.hypot(b.cx, b.cy)) / 2; stat[bi] = dist; homes.push([b.cx, b.cy, dist, b.top, Math.sqrt(b.a) / 2]);
       let q = v;
@@ -204,9 +204,9 @@ const RealMap = (() => {
         q += m;
       }
       for (const [a, c, e] of THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1))) idx.push(v + n + a, v + n + c, v + n + e);
-      v += 2 * n;
+      v += 2 * n; start[bi + 1] = v;
     });
-    return { pos, cen, top, idx: new Uint32Array(idx), dist: stat, homes };
+    return { pos, cen, top, idx: new Uint32Array(idx), dist: stat, homes, start };
   }
 
   // ---------- 瞄準鏡 ----------
@@ -248,6 +248,31 @@ const RealMap = (() => {
     let left = 5; for (const p of m.pois) { if (!left) break; const text = p[lang]; if (text.length > 22 || seen.has(text)) continue; if (put(text, n / 2 + (p.g[0][0] - ox) * k, n / 2 + (p.g[0][1] - oz) * k, 0, 11, '#7a2f1d')) left--; }
   }
 
+  // ---------- 街上的車輛、路燈與電線桿 ----------
+  // 沿著道路排列,位置為示意;燈臂伸向路中央。roads:[[x, z, x, z, …], 路寬, 是否為大路]
+  function street(roads, R) {
+    let q = 7; const rnd = () => (q = q * 16807 % 2147483647) / 2147483647, cars = [], lamps = [], posts = [];
+    for (const [l, w, major] of roads) {
+      let car = 4 + 12 * rnd(), pole = 10 + 14 * rnd(), side = rnd() < .5 ? 1 : -1;
+      for (let i = 0; i + 3 < l.length; i += 2) {
+        const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], len = Math.hypot(dx, dz); if (!len) continue; const ux = dx / len, uz = dz / len, at = (s, o) => [l[i] + ux * s - uz * o, l[i + 1] + uz * s + ux * o];
+        for (; car < len; car += (major ? 13 : 20) * (.6 + 1.6 * rnd())) { const o = rnd() < .5 ? 1 : -1, [x, z] = at(car, o * w * (major ? .14 + .2 * rnd() : .3)), h = Math.atan2(-uz, ux) + (o < 0 ? Math.PI : 0); if (Math.hypot(x, z) < R && w > 3) cars.push([x, z, h, rnd()]); }
+        for (; pole < len; pole += major ? 30 : 38) { const [x, z] = at(pole, side * (w / 2 + 1.3)); if (Math.hypot(x, z) < R) (major ? lamps : posts).push([x, z, Math.atan2(ux * side, uz * side), rnd()]); if (major) side = -side; }
+        car -= len; pole -= len;
+      }
+    }
+    const near = (a, n) => { a.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1])); a.length = Math.min(a.length, n); return a; };
+    return { cars: near(cars, 900), lamps: near(lamps, 420), posts: near(posts, 420) };
+  }
+  function roadLines(tiles) {
+    const out = []; for (const { t, d } of tiles) {
+      const L = d.transportation; if (!L) continue; const k = t.w / L.extent;
+      for (const f of L.f) { const c = f.p.class, w = ROAD[c]; if (f.type !== 2 || !w || f.p.brunnel || /rail|transit|raceway/.test(c)) continue; const major = w >= 9;
+        // 圖磚邊緣外的線段在隔壁圖磚也有,只留自己範圍內的
+        for (const r of f.g) { let cur = []; for (let i = 0; i < r.length; i += 2) { const inside = r[i] >= 0 && r[i + 1] >= 0 && r[i] < L.extent && r[i + 1] < L.extent; if (inside) cur.push(r[i] * k + t.ox, r[i + 1] * k + t.oz); else { if (cur.length > 2) out.push([cur, w, major]); cur = []; } } if (cur.length > 2) out.push([cur, w, major]); } }
+    } return out;
+  }
+
   // X:場景 100 單位所代表的公尺數
   async function load(lat, lon, X) {
     if (Math.abs(lat) > 84) return null;
@@ -274,7 +299,7 @@ const RealMap = (() => {
       if (trees.length > 4000) { trees.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])); trees.length = 4000; }
     }
     const w = mask(0, 0, 0);
-    return { lat, lon, X, near, far, inner, outer, b, B, trees, mask, hill, sea: [seaNear, seaFar], water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
+    return { lat, lon, X, near, far, inner, outer, b, B, trees, props: X < 1100 ? street(roadLines(tb), Math.min(B, 2.2 * X)) : null, mask, hill, sea: [seaNear, seaFar], water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
   }
-  return { load, decode, frame, scope, drawScope, extrude };
+  return { load, decode, frame, scope, drawScope, extrude, street };
 })();

@@ -82,6 +82,7 @@ details li{margin-bottom:8px}ul{padding-left:20px;margin:0;font-size:15px}
 #hint{position:absolute;left:16px;bottom:26px;max-width:calc(100% - 32px);background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px;font-size:15px;pointer-events:none}
 #scope{position:absolute;right:14px;bottom:30px;width:var(--sc,200px);height:var(--sc,200px);border-radius:50%;overflow:hidden;background:#d5d0c5;box-shadow:0 2px 14px #000a;pointer-events:none}#scope canvas,#scope svg{position:absolute;inset:0;width:100%;height:100%}#lensT{position:absolute;inset:26% 0 auto;text-align:center;font-weight:500}#scope .sb{font-size:12px;font-weight:600;paint-order:stroke;stroke:#fffd;stroke-width:3px}
 #scope:not([hidden])~#hint{max-width:calc(100% - var(--sc,200px) - 46px)}
+#later{position:absolute;left:16px;bottom:66px;width:min(440px,calc(100% - 32px));display:flex;align-items:center;gap:10px;background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px 5px 6px}#later[hidden]{display:none}#later button{min-height:36px;padding:5px 9px;color:var(--ink);background:#eceeed;border-color:var(--line)}#later svg{display:block}#later .no,#later [aria-pressed=true] .go{display:none}#later [aria-pressed=true] .no{display:inline}#later input{flex:1;min-width:0}#laterT{white-space:nowrap;font-size:15px;min-width:9.5em;text-align:right;font-variant-numeric:tabular-nums}
 #credit{position:absolute;right:0;bottom:0;background:#07090ccc;color:#fff;font-size:12px;padding:1px 8px}#credit a{color:#fff}
 #labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #labels span{position:absolute;left:0;top:0;background:var(--ink);color:#fff;font-size:14px;line-height:1.3;padding:3px 8px;border-radius:4px;white-space:nowrap;will-change:transform}
@@ -102,7 +103,7 @@ progress{width:220px;accent-color:var(--hot)}
  #out{order:1}#panel{order:2;overflow:visible}
  #go{position:fixed;left:16px;right:16px;bottom:12px;width:auto;margin:0;z-index:3}
  #stage{height:58vh;min-height:340px;position:sticky;top:0;z-index:1}
- #out{padding-inline:16px}#hint{left:10px;bottom:26px}
+ #out{padding-inline:16px}#hint{left:10px;bottom:26px}#later{left:10px;bottom:62px;width:calc(100% - 20px)}
  .top{left:10px;right:10px;top:10px}#where{padding:6px 10px;font-size:14px}#where b{font-size:17px}
  #views button{padding:6px 9px;font-size:15px}
  #bars div{grid-template-columns:minmax(0,1fr) 5em}#bars i{display:none}#bars span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;background:var(--c);margin-right:8px}
@@ -122,6 +123,7 @@ progress{width:220px;accent-color:var(--hot)}
    <svg viewBox="0 0 230 230" aria-hidden="true"><circle cx="115" cy="115" r="110" fill="none" stroke="#15171a" stroke-width="10"/><circle cx="115" cy="115" r="104.5" fill="none" stroke="#c9cccb" stroke-width="1.5"/><path d="M115 8v88M115 134v88M8 115h88M134 115h88" stroke="#d9301a" stroke-width="1.6"/><circle cx="115" cy="115" r="2.6" fill="#d9301a"/><path d="M80 203v5h71.9v-5" fill="none" stroke="#15171a" stroke-width="2"/><text x="116" y="201" text-anchor="middle" class="sb">100 公尺</text></svg></div>
   <div id="hud" hidden><span>高度<b id="hH"></b></span><span>速度<b id="hV"></b></span><span id="hTl">落下時間<b id="hT"></b></span></div>
   <p id="hint">移動地球,讓紅色標記對準落點</p>
+  <div id="later" hidden><button id="laterP" aria-label="快轉災後變化" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path class="go" d="M4 5l8 7-8 7zM12 5l8 7-8 7z"/><path class="no" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button><input type="range" id="laterR" min="0" max="100" step="any" value="0" aria-label="撞擊後的時間"><output id="laterT">剛撞擊後</output></div>
   <p id="credit" hidden><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> 資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">地形資料</a></p>
   <div id="load"><p id="loadT">正在載入地球影像</p><progress id="loadP" max="100" value="0"></progress></div>
  </section>
@@ -143,7 +145,7 @@ progress{width:220px;accent-color:var(--hot)}
   <div class="two f"><label>緯度<input type="number" id="latN" min="-90" max="90" step="any" style="width:100%"></label><label>經度<input type="number" id="lonN" min="-180" max="180" step="any" style="width:100%"></label></div>
   <div class="f"><label for="soil">地面材質</label><select id="soil"><option value="soft">軟岩、硬土</option><option value="soil">乾土</option><option value="hard">硬岩</option></select><p id="soilNote" class="lead" hidden>落點在海上,自動使用海水。</p></div>
   <div class="f"><label for="sunM">現場光線</label><select id="sunM"><option value="auto">依落點當地時間</option><option value="day">白天</option><option value="dusk">黃昏</option><option value="night">夜晚</option></select><p id="sunT" class="lead" style="margin-top:6px"></p></div>
-  <div class="f"><label for="qual">特效畫質</label><select id="qual"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select><p class="lead" style="margin-top:6px">畫面不順時請選「低」,會減少煙塵與碎片,並關閉陰影。</p></div>
+  <div class="f"><label for="qual">特效畫質</label><select id="qual"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select><p class="lead" style="margin-top:6px">畫面不順時請選「低」,會減少煙塵與碎片,並關閉陰影和光暈等後製效果。</p></div>
   <h2 id="chartT">落下過程的速度</h2>
   <svg id="chart" role="img" aria-labelledby="chartT"></svg>
   <h2 id="cutT">撞擊坑剖面</h2>
@@ -159,6 +161,7 @@ progress{width:220px;accent-color:var(--hot)}
     <li>震波採 Collins 等人 (2005) 的 1 千噸曲線。多少能量會進入空氣並沒有定論,這裡依形狀假設為 <b id="etaT"></b>,災害半徑可能差到兩倍。</li>
     <li>撞擊現場的街道、建築、水域和綠地來自 OpenStreetMap。各地收錄的完整程度不同,沒有高度資料的建築以 5 公尺顯示,樹木位置為示意。</li>
     <li>現場的地形高低來自公開高程資料,已抹平約 20 公尺內的細節。地形只影響畫面,災害範圍仍以平地計算,不考慮山坡對震波的遮擋。</li>
+    <li>街上的車輛、路燈和電線桿沿著真實道路排列,但數量與位置是示意。災後的塵雲、火勢蔓延與落塵也是示意,固定假設吹西北風,不考慮當地的風向、消防與建材。</li>
     <li>水柱、波浪大小和淹上岸的範圍是示意,不是海嘯計算。從太空看撞擊的畫面把影響範圍放大了幾十到上千倍,真實大小在那個高度幾乎看不見。</li>
     <li>建築受損只看離落點的距離,不分構造與遮蔽,大型建築整棟套用同一種程度,也不估算傷亡。地圖無法載入時改用示意街區。</li>
     <li>日夜依落點的太陽位置計算,不含天氣。地球上的雲是固定的 NASA 衛星雲圖,不是即時天氣。墜落與現場動畫的時間經過調整,雲層與尾焰是示意。火球、煙塵、起火點、碎片和建築殘破的樣子只是視覺效果,不是計算結果。擋住落點的高樓會切開一個圓洞,方便看到現場。</li>
@@ -180,6 +183,8 @@ progress{width:220px;accent-color:var(--hot)}
 <script src="fx.js"></script>
 <script src="sky.js"></script>
 <script src="earth.js"></script>
+<script src="props.js"></script>
+<script src="post.js"></script>
 <script src="scenes.js"></script>
 <script src="sound.js"></script>
 <script src="stats.js"></script>
