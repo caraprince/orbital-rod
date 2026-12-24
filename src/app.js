@@ -1,6 +1,6 @@
 // 介面、狀態與投放流程
 (async () => {
-  const $ = id => document.getElementById(id), P = Physics, { clamp } = Scenes, { t: tr } = I18n;
+  const $ = id => document.getElementById(id), P = Physics, { clamp, mix } = Scenes, ease = k => k * k * (3 - 2 * k), { t: tr } = I18n;
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const CITIES = [['台北', 25.034, 121.565], ['高雄', 22.627, 120.301], ['東京', 35.677, 139.65], ['香港', 22.302, 114.177], ['新加坡', 1.29, 103.852], ['雪梨', -33.869, 151.209], ['倫敦', 51.507, -.128], ['巴黎', 48.857, 2.352], ['開羅', 30.044, 31.236], ['紐約', 40.713, -74.006], ['舊金山', 37.775, -122.419], ['里約熱內盧', -22.907, -43.173], ['撒哈拉沙漠', 23.4, 12], ['內華達沙漠', 38.2, -116.5], ['南極點', -90, 0], ['太平洋中央', 5, -160]];
   const PRE = [['索爾計畫長棒', { h: 1000, m: 9, mat: 'w', shape: 'cone', ld: 20, tum: false }], ['太空邊緣小棒', { h: 100, m: .1, mat: 'w', shape: 'cone', ld: 15, tum: false }], ['翻滾的平頭棒', { h: 1000, m: 9, mat: 'w', shape: 'flat', ld: 12, tum: true }], ['十萬噸巨棒', { h: 36000, m: 100000, mat: 'w', shape: 'round', ld: 20, tum: false }]];
@@ -102,7 +102,7 @@
     const land = country(s.lat, s.lon), ci = CITIES.find(c => Math.hypot(c[1] - s.lat, c[2] - s.lon) < .01); water = known && known.lat === s.lat && known.lon === s.lon ? known.water : near ? real.mask(...off, 0) > 200 : !land && !(ci && ci[0] !== '太平洋中央');
     const eta = P.SHAPES[s.shape].eta;
     const drop = metal => { const f = P.fall({ h: s.h * 1000, m: s.m * 1000, shape: s.shape, ld: s.ld, tumble: s.tum, metal }); return [f, P.impact(f, water ? 'water' : s.soil, eta)]; };
-    [fall, hit] = drop(s.mat);
+    [fall, hit] = drop(s.mat); hit.v = fall.v;
     const mt = P.METALS[s.mat], left = fall.m / (s.m * 1000), note = [tr('密度 {0} g/cm³,約 {1}°C 開始熔化。', sig(mt.rho / 1000, 3), sig(mt.Tm - 273, 3))];
     if (left < .5) note.push(tr('在空中熔掉大半,落地只剩 {0}% 的重量。', sig(left * 100)));
     if (s.mat !== 'w') { const [f, i] = drop('w'); note.push(tr('落地速度 {0},玻璃破裂半徑 {1}。同重量的鎢合金棒是 {2} 和 {3}。', spd(fall.v), len(hit.r1), spd(f.v), len(i.r1))); }
@@ -168,14 +168,14 @@
   // ---------- 投放 ----------
   const at = t => { const p = fall.path; let a = 0, b = p.length - 1; while (b - a > 1) { const c = a + b >> 1; p[c].t <= t ? a = c : b = c; } const A = p[a], B = p[b], k = clamp((t - A.t) / (B.t - A.t || 1)); return { t, h: A.h + (B.h - A.h) * k, v: A.v + (B.v - A.v) * k, q: A.q + (B.q - A.q) * k }; };
   const lock = b => { $('go').textContent = tr(b ? '略過動畫' : '再投放一次'); document.querySelectorAll('#panel input,#panel select,#panel button:not(#go)').forEach(e => e.disabled = b); if (!b) $('soil').disabled = water; $('hud').hidden = !b; $('hint').hidden = b; };
-  function finish() { if (!anim?.hit) Sound.stop(); anim = null; s.done = true; globe.setDrop(null); lock(false); build(); view('site'); }
+  function finish() { if (!anim?.hit) Sound.stop(); anim = null; s.done = true; globe.setDrop(null); site.cur.el = .62; lock(false); build(); view('site'); }
   // 震波以每秒 46 單位擴散,玻璃在它掃過一半範圍時碎裂
   const boom = () => { const n = real && real !== 'wait' ? real.b.dist.some(r => r > hit.rim && r < hit.r1) : real === null && !water; Sound.impact(hit.tnt, water, n ? 1.1 : null); if (anim) anim.hit = true; };
   $('go').onclick = () => {
     if (anim) return finish();
     settle(); Stats.drop(s); Sound.release();
     if (innerWidth <= 640) scrollTo({ top: 0 });
-    s.done = false; build(); site.cur.az = .6; site.cur.el = .62; site.cur.dist = 270;
+    s.done = false; build(); ren.compile(site.scene, site.cam); site.cur.az = site.clearView(.6) - (calm ? 0 : .2); site.cur.el = calm ? .62 : .36; site.cur.dist = 270;
     if (calm) { boom(); return finish(); }
     const split = Math.min(120e3, s.h * 600), t1 = fall.path.find(p => p.h <= split).t;
     chase.setRod(s.shape, s.ld, fall.tumble, P.METALS[s.mat].color); globe.stopFly(); anim = { c: 0, t1, A: 4.8, B: 4.2 }; view('globe'); lock(true);
@@ -202,6 +202,17 @@
     return ok;
   }
 
+  // ---------- 特效畫質 ----------
+  // 自動:觸控裝置從「中」開始,連續太慢就再降一級
+  let qual = 'auto', level = touch ? 'mid' : 'high', slow = 0;
+  try { const q = localStorage.getItem('rodQ'); if (Effects.LEVEL[q]) qual = q; } catch {}
+  const quality = l => { level = l; site.quality(l); ren.setPixelRatio(Math.min(Effects.LEVEL[l].dpr, devicePixelRatio)); W = 0; };
+  function pace(dt, busy) {
+    if (hold || qual !== 'auto' || level === 'low' || !busy) return; slow = dt > .038 ? slow + 1 : Math.max(0, slow - 2);
+    if (slow > 25) { slow = 0; quality(level === 'high' ? 'mid' : 'low'); }
+  }
+  $('qual').value = qual; $('qual').onchange = e => { qual = e.target.value; slow = 0; try { localStorage.setItem('rodQ', qual); } catch {} quality(qual === 'auto' ? (touch ? 'mid' : 'high') : qual); };
+
   // ---------- 主迴圈 ----------
   const cv = $('cv'), v3 = new THREE.Vector3(); let W = 0, H = 0;
   function frame(dt, now) {
@@ -212,9 +223,9 @@
       anim.c += dt; const { c, A, B, t1 } = anim; lab = false;
       if (c < A) { const k = c / A, p = at(t1 * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = globe; globe.setDrop({ alt: p.h / P.RE, h0: s.h * 1000 / P.RE, k }); }
       else if (c < A + B) { const k = (c - A) / B, p = at(t1 + (fall.t - t1) * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q); globe.setDrop(null); }
-      else { tS = c - A - B - .45; act = site; if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t }); if (tS > 0) $('hud').hidden = true; site.cur.az += dt * .05; lab = tS > 2.4; if (tS > 6.6) { finish(); tS = Infinity; } }
+      else { tS = c - A - B - .45; act = site; if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t }); if (tS > 0) $('hud').hidden = true; site.cur.az += dt * .05; lab = tS > 5.2; site.cur.el = mix(.36, .62, ease(clamp((tS - 3.4) / 4))); if (tS > 9.4) { finish(); tS = Infinity; } }
     }
-    if (act === globe) globe.update(dt, now); if (act === site) site.update(tS); const seen = scope(); $('credit').hidden = !seen && (act !== site || !real || real === 'wait');
+    if (act === globe) globe.update(dt, now); if (act === site) site.update(tS, calm ? 3 : now); pace(dt, act === site && tS > 0); const seen = scope(); $('credit').hidden = !seen && (act !== site || !real || real === 'wait');
     ren.render(act.scene, act.cam);
     $('labels').hidden = !lab;
     if (lab) {
@@ -277,7 +288,7 @@
   $('vGlobe').onclick = () => view('globe'); $('vSite').onclick = () => view('site'); $('vAim').onclick = () => { reaim(); calc(); view('site'); };
   const ro = new ResizeObserver(() => { drawRod(); drawChart(); drawCut(); });
 
-  globe.cur.lat = clamp(s.lat, -89.9, 89.9); globe.cur.lon = s.lon; globe.target(s.lat, s.lon, false); calc(); view(s.view); ro.observe($('panel')); $('load').remove();
+  globe.cur.lat = clamp(s.lat, -89.9, 89.9); globe.cur.lon = s.lon; quality(qual === 'auto' ? level : qual); globe.target(s.lat, s.lon, false); calc(); view(s.view); ro.observe($('panel')); $('load').remove();
   let last = performance.now(), hold = false;
   const loop = n => { if (!hold) frame(Math.min(.05, (n - last) / 1000), n / 1000); last = n; requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   // 除錯用:停住主迴圈並逐格推進

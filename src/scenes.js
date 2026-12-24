@@ -20,7 +20,6 @@ const Scenes = (() => {
     return new T.CanvasTexture(c);
   }
   const glow = dot([[0, 'rgba(255,255,255,1)'], [.25, 'rgba(255,225,190,.8)'], [.6, 'rgba(255,90,40,.18)'], [1, 'rgba(255,60,20,0)']]);
-  const puff = dot([[0, 'rgba(255,255,255,.75)'], [.5, 'rgba(255,255,255,.35)'], [1, 'rgba(255,255,255,0)']]);
 
   // ---------- 地球儀 ----------
   function Globe(tex, relief, world) {
@@ -170,43 +169,72 @@ const Scenes = (() => {
     const NR = 110, NA = 120, gg = new T.BufferGeometry(), pos = new Float32Array((NR + 1) * (NA + 1) * 3), col = new Float32Array(pos.length), idx = [], rr = [];
     for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     gg.setIndex(idx); gg.setAttribute('position', new T.BufferAttribute(pos, 3)); gg.setAttribute('color', new T.BufferAttribute(col, 3));
-    const U = { mapOn: { value: 0 }, near: { value: null }, far: { value: null }, half: { value: new T.Vector2(1, 1) }, zone: { value: new T.Vector4() }, ej: { value: 1 }, kk: { value: 0 }, front: { value: 0 }, uS: { value: 1 }, ex: { value: 1 }, wet: { value: 0 }, off: { value: new T.Vector2() } };
+    const N = Effects.NOISE, U = { hot: { value: 0 }, wave: { value: 0 }, mapOn: { value: 0 }, near: { value: null }, far: { value: null }, half: { value: new T.Vector2(1, 1) }, zone: { value: new T.Vector4() }, ej: { value: 1 }, kk: { value: 0 }, front: { value: 0 }, uS: { value: 1 }, ex: { value: 1 }, fireK: { value: 0 }, eye: { value: new T.Vector3() }, wet: { value: 0 }, off: { value: new T.Vector2() } };
     const gMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide });
     // 有線上地圖時,地面改用地圖貼圖,再疊上撞擊坑、噴出物與落塵。zone:坑緣、20、5、1 psi 半徑(公尺)
     gMat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vG;uniform float mapOn,ej,kk,front,uS,wet;uniform sampler2D near,far;uniform vec2 half_,off;uniform vec4 zone;`.replace('half_', 'halfs')).replace('#include <color_fragment>', `if(mapOn>.5){
-vec2 g=vG/uS;float r=length(g),a=atan(g.y,g.x);vec2 n=(g+off)/halfs.x,f=(g+off)/halfs.y;float en=max(abs(n.x),abs(n.y)),ef=max(abs(f.x),abs(f.y));
+${N}varying vec2 vG;uniform float mapOn,ej,kk,front,uS,wet,hot,wave;uniform sampler2D near,far;uniform vec2 half_,off;uniform vec4 zone;`.replace('half_', 'halfs')).replace('#include <color_fragment>', `vec2 g=vG/uS;float r=length(g),a=atan(g.y,g.x);
+if(mapOn>.5){
+vec2 n=(g+off)/halfs.x,f=(g+off)/halfs.y;float en=max(abs(n.x),abs(n.y)),ef=max(abs(f.x),abs(f.y));
 vec3 c=texture2D(far,vec2(.5+.5*f.x,.5-.5*f.y)).rgb;vec3 cn=texture2D(near,vec2(.5+.5*n.x,.5-.5*n.y)).rgb;
 c=mix(cn,c,smoothstep(.94,1.,en));c=mix(c,vec3(.52,.57,.6),smoothstep(.8,1.,ef));
-if(wet<.5){float hit=clamp((front-r)*uS/12.,0.,1.);
-c=mix(c,vec3(.17,.14,.12),hit*.62*(1.-smoothstep(zone.y*.8,zone.y*1.25,r)));c=mix(c,vec3(.3,.25,.2),hit*.3*(1.-smoothstep(zone.z*.8,zone.z*1.3,r)));
-float ray=.6+.4*sin(a*11.+sin(a*5.)*3.);c=mix(c,vec3(.32,.25,.18),kk*pow(clamp(1.-(r-zone.x)/max(ej*1.3*ray-zone.x,.01),0.,1.),.7)*.9);
-if(r<zone.x)c=mix(c,vec3(.11,.07,.045),kk*(.55+.45*(1.-r/zone.x)));}
-else if(r<zone.x)c=mix(c,vec3(.01,.06,.1),kk*.7);
+if(wet>.5&&r<zone.x)c=mix(c,vec3(.01,.06,.1),kk*.7);
 diffuseColor.rgb=c;}else{
 #include <color_fragment>
-}`);
+}
+float fine=fbm(vG*.55),rough=fbm(vG*.13+3.);
+if(wet<.5){vec3 c=diffuseColor.rgb;float hit=clamp((front-r)*uS/12.,0.,1.),q=r*(.6+.8*rough);
+c=mix(c,vec3(.25,.205,.16)*(.7+.6*fine),hit*.55*(1.-smoothstep(zone.z*.55,zone.z*1.35,q)));
+float ray=.45+.75*vn(vec2(a*7.,1.5))*(.6+.8*vn(vec2(a*23.,4.)));
+c=mix(c,vec3(.2,.15,.105)*(.55+.9*fine),kk*pow(clamp(1.-(r-zone.x)/max(ej*1.4*ray-zone.x,.01),0.,1.),.6)*.92);
+c=mix(c,vec3(.035,.029,.026)*(.6+.9*fine),hit*.9*(1.-smoothstep(zone.y*.35,zone.y*1.3,q))*smoothstep(zone.x*.5,zone.x*1.1,r));
+if(r<zone.x)c=mix(c,vec3(.085,.056,.038)*(.45+1.1*fine),kk*.95);
+c+=vec3(.5,.46,.4)*wave*exp(-pow((front-r)*uS/4.,2.));diffuseColor.rgb=c;}
+else{float foam=smoothstep(.35,.85,fine*.6+rough*.5)*hot*(1.-smoothstep(zone.x*1.2,zone.x*5.,r));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.88,.92),clamp(foam*.75+wave*.8*exp(-pow((front-r)*uS/3.,2.)),0.,1.));}`).replace('#include <emissivemap_fragment>',`
+if(wet<.5&&r<zone.x*1.6){float em=smoothstep(.42,.72,fbm(vG*.8+11.))*(1.-smoothstep(zone.x*.3,zone.x*1.5,r))*hot;totalEmissiveRadiance+=vec3(2.2,.42,.05)*em;}`);
       s.uniforms.halfs = U.half;
     };
     const ground = new T.Mesh(gg, gMat); ground.frustumCulled = false; scene.add(ground);
-    const bGeo = new T.BoxGeometry(1, 1, 1); bGeo.translate(0, .5, 0);
-    // 真實建築:頂點座標為公尺,損毀程度與倒塌動畫在著色器裡計算
+    // 建築:頂點座標為公尺,崩塌、殘牆與破窗都在著色器裡計算
     const hMat = new T.MeshStandardMaterial({ roughness: .9, flatShading: true, side: T.DoubleSide });
     hMat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute vec4 cen;varying vec3 vB;uniform float front,uS,ex;uniform vec4 zone;float hs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}`).replace('#include <begin_vertex>', `
-float r=cen.w,k=clamp((front-r)*uS/12.,0.,1.),g=hs(position.xz+cen.xy);vec3 transformed=position;transformed.y*=ex;
-vec2 o=length(cen.xy)>.01?normalize(cen.xy):vec2(1.,0.);vec3 col=vec3(.89,.86,.8)*(.82+.18*cen.z);
+attribute vec4 cen;attribute float top;varying vec4 vC;varying vec4 vP;varying vec3 vW;uniform float front,uS,ex;uniform vec4 zone;`).replace('#include <begin_vertex>', `
+float r=cen.w,age=(front-r)*uS/46.,k=smoothstep(0.,1.5,age);vec3 transformed=position;transformed.y*=ex;vP=vec4(transformed,top*ex);vC=vec4(cen.zw,age,0.);
+vec2 o=length(cen.xy)>.01?normalize(cen.xy):vec2(1.,0.);float h=transformed.y;
 if(r<zone.x*1.05){if(front>0.)transformed=vec3(cen.x,-1.,cen.y);}
-else if(r<zone.y){transformed.y*=mix(1.,.05+.13*g,k);transformed.xz=mix(transformed.xz,cen.xy+(position.xz-cen.xy)*(1.05+.35*g)+o*2.,k);col=mix(col,vec3(.075,.055,.045)*(.8+.7*g),k);}
-else if(r<zone.z){float h=transformed.y;transformed.y*=mix(1.,.16+.5*g*g,k);transformed.xz+=o*k*min(h*.22,4.);col=mix(col,vec3(.68,.07,.03),k);}
-else if(r<zone.w)col=mix(col,vec3(.87,.48,.25),k);
-vB=col;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;').replace('#include <color_fragment>', 'diffuseColor.rgb=vB;');
+else if(r<zone.y){transformed.y*=mix(1.,.8,k);transformed.xz+=o*k*h*.16;}
+else if(r<zone.z){transformed.y*=mix(1.,.93,k);transformed.xz+=o*k*min(h*(.04+.12*cen.z),5.);}
+else if(r<zone.w&&age>0.)transformed.xz+=o*h*.035*sin(age*13.)*exp(-age*2.6);
+vW=transformed;`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+${N}varying vec4 vC;varying vec4 vP;varying vec3 vW;uniform float front,uS,ex,fireK;uniform vec3 eye;uniform vec4 zone;`).replace('#include <color_fragment>', `
+// 撞擊後,擋在鏡頭與落點之間的高樓切開一個洞
+if(front>0.&&vC.y>zone.z&&vP.w*uS>12.){vec3 w=vW*uS-vec3(0.,2.,0.),ray=normalize(eye);float al=dot(w,ray),off=length(w-ray*al);
+vec2 px=mod(floor(gl_FragCoord.xy),2.);float see=(1.-smoothstep(20.+al*.05,22.+al*.05,off))*smoothstep(3.,5.,al);if(see>(px.x*2.+px.y*3.-4.*px.x*px.y+.5)/4.)discard;}
+float r=vC.y,age=vC.z,q=max(1.,.09/uS),hitK=smoothstep(0.,.35,age),lr=length(vP.xz);
+float lv=r<zone.y?3.:r<zone.z?2.:r<zone.w?1.:0.;
+// 牆面方向與窗格
+vec3 fn=normalize(cross(dFdx(vW),dFdy(vW)));float wall=1.-smoothstep(.4,.7,abs(fn.y));vec2 cell=vec2(dot(vP.xz,normalize(vec2(-fn.z,fn.x)+1e-5))/3.1,vP.y/ex/3.4);
+vec2 fw=fwidth(cell),cf=fract(cell);float sharp=1.-smoothstep(.22,.55,max(fw.x,fw.y)),id=hs(floor(cell)+floor(vC.x*97.));
+vec2 wm=smoothstep(vec2(.2,.26),vec2(.2,.26)+fw+.02,cf)*(1.-smoothstep(vec2(.8,.82)-fw-.02,vec2(.8,.82),cf));float win=wm.x*wm.y*wall*step(vP.y,vP.w-1.2*ex);
+vec3 tint=mix(vec3(.86,.83,.77),mix(vec3(.72,.62,.54),vec3(.74,.77,.79),step(.5,fract(vC.x*7.3))),.55*fract(vC.x*3.7))*(.84+.16*vC.x);
+vec3 col=tint*mix(1.,.9,wall*(1.-sharp));vec3 glass=mix(vec3(.2,.27,.33),vec3(.42,.52,.58),id);
+float broken=lv>.5?hitK*step(id,lv>1.5?.95:.72):0.;glass=mix(glass,vec3(.02,.02,.022),broken);col=mix(col,glass,win*sharp);
+if(lv>1.5){float big=vn(vP.xz/(7.*q)+vC.x*31.),small=vn(vP.xz/(1.7*q)+5.),n=big*.72+small*.28;
+float f=lv>2.5?.04+.62*n*n:.3+1.05*n;f=mix(f,.03,1.-smoothstep(zone.x,zone.x*1.35,lr));float cut=mix(1.03,min(f,1.03),smoothstep(0.,1.4,age-.25*small))*vP.w;
+if(vP.y>cut)discard;
+float soot=fbm(vP.xz/(4.*q)+vP.y/(5.*q)),edge=1.-smoothstep(0.,1.6*q,cut-vP.y);
+vec3 dirty=lv>2.5?vec3(.085,.07,.062)*(.6+1.1*soot):mix(vec3(.36,.29,.24),vec3(.09,.075,.07),smoothstep(.42,.66,soot)*(.4+.6*fireK));
+col=mix(col,mix(dirty,col*dirty*2.2,.35),hitK*.93);col=mix(col,vec3(.42,.38,.33)*(.5+small),edge*hitK*.55);
+if(lv<2.5)col=mix(col,vec3(.5,.1,.05),hitK*.14);}
+else if(lv>.5)col=mix(col,vec3(.74,.45,.27),hitK*.22);
+diffuseColor.rgb=col;`);
+      s.uniforms.fireK = U.fireK; s.uniforms.eye = U.eye;
     };
     const tGeo = new T.ConeGeometry(2.6, 8, 6); tGeo.translate(0, 4.6, 0);
     const TC = { ok: new T.Color(0x54743f), burn: new T.Color(0x2b221b), down: new T.Color(0x7a6a45) }, eu = new T.Euler(), qt = new T.Quaternion(), tv = new T.Vector3(), ts = new T.Vector3();
@@ -226,7 +254,7 @@ vB=col;`);
       trees.instanceMatrix.needsUpdate = true; if (trees.instanceColor) trees.instanceColor.needsUpdate = true;
     }
     const cc = new T.Color();
-    let blocks = null, list = [], rings = new T.Group(), S = 1, d = null, water = false, labels = [];
+    let fake = null, fresh = false, rings = new T.Group(), S = 1, d = null, water = false, labels = [];
     scene.add(rings);
     const shock = new T.Mesh(new T.SphereGeometry(1, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), new T.ShaderMaterial({
       transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { a: { value: 0 } },
@@ -234,13 +262,12 @@ vB=col;`);
       fragmentShader: 'uniform float a;varying vec3 n,p;void main(){float e=pow(1.-abs(dot(n,p)),3.);gl_FragColor=vec4(1.,1.,1.,(e*.8+.05)*a);}' }));
     const flash = new T.Sprite(new T.SpriteMaterial({ map: glow, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, fog: false }));
     const streak = new T.Mesh(new T.CylinderGeometry(.7, .12, 1, 12), new T.MeshBasicMaterial({ color: 0xfff2dc, fog: false })); streak.geometry.translate(0, .5, 0);
-    const ND = 420, dust = [...Array(ND)].map((_, i) => {
-      const s = new T.Sprite(new T.SpriteMaterial({ map: puff, transparent: true, depthWrite: false })), a = Math.random() * 6.283, base = i % 3 === 0;
-      s.userData = { a, base, up: base ? .12 * Math.random() : .35 + Math.random(), out: base ? .8 + 1.4 * Math.random() : .1 + .55 * Math.random(), size: .5 + Math.random() };
-      scene.add(s); return s;
-    });
+    const fx = Effects(scene);
+    // 滿版白光,以及火球照亮四周的光
+    const white = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { a: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float a;void main(){gl_FragColor=vec4(1.,.97,.9,a);}' }));
+    white.frustumCulled = false; white.renderOrder = 9; const lamp = new T.PointLight(0xff8a3c, 0, 260, 1.4); scene.add(white, lamp);
+    const haze = new T.Color(0xa99c8d), clear = sky.clone(); let fireK = 0, power = 1;
     scene.add(shock, flash, streak);
-    const C = { ok: new T.Color(0xf3f0e9), glass: new T.Color(0xf0b98c), fall: new T.Color(0xd9472c), rub: new T.Color(0x4a3f39) };
     const m4 = new T.Matrix4(), hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
     const height = (r, k, t) => {
       const R = d.rim * S, D = d.depth * S;
@@ -264,55 +291,61 @@ vB=col;`);
       }
       gg.attributes.position.needsUpdate = gg.attributes.color.needsUpdate = true; gg.computeVertexNormals();
     }
-    function paint(front) { // front:震波目前半徑(場景單位)
-      if (!blocks) return;
-      list.forEach((b, i) => {
-        const k = clamp((front - b.r) / 12), h = mix(1, b.dmg === 3 ? .1 : b.dmg === 2 ? .4 : 1, k), z = b.gone && front > 0 ? 0 : 1;
-        m4.makeRotationY(b.rot * k * (b.dmg > 1 ? 1 : 0)); m4.scale(new T.Vector3(b.w * z, Math.max(.001, b.h * h * z), b.w * z)); m4.setPosition(b.x, 0, b.z); blocks.setMatrixAt(i, m4);
-        blocks.setColorAt(i, C.ok.clone().multiplyScalar(b.tone).lerp([C.ok, C.glass, C.fall, C.rub][b.dmg], b.dmg ? k : 0));
-      });
-      blocks.instanceMatrix.needsUpdate = true; blocks.instanceColor.needsUpdate = true;
-    }
     const drop3 = o => { scene.remove(o); o.dispose?.(); };
+    function raise(b) {
+      if (houses) { scene.remove(houses); houses.geometry.dispose(); houses = null; } if (!b.idx.length) return;
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(b.pos, 3)); g.setAttribute('cen', new T.BufferAttribute(b.cen, 4)); g.setAttribute('top', new T.BufferAttribute(b.top, 1)); g.setIndex(new T.BufferAttribute(b.idx, 1));
+      houses = new T.Mesh(g, hMat); houses.frustumCulled = false; scene.add(houses);
+    }
     // 換上新的地圖資料;null 代表沒有地圖,改用示意街區
     function setMap(m) {
-      if (houses) { scene.remove(houses); houses.geometry.dispose(); houses = null; } if (trees) { drop3(trees); trees.material.dispose(); trees = null; }
+      if (houses) { scene.remove(houses); houses.geometry.dispose(); houses = null; } fake = null; if (trees) { drop3(trees); trees.material.dispose(); trees = null; }
       U.near.value?.dispose(); U.far.value?.dispose(); U.near.value = U.far.value = null; map = m; U.mapOn.value = m ? 1 : 0; if (!m) return;
       const tx = c => { const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; };
       U.near.value = tx(m.near); U.far.value = tx(m.far); U.half.value.set(m.inner, m.outer);
-      if (m.b.idx.length) {
-        const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(m.b.pos, 3)); g.setAttribute('cen', new T.BufferAttribute(m.b.cen, 4)); g.setIndex(new T.BufferAttribute(m.b.idx, 1));
-        houses = new T.Mesh(g, hMat); houses.frustumCulled = false; scene.add(houses);
-      }
+      raise(m.b);
       if (m.trees.length) { trees = new T.InstancedMesh(tGeo, new T.MeshStandardMaterial({ roughness: 1, flatShading: true }), m.trees.length); trees.frustumCulled = false; scene.add(trees); }
     }
     const span = q => Math.max(q.r1, q.rim * 2.2);
     return {
-      scene, cam, cur, span, get labels() { return labels; }, info: '',
+      scene, cam, cur, span, quality(q) { fx.level(q); fresh = true; }, get labels() { return labels; }, info: '',
       // 選落點時平移地圖,x、z 為落點離地圖原點的公尺數
       slide(x, z) { U.off.value.set(x, z); for (const o of [houses, trees]) o?.position.set(-x * S, 0, -z * S); },
+      // 找一個不會被高樓擋住落點的觀看方位
+      clearView(from) {
+        const homes = (map ? map.b : fake)?.homes || [], far = 300; let best = from, low = Infinity;
+        for (let i = 0; i < 24; i++) {
+          const az = from + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 12, ux = Math.sin(az), uz = Math.cos(az); let c = i * .15;
+          for (const [x, z, r, h, w] of homes) {
+            if (r < d.r20 || r * S > far) continue; const f = (x * ux + z * uz) * S, side = Math.abs(x * uz - z * ux) * S - w * S; if (f < 0 || side > 26) continue;
+            const over = h * S * U.ex.value - f * .42; if (over > 0) c += Math.min(over, 60) * (side > 0 ? .6 * (1 - side / 26) : 1);
+          }
+          if (c < low) { low = c; best = az; }
+        }
+        return best;
+      },
       pick(x, y) { const r = new T.Raycaster(); r.setFromCamera({ x, y }, cam); const p = r.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3()); return p && Math.hypot(p.x, p.z) < 650 ? [p.x / S, p.z / S] : null; },
       // m:地圖資料、'wait'(載入中)或 null(無法取得)
       build(data, isWater, ringList, m) {
         const real = m && m !== 'wait' ? m : null; if (real !== map) setMap(real);
         d = data; water = isWater; S = 100 / span(d); this.lb = null; this.ld = null;
         U.zone.value.set(d.rim, d.r20, d.r5, d.r1); U.ej.value = d.ejecta; U.uS.value = S; U.wet.value = water ? 1 : 0;
-        const ex = U.ex.value = clamp(.1 / S, 1, 3); if (houses) houses.scale.setScalar(S);
+        const ex = U.ex.value = clamp(.1 / S, 1, 3); fresh = true;
         rr.length = 0; const R = d.rim * S;
         for (let i = 0; i <= NR; i++) rr.push(i <= 60 ? i / 60 * R * 1.5 : R * 1.5 * Math.pow(1400 / (R * 1.5), (i - 60) / (NR - 60)));
-        if (blocks) { scene.remove(blocks); blocks.dispose(); blocks.material.dispose(); blocks = null; } list = [];
         const ext = 190 / S, pitch = Math.max(24, ext * 2 / 84);
         const wide = pitch >= 1000 ? (pitch / 1000).toFixed(1) + tr(' 公里') : Math.round(pitch / 10) * 10 + tr(' 公尺');
         this.info = m === 'wait' ? tr('正在載入當地地圖') : real ? (real.b.total ? tr('真實街道與建築') + (ex > 1.05 ? tr(',高度放大 {0} 倍', ex.toFixed(1)) : '') : tr('真實地圖,這一帶沒有建築資料')) : isWater ? tr('海面示意') : pitch < 60 ? tr('示意街區,每棟建築寬約 15 公尺') : tr('示意街區,每個方塊代表約 {0}見方的街廓', wide);
         if (!water && !m) {
-          const n = Math.ceil(ext / pitch);
+          const n = Math.ceil(ext / pitch), list = [], w = pitch * .32;
           for (let x = -n; x <= n; x++) for (let y = -n; y <= n; y++) {
             const px = (x + .5) * pitch, pz = (y + .5) * pitch, r = Math.hypot(px, pz); if (r > ext || hash(x, y + 9) < .07) continue;
-            const hh = 5 + 17 * hash(x + 3, y) ** 2 + (hash(y, x) > .98 ? 22 : 0);
-            list.push({ x: px * S, z: pz * S, r: r * S, w: pitch * .64 * S, h: hh * S, gone: r < d.rim * 1.05, rot: (hash(y, x + 5) - .5) * .8, tone: .88 + .12 * hash(x, y), dmg: r < d.r20 ? 3 : r < d.r5 ? 2 : r < d.r1 ? 1 : 0 });
+            const top = 5 + 17 * hash(x + 3, y) ** 2 + (hash(y, x) > .98 ? 22 : 0);
+            list.push({ rings: [[[-w, -w], [w, -w], [w, w], [-w, w]].map(([a, b]) => new T.Vector2(px + a, pz + b))], cx: px, cy: pz, top, bot: 0, a: 4 * w * w });
           }
-          blocks = new T.InstancedMesh(bGeo, new T.MeshStandardMaterial({ roughness: .9 }), Math.max(1, list.length)); blocks.frustumCulled = false; scene.add(blocks);
-        }
+          fake = RealMap.extrude(list); raise(fake);
+        } else if (!real && houses) { scene.remove(houses); houses.geometry.dispose(); houses = fake = null; }
+        if (houses) houses.scale.setScalar(S);
         rings.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); rings.clear();
         labels = ringList.map(([r, c, t], i) => {
           const q = r * S, m = new T.Mesh(new T.RingGeometry(Math.max(0, q - .8), q, 160), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide, depthTest: false, transparent: true }));
@@ -321,27 +354,30 @@ vB=col;`);
         });
       },
       // t:撞擊後秒數(動畫時間);負值為撞擊前;Infinity 為最終狀態
-      update(t) {
+      update(t, now = 0) {
         const end = t === Infinity, pre = t === -Infinity, sc = cam.aspect < 1 ? 1.35 : 1, e = cur.el, D = cur.dist * sc;
-        const sh = t > 0 && t < 1.2 ? (1.2 - t) * 2.2 : 0, sx = sh && sh * Math.sin(t * 71), sy = sh && sh * Math.sin(t * 93);
-        cam.position.set(D * Math.cos(e) * Math.sin(cur.az) + sx, D * Math.sin(e) + sy, D * Math.cos(e) * Math.cos(cur.az)); cam.lookAt(0, pre ? 0 : 4, 0); mark.visible = pre; mark.scale.setScalar(cur.dist / 270);
+        if (t > 0 && fresh) {
+          const homes = (map ? map.b : fake)?.homes || []; fresh = false;
+          // 落地太慢就沒有火球,只有塵土
+          fireK = clamp((d.v - 500) / 1500) * clamp((Math.log10(Math.max(d.tnt, 1e-6)) + 3) / 2); power = clamp((Math.log10(Math.max(d.tnt, 1e-6)) + 4) / 5, .25, 1.3);
+          fx.build({ R: Math.max(5, Math.min(24, d.rim * S * 1.3)), fire: fireK, water, unit: S, r20: d.r20 * S, r5: d.r5 * S, ej: d.ejecta * S, homes: water ? [] : homes.filter(b => b[2] < d.r5).map(b => [b[0] * S, b[1] * S, b[2] * S, b[3] * S * U.ex.value, b[4] * S]) });
+        }
+        // 先猛烈再漸弱的地面震動
+        const sh = !end && t > 0 && t < 3 ? power * (3.6 * Math.exp(-t * 2.6) + .8 * (1 - t / 3)) : 0, wob = f => Math.sin(t * f) * .6 + Math.sin(t * f * 1.73 + 1) * .4, sx = sh && sh * wob(61), sy = sh && sh * wob(83);
+        cam.position.set(D * Math.cos(e) * Math.sin(cur.az) + sx, D * Math.sin(e) + sy, D * Math.cos(e) * Math.cos(cur.az)); cam.lookAt(sx * .4, (pre ? 0 : 4) + sy * .4, 0); U.eye.value.copy(cam.position); mark.visible = pre; mark.scale.setScalar(cur.dist / 270);
         const k = end ? 1 : clamp(t / (water ? 4.5 : .7)), front = end ? 1e4 : t < 0 ? 0 : t * 46;
         if (this.lk !== k || this.ld !== d) { shapeGround(end && water ? 0 : k); this.lk = k; this.ld = d; }
-        if (!end || this.lf !== front || this.lb !== d) { paint(front); paintTrees(front); this.lf = front; this.lb = d; }
+        if (!end || this.lf !== front || this.lb !== d) { paintTrees(front); this.lf = front; this.lb = d; }
         U.front.value = front / S; U.kk.value = k;
         rings.children.forEach((m, i) => { m.material.opacity = pre ? .75 : end ? 1 : clamp((front - labels[i].p.length()) / 10); });
-        shock.visible = !end && t > 0 && front < 220; shock.scale.setScalar(Math.max(.01, front)); shock.material.uniforms.a.value = clamp(1.3 - front / 170);
-        flash.visible = !end && t > 0 && t < .9; flash.position.set(0, 3, 0); flash.scale.setScalar(30 + 170 * clamp(t * 8)); flash.material.opacity = clamp(1 - t / .9);
+        shock.visible = !end && t > 0 && front < 220; shock.scale.setScalar(Math.max(.01, front)); shock.material.uniforms.a.value = clamp(1.2 - front / 150) * power;
+        const live = !end && t > 0; flash.visible = live && t < 1.6 && fireK > 0; flash.position.set(0, 5, 0); flash.scale.setScalar(60 + 300 * clamp(t * 9)); flash.material.opacity = fireK * clamp(1 - t / 1.6) ** 2;
+        white.visible = live && t < .8 && fireK > 0; white.material.uniforms.a.value = fireK * (t < .05 ? 1 : Math.exp(-(t - .05) * 6) * clamp((.8 - t) * 4)) * .95;
+        const flick = .85 + .15 * Math.sin(now * 13) * Math.sin(now * 7.3); lamp.position.set(0, 14 + Math.min(40, Math.max(0, t) * 12), 0); lamp.intensity = live ? fireK * (water ? .9 : 2.2) * Math.exp(-t / 1.5) : end && !water ? fireK * .25 * flick : 0;
+        const murk = water || t <= 0 ? 0 : (.25 + .55 * fireK) * (end ? .75 : clamp(t / 3)); sky.copy(clear).lerp(haze, murk); scene.fog.color.copy(sky);
+        U.fireK.value = fireK; U.wave.value = live ? clamp(1 - front / 130) * .8 : 0; U.hot.value = t <= 0 ? 0 : water ? (end ? 0 : clamp(t / .8) * clamp((9 - t) / 5)) : fireK * (end ? .3 : .3 + .9 * Math.exp(-t / 3));
+        fx.update(t, now, cam);
         streak.visible = !pre && t < .06; const y = Math.max(0, -t / .45) * 420; streak.position.set(0, y, 0); streak.scale.set(1, 160, 1);
-        const R = Math.max(5, Math.min(24, d.rim * S * 1.3)), life = 6.5;
-        const tone = water ? [.93, .97, 1] : [.5, .42, .34];
-        dust.forEach(s => {
-          const u = s.userData; s.visible = !end && t > 0 && t < life; if (!s.visible) return;
-          const g = 1 - Math.exp(-t * 1.7), r = R * (.25 + u.out * g * (u.base ? 2.2 : 1.3));
-          const h = u.base ? R * u.up * g * 2 : Math.max(0, R * u.up * (5.2 * g - (water ? .28 : .1) * t * t));
-          s.position.set(r * Math.cos(u.a), h + 1 + (u.base ? R * u.size * (.35 + 1.1 * g) * .3 : 0), r * Math.sin(u.a)); s.scale.setScalar(R * u.size * (.35 + 1.1 * g));
-          const w = clamp(1 - t / .5); s.material.color.setRGB(mix(tone[0], 1, w), mix(tone[1], .6, w), mix(tone[2], .3, w)); s.material.opacity = .62 * clamp((life - t) / 3.5);
-        });
       }
     };
   }

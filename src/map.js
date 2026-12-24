@@ -147,15 +147,20 @@ const RealMap = (() => {
     const total = list.length; let nv = 0; const size = b => b.r.length + b.h.reduce((a, h) => a + h.length, 0);
     for (const b of list) nv += size(b);
     if (nv > MAXV) { list.sort((a, b) => b.a - a.a); nv = 0; let i = 0; while (i < list.length && nv + size(list[i]) <= MAXV) nv += size(list[i++]); list.length = i; }
-    const pos = new Float32Array(nv * 3), cen = new Float32Array(nv * 4), idx = [], stat = new Float32Array(list.length); let v = 0;
+    const V = (b, r) => { const o = []; for (let i = 0; i < r.length; i += 2) o.push(new THREE.Vector2(r[i] * b.k + b.t.ox, r[i + 1] * b.k + b.t.oz)); return o; };
+    return { ...extrude(list.map(b => ({ rings: [V(b, b.r), ...b.h.map(h => V(b, h))], cx: b.cx, cy: b.cy, top: b.top, bot: b.bot, a: b.a }))), total };
+  }
+  // 把建築輪廓拉成立體;top 是屋頂高度,homes 是每棟的 [x, z, 離落點距離, 高, 半寬]
+  function extrude(list) {
+    const nv = list.reduce((a, b) => a + b.rings.reduce((c, r) => c + r.length * 2, 0), 0);
+    const pos = new Float32Array(nv * 3), cen = new Float32Array(nv * 4), top = new Float32Array(nv), idx = [], stat = new Float32Array(list.length), homes = []; let v = 0;
     list.forEach((b, bi) => {
-      const V = r => { const o = []; for (let i = 0; i < r.length; i += 2) o.push(new THREE.Vector2(r[i] * b.k + b.t.ox, r[i + 1] * b.k + b.t.oz)); return o; };
-      const rings = [V(b.r), ...b.h.map(V)], n = rings.reduce((a, r) => a + r.length, 0), tone = ((bi * 7919) % 101) / 100; dist = (edge(rings[0]) + Math.hypot(b.cx, b.cy)) / 2; stat[bi] = dist;
+      const { rings } = b, n = rings.reduce((a, r) => a + r.length, 0), tone = ((bi * 7919) % 101) / 100, dist = (edge(rings[0]) + Math.hypot(b.cx, b.cy)) / 2; stat[bi] = dist; homes.push([b.cx, b.cy, dist, b.top, Math.sqrt(b.a) / 2]);
       let q = v;
       for (const r of rings) {
         const m = r.length;
         r.forEach((p, i) => {
-          for (const [o, y] of [[0, b.bot], [n, b.top]]) { const e = (q + i + o) * 3; pos[e] = p.x; pos[e + 1] = y; pos[e + 2] = p.y; const c = (q + i + o) * 4; cen[c] = b.cx; cen[c + 1] = b.cy; cen[c + 2] = tone; cen[c + 3] = dist; }
+          for (const [o, y] of [[0, b.bot], [n, b.top]]) { const e = (q + i + o) * 3; pos[e] = p.x; pos[e + 1] = y; pos[e + 2] = p.y; const c = (q + i + o) * 4; cen[c] = b.cx; cen[c + 1] = b.cy; cen[c + 2] = tone; cen[c + 3] = dist; top[q + i + o] = b.top; }
           const a = q + i, c = q + (i + 1) % m; idx.push(a, a + n, c, c, a + n, c + n);
         });
         q += m;
@@ -163,7 +168,7 @@ const RealMap = (() => {
       for (const [a, c, e] of THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1))) idx.push(v + n + a, v + n + c, v + n + e);
       v += 2 * n;
     });
-    return { pos, cen, idx: new Uint32Array(idx), dist: stat, total };
+    return { pos, cen, top, idx: new Uint32Array(idx), dist: stat, homes };
   }
 
   // ---------- 瞄準鏡 ----------
@@ -230,5 +235,5 @@ const RealMap = (() => {
     const w = mask(0, 0, 0);
     return { lat, lon, X, near, far, inner, outer, b, B, trees, mask, water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
   }
-  return { load, decode, frame, scope, drawScope };
+  return { load, decode, frame, scope, drawScope, extrude };
 })();

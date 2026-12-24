@@ -142,6 +142,7 @@ progress{width:220px;accent-color:var(--hot)}
   <div class="f"><label for="city">前往地點</label><select id="city"></select></div>
   <div class="two f"><label>緯度<input type="number" id="latN" min="-90" max="90" step="any" style="width:100%"></label><label>經度<input type="number" id="lonN" min="-180" max="180" step="any" style="width:100%"></label></div>
   <div class="f"><label for="soil">地面材質</label><select id="soil"><option value="soft">軟岩、硬土</option><option value="soil">乾土</option><option value="hard">硬岩</option></select><p id="soilNote" class="lead" hidden>落點在海上,自動使用海水。</p></div>
+  <div class="f"><label for="qual">特效畫質</label><select id="qual"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select><p class="lead" style="margin-top:6px">畫面不順時請選「低」,會減少煙塵與碎片。</p></div>
   <h2 id="chartT">落下過程的速度</h2>
   <svg id="chart" role="img" aria-labelledby="chartT"></svg>
   <h2 id="cutT">撞擊坑剖面</h2>
@@ -157,7 +158,7 @@ progress{width:220px;accent-color:var(--hot)}
     <li>震波採 Collins 等人 (2005) 的 1 千噸曲線。多少能量會進入空氣並沒有定論,這裡依形狀假設為 <b id="etaT"></b>,災害半徑可能差到兩倍。</li>
     <li>撞擊現場的街道、建築、水域和綠地來自 OpenStreetMap。各地收錄的完整程度不同,沒有高度資料的建築以 5 公尺顯示,樹木位置為示意,地面當作平地。</li>
     <li>建築受損只看離落點的距離,不分構造與遮蔽,大型建築整棟套用同一種程度,也不估算傷亡。地圖無法載入時改用示意街區。</li>
-    <li>現場動畫為慢動作,煙塵只是視覺效果。</li>
+    <li>現場動畫為慢動作。火球、煙塵、起火點、碎片和建築殘破的樣子只是視覺效果,不是計算結果。擋住落點的高樓會切開一個圓洞,方便看到現場。</li>
    </ul>
    <p class="lead" style="margin-top:12px">公式來源:<a href="https://impact.ese.ic.ac.uk/ImpactEarth/ImpactEffects/effects.pdf">Collins 等人 (2005)</a>、<a href="https://arxiv.org/pdf/2203.07476">Holsapple 縮放律與材料常數</a>。地球影像:NASA Blue Marble。國界:Natural Earth。現場地圖:<a href="https://openfreemap.org">OpenFreeMap</a> © OpenMapTiles,資料 © OpenStreetMap 貢獻者。</p>
    <p class="lead" style="margin-top:12px">本頁使用 Google Analytics 統計使用人數,以及每次投放的高度、重量與形狀,不記錄落點。</p>
@@ -173,6 +174,7 @@ progress{width:220px;accent-color:var(--hot)}
 <script src="i18n.js"></script>
 <script src="physics.js"></script>
 <script src="map.js"></script>
+<script src="fx.js"></script>
 <script src="scenes.js"></script>
 <script src="sound.js"></script>
 <script src="stats.js"></script>
