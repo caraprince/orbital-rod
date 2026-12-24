@@ -88,10 +88,12 @@
   }
   const LS = { m: [.1, 1e5], h: [100, 40000] };
   const toS = (k, v) => 1000 * Math.log(v / LS[k][0]) / Math.log(LS[k][1] / LS[k][0]), fromS = (k, x) => { const v = LS[k][0] * (LS[k][1] / LS[k][0]) ** (x / 1000), p = 10 ** (Math.floor(Math.log10(v)) - 1); return +(Math.round(v / p) * p).toPrecision(3); };
+  const POS = '可以直接貼上 Google 地圖的座標,例如 24°47\'15.4"N 120°59\'51.3"E';
+  const posBad = bad => { $('pos').setAttribute('aria-invalid', bad); $('posNote').classList.toggle('bad', bad); $('posNote').textContent = tr(bad ? '看不懂這個座標。請先寫緯度再寫經度,例如 24.78761, 120.99758' : POS); };
   function sync() {
     for (const k of ['m', 'h']) { if (document.activeElement !== $(k + 'N')) $(k + 'N').value = s[k]; $(k + 'R').value = toS(k, s[k]); }
     if (document.activeElement !== $('ldN')) $('ldN').value = s.ld; $('ldR').value = s.ld; $('tum').checked = s.tum; $('soil').value = s.soil; $('mat').value = s.mat;
-    if (document.activeElement !== $('latN')) $('latN').value = +s.lat.toFixed(3); if (document.activeElement !== $('lonN')) $('lonN').value = +s.lon.toFixed(3);
+    if (document.activeElement !== $('pos')) { $('pos').value = Coord.format(s.lat, s.lon); posBad(false); }
     document.querySelectorAll('#shapes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === s.shape));
     $('ldBox').hidden = $('tumBox').hidden = s.shape === 'sphere';
     const i = CITIES.findIndex(c => Math.hypot(c[1] - s.lat, c[2] - s.lon) < .01); $('city').value = i;
@@ -318,7 +320,10 @@
   $('ldR').oninput = e => change({ ld: +e.target.value });
   for (const k of ['m', 'h', 'ld']) { const e = $(k + 'N'); e.oninput = () => { const v = parseFloat(e.value); if (v >= +e.min && v <= +e.max) change({ [k]: v }); }; e.onchange = () => { const v = parseFloat(e.value); const n = Number.isFinite(v) ? clamp(v, +e.min, +e.max) : s[k]; e.value = n; change({ [k]: n }); }; }
   $('tum').onchange = e => change({ tum: e.target.checked }); $('soil').onchange = e => change({ soil: e.target.value }); $('mat').onchange = e => change({ mat: e.target.value });
-  for (const k of ['lat', 'lon']) $(k + 'N').onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) move(k === 'lat' ? v : s.lat, k === 'lon' ? v : s.lon, true); else sync(); };
+  let fresh = false; // 剛點進來時全選,貼上就會整串取代
+  $('pos').onfocus = e => { fresh = true; e.target.select(); }; $('pos').onclick = e => { if (fresh) e.target.select(); fresh = false; };
+  $('pos').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); };
+  $('pos').onchange = e => { const p = Coord.parse(e.target.value); posBad(!p); if (p) { move(...p, true); e.target.value = Coord.format(s.lat, s.lon); } };
   $('vGlobe').onclick = () => view('globe'); $('vSite').onclick = () => view('site'); $('vAim').onclick = () => { reaim(); calc(); view('site'); };
   const ro = new ResizeObserver(() => { drawRod(); drawChart(); drawCut(); });
 

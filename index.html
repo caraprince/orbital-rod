@@ -42,7 +42,7 @@ h1{font-size:34px;font-weight:900;line-height:1.05;margin:0}
 h2{font-size:17px;font-weight:700;margin:26px 0 8px}
 p{margin:0}
 .lead{color:var(--soft);font-size:15px}
-button,select,input[type=number]{font:inherit;color:inherit}
+button,select,input[type=number],input[type=text]{font:inherit;color:inherit}
 button{min-height:44px;border:1px solid var(--line);background:#eceeed;border-radius:6px;padding:6px 12px;cursor:pointer}
 button:hover{background:#fff}
 button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -54,6 +54,10 @@ button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--in
 .f label{font-weight:500}
 .f .u{display:flex;align-items:center;gap:6px;color:var(--soft)}
 input[type=number]{width:104px;min-height:40px;border:1px solid var(--line);border-radius:6px;background:#f5f6f6;padding:4px 8px;text-align:right;font-weight:600;color:var(--ink)}
+input[type=text]{width:100%;min-height:40px;border:1px solid var(--line);border-radius:6px;background:#f5f6f6;padding:4px 8px;font-weight:600;color:var(--ink)}
+input[aria-invalid=true]{border-color:var(--hot)}
+#posNote{margin-top:6px}
+#posNote.bad{color:var(--hot)}
 input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--hot)}
 select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px;background:#f5f6f6;padding:4px 8px}
 .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -142,7 +146,7 @@ progress{width:220px;accent-color:var(--hot)}
   <h2>投放與落點</h2>
   <div class="f"><div><label for="hN">高度</label><span class="u"><input type="number" id="hN" min="100" max="40000" step="any">公里</span></div><input type="range" id="hR" min="0" max="1000" aria-label="高度滑桿"></div>
   <div class="f"><label for="city">前往地點</label><select id="city"></select></div>
-  <div class="two f"><label>緯度<input type="number" id="latN" min="-90" max="90" step="any" style="width:100%"></label><label>經度<input type="number" id="lonN" min="-180" max="180" step="any" style="width:100%"></label></div>
+  <div class="f"><label for="pos">座標</label><input type="text" id="pos" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="posNote"><p id="posNote" class="lead">可以直接貼上 Google 地圖的座標,例如 24°47'15.4"N 120°59'51.3"E</p></div>
   <div class="f"><label for="soil">地面材質</label><select id="soil"><option value="soft">軟岩、硬土</option><option value="soil">乾土</option><option value="hard">硬岩</option></select><p id="soilNote" class="lead" hidden>落點在海上,自動使用海水。</p></div>
   <div class="f"><label for="sunM">現場光線</label><select id="sunM"><option value="auto">依落點當地時間</option><option value="day">白天</option><option value="dusk">黃昏</option><option value="night">夜晚</option></select><p id="sunT" class="lead" style="margin-top:6px"></p></div>
   <div class="f"><label for="qual">特效畫質</label><select id="qual"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select><p class="lead" style="margin-top:6px">畫面不順時請選「低」,會減少煙塵與碎片,並關閉陰影和光暈等後製效果。</p></div>
@@ -231,8 +235,9 @@ const I18n = (() => {
     "高度": "Altitude",
     "前往地點": "Go to",
     "自選地點": "Custom location",
-    "緯度": "Latitude",
-    "經度": "Longitude",
+    "座標": "Coordinates",
+    "可以直接貼上 Google 地圖的座標,例如 24°47'15.4\"N 120°59'51.3\"E": "You can paste coordinates from Google Maps, such as 24°47'15.4\"N 120°59'51.3\"E",
+    "看不懂這個座標。請先寫緯度再寫經度,例如 24.78761, 120.99758": "These coordinates could not be read. Enter latitude, then longitude, such as 24.78761, 120.99758",
     "地面材質": "Ground type",
     "軟岩、硬土": "Soft rock, hard soil",
     "乾土": "Dry soil",
@@ -527,6 +532,39 @@ const Physics = (() => {
   return { RE, TNT, SHAPES, GROUND, METALS, body, fall, impact, density, sound, overpressure };
 })();
 if (typeof module !== 'undefined') module.exports = Physics;
+
+</script>
+<script>
+// 讀懂各種座標寫法:24°47'15.4"N 120°59'51.3"E(Google 地圖)、24.78761, 120.99758、北緯24度47分 東經120度59分
+const Coord = (() => {
+  const NUM = '([+-]?\\d+(?:\\.\\d+)?)(?:\\s*°(?:\\s*(\\d+(?:\\.\\d+)?)\\s*\'(?:\\s*(\\d+(?:\\.\\d+)?)\\s*")?)?)?';
+  const PART = `(?:([NSEW])\\s*${NUM}|${NUM}\\s*([NSEW])?)`;
+  const PAIR = new RegExp(`^(${PART})([\\s,;]*)${PART}$`);
+  const clean = t => t.replace(/[°º˚]/g, '度').replace(/´/g, "'").replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/g, '').normalize('NFKC').toUpperCase()
+    .replace(/北緯|北纬/g, 'N').replace(/南緯|南纬/g, 'S').replace(/東經|东经/g, 'E').replace(/西經|西经/g, 'W')
+    .replace(/度/g, '°').replace(/[‘’‛′´`分]/g, "'").replace(/[“”‟″秒]/g, '"').replace(/'\s*'/g, '"')
+    .replace(/[−–—]/g, '-').replace(/、/g, ',').replace(/[()]/g, ' ').trim();
+
+  // g 是一組比對結果:方位在前的四欄,接著方位在後的四欄
+  function value(g) {
+    const hemi = g[0] || g[7] || '', [d, m, s] = g[0] ? g.slice(1, 4) : g.slice(4, 7), neg = d[0] === '-';
+    if (+m >= 60 || +s >= 60 || (neg && hemi) || (m && d.includes('.')) || (s && m.includes('.'))) return null;
+    const v = Math.abs(d) + (+m || 0) / 60 + (+s || 0) / 3600;
+    return { v: neg || hemi === 'S' || hemi === 'W' ? -v : v, axis: !hemi ? '' : 'NS'.includes(hemi) ? 'lat' : 'lon' };
+  }
+
+  // 回傳 [緯度, 經度],看不懂或超出範圍時回傳 null
+  function parse(text) {
+    const t = clean(text), r = PAIR.exec(t); if (!r) return null;
+    let a = value(r.slice(2, 10)), b = value(r.slice(11, 19)); if (!a || !b) return null;
+    if (!r[10] && /\d$/.test(r[1]) && /^[\d.]/.test(t.slice(r[1].length))) return null; // 兩個數字黏在一起,分不出來
+    if (a.axis && a.axis === b.axis) return null;
+    if (a.axis === 'lon' || b.axis === 'lat') [a, b] = [b, a];
+    return Math.abs(a.v) <= 90 && Math.abs(b.v) <= 180 ? [a.v, b.v] : null;
+  }
+  const format = (lat, lon) => `${+lat.toFixed(5)}, ${+lon.toFixed(5)}`;
+  return { parse, format };
+})();
 
 </script>
 <script>
@@ -2316,10 +2354,12 @@ const Stats = (() => {
   }
   const LS = { m: [.1, 1e5], h: [100, 40000] };
   const toS = (k, v) => 1000 * Math.log(v / LS[k][0]) / Math.log(LS[k][1] / LS[k][0]), fromS = (k, x) => { const v = LS[k][0] * (LS[k][1] / LS[k][0]) ** (x / 1000), p = 10 ** (Math.floor(Math.log10(v)) - 1); return +(Math.round(v / p) * p).toPrecision(3); };
+  const POS = '可以直接貼上 Google 地圖的座標,例如 24°47\'15.4"N 120°59\'51.3"E';
+  const posBad = bad => { $('pos').setAttribute('aria-invalid', bad); $('posNote').classList.toggle('bad', bad); $('posNote').textContent = tr(bad ? '看不懂這個座標。請先寫緯度再寫經度,例如 24.78761, 120.99758' : POS); };
   function sync() {
     for (const k of ['m', 'h']) { if (document.activeElement !== $(k + 'N')) $(k + 'N').value = s[k]; $(k + 'R').value = toS(k, s[k]); }
     if (document.activeElement !== $('ldN')) $('ldN').value = s.ld; $('ldR').value = s.ld; $('tum').checked = s.tum; $('soil').value = s.soil; $('mat').value = s.mat;
-    if (document.activeElement !== $('latN')) $('latN').value = +s.lat.toFixed(3); if (document.activeElement !== $('lonN')) $('lonN').value = +s.lon.toFixed(3);
+    if (document.activeElement !== $('pos')) { $('pos').value = Coord.format(s.lat, s.lon); posBad(false); }
     document.querySelectorAll('#shapes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === s.shape));
     $('ldBox').hidden = $('tumBox').hidden = s.shape === 'sphere';
     const i = CITIES.findIndex(c => Math.hypot(c[1] - s.lat, c[2] - s.lon) < .01); $('city').value = i;
@@ -2546,7 +2586,10 @@ const Stats = (() => {
   $('ldR').oninput = e => change({ ld: +e.target.value });
   for (const k of ['m', 'h', 'ld']) { const e = $(k + 'N'); e.oninput = () => { const v = parseFloat(e.value); if (v >= +e.min && v <= +e.max) change({ [k]: v }); }; e.onchange = () => { const v = parseFloat(e.value); const n = Number.isFinite(v) ? clamp(v, +e.min, +e.max) : s[k]; e.value = n; change({ [k]: n }); }; }
   $('tum').onchange = e => change({ tum: e.target.checked }); $('soil').onchange = e => change({ soil: e.target.value }); $('mat').onchange = e => change({ mat: e.target.value });
-  for (const k of ['lat', 'lon']) $(k + 'N').onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) move(k === 'lat' ? v : s.lat, k === 'lon' ? v : s.lon, true); else sync(); };
+  let fresh = false; // 剛點進來時全選,貼上就會整串取代
+  $('pos').onfocus = e => { fresh = true; e.target.select(); }; $('pos').onclick = e => { if (fresh) e.target.select(); fresh = false; };
+  $('pos').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); };
+  $('pos').onchange = e => { const p = Coord.parse(e.target.value); posBad(!p); if (p) { move(...p, true); e.target.value = Coord.format(s.lat, s.lon); } };
   $('vGlobe').onclick = () => view('globe'); $('vSite').onclick = () => view('site'); $('vAim').onclick = () => { reaim(); calc(); view('site'); };
   const ro = new ResizeObserver(() => { drawRod(); drawChart(); drawCut(); });
 

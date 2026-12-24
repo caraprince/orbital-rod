@@ -42,7 +42,7 @@ h1{font-size:34px;font-weight:900;line-height:1.05;margin:0}
 h2{font-size:17px;font-weight:700;margin:26px 0 8px}
 p{margin:0}
 .lead{color:var(--soft);font-size:15px}
-button,select,input[type=number]{font:inherit;color:inherit}
+button,select,input[type=number],input[type=text]{font:inherit;color:inherit}
 button{min-height:44px;border:1px solid var(--line);background:#eceeed;border-radius:6px;padding:6px 12px;cursor:pointer}
 button:hover{background:#fff}
 button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -54,6 +54,10 @@ button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--in
 .f label{font-weight:500}
 .f .u{display:flex;align-items:center;gap:6px;color:var(--soft)}
 input[type=number]{width:104px;min-height:40px;border:1px solid var(--line);border-radius:6px;background:#f5f6f6;padding:4px 8px;text-align:right;font-weight:600;color:var(--ink)}
+input[type=text]{width:100%;min-height:40px;border:1px solid var(--line);border-radius:6px;background:#f5f6f6;padding:4px 8px;font-weight:600;color:var(--ink)}
+input[aria-invalid=true]{border-color:var(--hot)}
+#posNote{margin-top:6px}
+#posNote.bad{color:var(--hot)}
 input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--hot)}
 select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px;background:#f5f6f6;padding:4px 8px}
 .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -142,7 +146,7 @@ progress{width:220px;accent-color:var(--hot)}
   <h2>投放與落點</h2>
   <div class="f"><div><label for="hN">高度</label><span class="u"><input type="number" id="hN" min="100" max="40000" step="any">公里</span></div><input type="range" id="hR" min="0" max="1000" aria-label="高度滑桿"></div>
   <div class="f"><label for="city">前往地點</label><select id="city"></select></div>
-  <div class="two f"><label>緯度<input type="number" id="latN" min="-90" max="90" step="any" style="width:100%"></label><label>經度<input type="number" id="lonN" min="-180" max="180" step="any" style="width:100%"></label></div>
+  <div class="f"><label for="pos">座標</label><input type="text" id="pos" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="posNote"><p id="posNote" class="lead">可以直接貼上 Google 地圖的座標,例如 24°47'15.4"N 120°59'51.3"E</p></div>
   <div class="f"><label for="soil">地面材質</label><select id="soil"><option value="soft">軟岩、硬土</option><option value="soil">乾土</option><option value="hard">硬岩</option></select><p id="soilNote" class="lead" hidden>落點在海上,自動使用海水。</p></div>
   <div class="f"><label for="sunM">現場光線</label><select id="sunM"><option value="auto">依落點當地時間</option><option value="day">白天</option><option value="dusk">黃昏</option><option value="night">夜晚</option></select><p id="sunT" class="lead" style="margin-top:6px"></p></div>
   <div class="f"><label for="qual">特效畫質</label><select id="qual"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select><p class="lead" style="margin-top:6px">畫面不順時請選「低」,會減少煙塵與碎片,並關閉陰影和光暈等後製效果。</p></div>
@@ -179,6 +183,7 @@ progress{width:220px;accent-color:var(--hot)}
 <script src="three.min.js"></script>
 <script src="i18n.js"></script>
 <script src="physics.js"></script>
+<script src="coord.js"></script>
 <script src="map.js"></script>
 <script src="fx.js"></script>
 <script src="sky.js"></script>
