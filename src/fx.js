@@ -3,7 +3,7 @@ const Effects = (() => {
   const T = THREE, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k, TAU = Math.PI * 2;
   const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
   // 畫質:粒子與碎片的比例、畫面解析度上限
-  const LEVEL = { high: { p: 1, d: 1, fires: 16, dpr: 2 }, mid: { p: .6, d: .5, fires: 10, dpr: 1.5 }, low: { p: .3, d: .2, fires: 5, dpr: 1 } };
+  const LEVEL = { high: { p: 1, d: 1, fires: 16, dpr: 2, shadow: 2048 }, mid: { p: .6, d: .5, fires: 10, dpr: 1.5, shadow: 1024 }, low: { p: .3, d: .2, fires: 5, dpr: 1, shadow: 0 } };
   const NOISE = `float hs(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+vec2(1.,1.)),f.x),f.y);}
 float fbm(vec2 p){return vn(p)*.55+vn(p*2.3+7.)*.3+vn(p*5.1+19.)*.15;}`;
@@ -33,16 +33,16 @@ float fbm(vec2 p){return vn(p)*.55+vn(p*2.3+7.)*.3+vn(p*5.1+19.)*.15;}`;
     const at = [attr('iA', A), attr('iB', B), attr('iC', Cc)];
     const mat = new T.ShaderMaterial({
       transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
-      uniforms: { tex: { value: tex ||= puffs() }, sun: { value: new T.Vector3() }, floor_: { value: ground } },
+      uniforms: { tex: { value: tex ||= puffs() }, sun: { value: new T.Vector3() }, floor_: { value: ground }, lit: { value: new T.Vector3(1, 1, 1) }, shade: { value: new T.Vector3(1, 1, 1) } },
       // iA:位置與大小;iB:旋轉、不透明度、熱度、消散程度;iC:顏色與花樣編號
       vertexShader: `attribute vec4 iA,iB,iC;varying vec2 vU,vR,vQ;varying vec4 vB,vC;varying float vY,vS;
 void main(){vQ=position.xy;float c=cos(iB.x),s=sin(iB.x);vec2 q=position.xy;vR=vec2(c,s);vec4 m=viewMatrix*vec4(iA.xyz,1.);m.xy+=q*iA.w;
 vec3 up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vY=iA.y+q.y*iA.w*up.y;vS=iA.w;
 vec2 r=vec2(c*q.x+s*q.y,-s*q.x+c*q.y);float k=floor(iC.w);vU=(r*.485+.5+vec2(mod(k,2.),floor(k/2.)))*.5;vB=iB;vC=iC;gl_Position=projectionMatrix*m;}`,
-      fragmentShader: `uniform sampler2D tex;uniform vec3 sun;uniform float floor_;varying vec2 vU,vR,vQ;varying vec4 vB,vC;varying float vY,vS;
+      fragmentShader: `uniform sampler2D tex;uniform vec3 sun,lit,shade;uniform float floor_;varying vec2 vU,vR,vQ;varying vec4 vB,vC;varying float vY,vS;
 void main(){if(dot(vQ,vQ)>1.)discard;vec4 t=texture2D(tex,vU);float d=smoothstep(vB.w,vB.w+.5,t.a)*vB.y*smoothstep(floor_,floor_+vS*.35,vY);if(d<.004)discard;
 vec2 g=t.rg*2.-1.;vec3 n=vec3(vR.x*g.x-vR.y*g.y,vR.y*g.x+vR.x*g.y,0.);n.z=sqrt(max(0.,1.-dot(n.xy,n.xy)));
-float l=clamp(dot(n,sun)*.55+.5,0.,1.);vec3 c=vC.rgb*mix(mix(vec3(.55,.57,.63),vec3(.8,.86,.92),step(.85,vC.r)),vec3(1.12,1.07,1.),l)*(.88+.24*t.b);
+float l=clamp(dot(n,sun)*.55+.5,0.,1.);vec3 c=vC.rgb*mix(mix(vec3(.55,.57,.63),vec3(.8,.86,.92),step(.85,vC.r))*shade,vec3(1.12,1.07,1.)*lit,l)*(.88+.24*t.b);
 float h=clamp(vB.z*(.35+1.1*t.b)*(.55+.6*t.a),0.,1.4),e=smoothstep(.05,.5,h);
 vec3 f=mix(vec3(.75,.09,.01),vec3(1.,.42,.06),smoothstep(.15,.55,h));f=mix(f,vec3(1.,.86,.5),smoothstep(.5,.95,h));f=mix(f,vec3(1.,.98,.92),smoothstep(.95,1.3,h));
 gl_FragColor=vec4(mix(c,f*(.9+h*.5),e)*d,d*(1.-.45*e));
@@ -54,6 +54,8 @@ gl_FragColor=vec4(mix(c,f*(.9+h*.5),e)*d,d*(1.-.45*e));
     const vis = Array(MAX).fill(null).map(() => new Float32Array(12)), depth = new Float32Array(MAX), order = [], dir = new T.Vector3(); let n = 0;
     return {
       show(on) { cloud.visible = on; },
+      // 日夜的亮度;dir 為光的方向
+      light(L, dir) { mat.uniforms.lit.value.fromArray(L.lit); mat.uniforms.shade.value.fromArray(L.shade); if (dir) SUN.copy(dir); },
       begin(cam) { n = 0; cam.updateMatrixWorld(); cam.getWorldDirection(dir); mat.uniforms.sun.value.copy(SUN).transformDirection(cam.matrixWorldInverse); },
       add(x, y, z, size, rot, alpha, heat, er, col, k) {
         if (n >= MAX || alpha < .004) return; const v = vis[n]; v[0] = x; v[1] = y; v[2] = z; v[3] = size; v[4] = rot; v[5] = alpha; v[6] = heat; v[7] = er; v[8] = col[0]; v[9] = col[1]; v[10] = col[2]; v[11] = k; depth[n++] = x * dir.x + y * dir.y + z * dir.z;
@@ -156,7 +158,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
           s = clamp(bh * .28, 1.2, 5) * (.5 + 1.5 * g2) * (.7 + .6 * p.w); y = s * .4 + bh * .5 * p.v * (1 - g2 * .5) + q * .5; al = .6 * smooth(0, .2, q) * (1 - smooth(2.2, 6.5, q)); er = .5 * smooth(2, 6.5, q); col = [.66, .61, .54]; rot += q * .3 * (p.w - .5); break;
         }
         case 'crater': {
-          const a = end ? 1 : smooth(2.5, 6, t); if (a <= 0) return false; const u = (p.u + now / 9) % 1; x = R * .6 * p.v * ca + wx * u * u * 16; z = R * .6 * p.v * sa + wz * u * u * 16; y = u * R * 2.4; s = R * (.2 + .6 * u); al = a * .4 * smooth(0, .15, u) * (1 - smooth(.35, 1, u)); er = .1 + .4 * u; col = F > .15 ? [.4, .37, .35] : DUST; rot += u * 1.5; break;
+          const a = end ? 1 : smooth(2.5, 6, t); if (a <= 0) return false; const u = (p.u + now / 9) % 1; x = R * .6 * p.v * ca + wx * u * u * 16; z = R * .6 * p.v * sa + wz * u * u * 16; y = u * R * 2.4; s = R * (.2 + .6 * u); al = a * (end ? .2 : .32) * smooth(0, .15, u) * (1 - smooth(.35, 1, u)); er = .1 + .4 * u; col = F > .15 ? [.4, .37, .35] : DUST; rot += u * 1.5; break;
         }
         case 'smoke': {
           const f = p.f, a = end ? 1 : smooth(f.t0, f.t0 + 2.5, t); if (a <= 0) return false; const u = (p.u + now / 8) % 1, tall = Math.min(1, .3 + .25 * f.w), H2 = 34 * f.big * tall; x = f.x + wx * 20 * tall * u ** 1.5 + (p.v - .5) * f.w * (1 + 2 * u); z = f.z + wz * 20 * tall * u ** 1.5 + (p.w - .5) * f.w * (1 + 2 * u); y = f.y + H2 * u ** .85 * a;
@@ -170,7 +172,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       o4[0] = x; o4[1] = y; o4[2] = z; o4[3] = s; o4[4] = al; o4[5] = h; o4[6] = er; o4[7] = rot; return al > .004;
     }
     return {
-      LEVEL, build, level(name) { lv = LEVEL[name]; },
+      LEVEL, build, light(L) { sprites.light(L, L.dir); }, level(name) { lv = LEVEL[name]; },
       update(t, now, cam) {
         const on = t > 0 && !!W; sprites.show(on); debris.visible = on; if (!on) return;
         const end = t === Infinity; dU.tt.value = end ? 1e3 : t; sprites.begin(cam);

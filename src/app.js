@@ -34,7 +34,7 @@
   let ren, globe, chase, site, world;
   try {
     ren = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true });
-    ren.outputEncoding = THREE.sRGBEncoding; ren.setPixelRatio(Math.min(2, devicePixelRatio));
+    ren.outputEncoding = THREE.sRGBEncoding; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false; ren.setPixelRatio(Math.min(2, devicePixelRatio));
     const [e, r, w] = await Promise.all(['earth.jpg', 'relief.jpg', 'world.json'].map(load));
     world = JSON.parse(await w.text());
     const tex = await texture(e); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy());
@@ -121,7 +121,7 @@
     if (off && Math.hypot(...off) < 1 && real.b.total) { const n = [0, 0, 0], unit = tr(real.b.merged ? ' 處' : ' 棟'); for (const r of real.b.dist) if (r < hit.r20) n[0]++; else if (r < hit.r5) n[1]++; else if (r < hit.r1) n[2]++; rows.push(['嚴重損毀的建築', n[0].toLocaleString() + unit], ['倒塌的建築', n[1].toLocaleString() + unit], ['玻璃破裂的建築', n[2].toLocaleString() + unit]); }
     if (!water) rows.push(['噴出物覆蓋(厚 1 公分)', len(hit.ejecta)]);
     $('more').innerHTML = rows.map(([a, b]) => `<dt>${tr(a)}</dt><dd>${b}</dd>`).join('');
-    drawRod(); drawChart(); drawCut(); sync();
+    drawRod(); drawChart(); drawCut(); sync(); daylight();
     globe.setRings(rings.slice(1).map(r => [r[0], r[1]]));
     build(); fetchMap();
     try { localStorage.setItem('rod1', JSON.stringify(s)); } catch {}
@@ -173,7 +173,7 @@
   const boom = () => { const n = real && real !== 'wait' ? real.b.dist.some(r => r > hit.rim && r < hit.r1) : real === null && !water; Sound.impact(hit.tnt, water, n ? 1.1 : null); if (anim) anim.hit = true; };
   $('go').onclick = () => {
     if (anim) return finish();
-    settle(); Stats.drop(s); Sound.release();
+    settle(); daylight(); Stats.drop(s); Sound.release();
     if (innerWidth <= 640) scrollTo({ top: 0 });
     s.done = false; build(); ren.compile(site.scene, site.cam); site.cur.az = site.clearView(.6) - (calm ? 0 : .2); site.cur.el = calm ? .62 : .36; site.cur.dist = 270;
     if (calm) { boom(); return finish(); }
@@ -205,6 +205,14 @@
     return ok;
   }
 
+  // ---------- 現場光線 ----------
+  let sunMode = 'auto'; try { const m = localStorage.getItem('rodSun'); if (Sky.PRESET[m]) sunMode = m; } catch {}
+  function daylight() {
+    const p = sunMode === 'auto' ? Sky.sun(s.lat, s.lon, Date.now()) : Sky.PRESET[sunMode], L = Sky.at(p); site.light(L); chase.light(L); $('sunT').hidden = sunMode !== 'auto';
+    if (sunMode === 'auto') { const m = Math.floor(p.time * 60), n = p.el > 8 ? '白天' : p.el < -6 ? '夜晚' : p.time < 12 ? '日出' : '日落', w = tr(n); $('sunT').textContent = tr('落點現在是{0},太陽時約 {1}。', I18n.lang === 'en' ? w.toLowerCase() : w, `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); }
+  }
+  $('sunM').value = sunMode; $('sunM').onchange = e => { sunMode = e.target.value; try { localStorage.setItem('rodSun', sunMode); } catch {} daylight(); };
+
   // ---------- 特效畫質 ----------
   // 自動:觸控裝置從「中」開始,連續太慢就再降一級
   let qual = 'auto', level = touch ? 'mid' : 'high', slow = 0;
@@ -229,6 +237,7 @@
       else { tS = c - A - B - .45; act = site; if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t }); if (tS > 0) $('hud').hidden = true; site.cur.az += dt * .05; lab = tS > 5.2; site.cur.el = mix(.36, .62, ease(clamp((tS - 3.4) / 4))); if (tS > 9.4) { finish(); tS = Infinity; } }
     }
     if (act === globe) globe.update(dt, now); if (act === site) site.update(tS, calm ? 3 : now); pace(dt, act === chase || act === site && tS > 0); const seen = scope(); $('credit').hidden = !seen && (act !== site || !real || real === 'wait');
+    if (act === site && site.shadows(tS)) ren.shadowMap.needsUpdate = true;
     ren.render(act.scene, act.cam);
     $('labels').hidden = !lab;
     if (lab) {

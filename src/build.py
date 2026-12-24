@@ -10,7 +10,7 @@ read = lambda name: (HERE / name).read_text(encoding='utf-8')
 out = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / 'index.html'
 
 html = read('index.html')
-for name in ['three.min.js', 'i18n.js', 'physics.js', 'map.js', 'fx.js', 'scenes.js', 'sound.js', 'stats.js', 'app.js']:
+for name in ['three.min.js', 'i18n.js', 'physics.js', 'map.js', 'fx.js', 'sky.js', 'scenes.js', 'sound.js', 'stats.js', 'app.js']:
     tag = f'<script src="{name}"></script>'
     if html.count(tag) != 1:
         raise SystemExit(f'index.html 裡應該剛好有一個 {tag}')
