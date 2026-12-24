@@ -104,7 +104,15 @@ const Scenes = (() => {
 
   // ---------- 金屬棒外形 ----------
   function rodMesh(shape, ld, color) {
-    const mat = new T.MeshStandardMaterial({ color, metalness: .75, roughness: .38, emissive: 0xff3208, emissiveIntensity: 0 });
+    const mat = new T.MeshStandardMaterial({ color, metalness: .75, roughness: .38 }), U = mat.userData = { heat: { value: 0 }, even: { value: 0 }, down: { value: new T.Vector3(0, -1, 0) }, span: { value: new T.Vector2(shape === 'sphere' ? -1.9 : -4.5, shape === 'sphere' ? 3.8 : 9) } };
+    // 迎風面與棒尖最熱,往後漸暗:暗紅、橘、黃白。even 為 1 時(翻滾)只看迎風面
+    mat.onBeforeCompile = s => {
+      Object.assign(s.uniforms, U);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 down;uniform vec2 span;varying float vT,vF;varying vec2 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT=(position.y-span.x)/span.y;vF=dot(normalize(mat3(modelMatrix)*normal),down);vL=vec2(atan(position.z,position.x),position.y);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + Effects.NOISE + 'uniform float heat,even;varying float vT,vF;varying vec2 vL;').replace('#include <color_fragment>', `#include <color_fragment>
+float burn=heat*mix(1.28-vT*(1.25-.45*heat)+.12*vF,.55+.6*vF,even)+(vn(vec2(vL.x*2.,vL.y*3.))-.5)*.16*heat;diffuseColor.rgb*=1.-.75*smoothstep(.0,.5,burn+.25*heat);`).replace('#include <emissivemap_fragment>', `
+totalEmissiveRadiance+=mix(mix(vec3(.55,.02,0.),vec3(1.5,.24,.015),smoothstep(.2,.55,burn)),vec3(2.6,1.7,.75),smoothstep(.6,1.1,burn))*smoothstep(.08,.35,burn);`);
+    };
     if (shape === 'sphere') return new T.Mesh(new T.SphereGeometry(1.9, 48, 32), mat);
     const L = 9, r = Math.max(.1, L / ld / 2), p = [];
     if (shape === 'cone') p.push([.02 * r, 0], [r, Math.min(L * .4, r * 5)]);
@@ -116,46 +124,113 @@ const Scenes = (() => {
 
   // ---------- 追蹤鏡頭 ----------
   function Chase() {
-    const scene = new T.Scene(), cam = new T.PerspectiveCamera(42, 1, .1, 400); scene.background = new T.Color(0);
-    scene.add(new T.AmbientLight(0xbfd4ff, .5)); const sun = new T.DirectionalLight(0xffffff, 2.4); sun.position.set(-5, 6, 7); scene.add(sun);
+    const scene = new T.Scene(), cam = new T.PerspectiveCamera(42, 1, .1, 400), ROLL = -.32, cr = Math.cos(ROLL), sr = Math.sin(ROLL);
+    scene.add(new T.AmbientLight(0xbfd4ff, .5)); const SUN = new T.Vector3(-5, 6, 7).normalize(), sun = new T.DirectionalLight(0xffffff, 2.4); sun.position.set(-5, 6, 7); scene.add(sun);
     const heat = new T.PointLight(0xff5a20, 0, 40); scene.add(heat);
-    const tilt = new T.Group(); tilt.rotation.z = -.32; scene.add(tilt);
-    let rod = null, spin = 0, tumble = false, bot = -4.5, rad = .3;
+    const tilt = new T.Group(); tilt.rotation.z = ROLL; scene.add(tilt);
+    const smooth = Effects.smooth, down = new T.Vector3(sr, -cr, 0);
+    let rod = null, spin = 0, tumble = false, slim = true, tail = 0, bot = -4.5, top = 4.5, rad = .3, lv = Effects.LEVEL.high;
+
+    // 天空、地平線與下方的地表,依高度計算
+    const B = { h: { value: 1e5 }, inv: { value: new T.Matrix4() }, wm: { value: new T.Matrix4() }, land: { value: new T.Color() }, roll: { value: new T.Vector2(cr, sr) } };
+    const back = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+      depthTest: false, depthWrite: false, uniforms: B,
+      vertexShader: 'uniform mat4 inv,wm;uniform vec2 roll;varying vec3 d;void main(){vec4 v=inv*vec4(position.xy,1.,1.);vec3 w=mat3(wm)*(v.xyz/v.w);d=vec3(roll.x*w.x+roll.y*w.y,-roll.y*w.x+roll.x*w.y,w.z);gl_Position=vec4(position.xy,.999,1.);}',
+      fragmentShader: `${Effects.NOISE}uniform float h;uniform vec3 land;varying vec3 d;
+void main(){vec3 n=normalize(d);float km=h/1000.,dip=sqrt(2.*h/6.371e6),e=asin(clamp(n.y,-1.,1.))+dip,air=exp(-km/16.);
+vec3 zen=mix(vec3(.012,.016,.03),mix(vec3(.05,.13,.33),vec3(.27,.47,.7),smoothstep(.25,1.,air)),smoothstep(0.,.35,air)),hor=mix(vec3(.3,.55,.85),vec3(.74,.84,.91),air);
+vec3 c=mix(zen,hor,exp(-max(e,0.)*mix(26.,3.2,air)));
+vec2 s=floor(n.xy*170.);float star=step(.9965,hs(s+floor(n.z*9.)*31.))*smoothstep(.45,.1,length(fract(n.xy*170.)-.5));c+=star*(1.-smoothstep(0.,.25,air))*smoothstep(.05,.2,e);
+if(e<0.){float dist=h/max(-n.y,.02);vec2 p=n.xz/max(-n.y,.02)*h;float cl=fbm(p/26000.+3.)*.65+fbm(p/7000.)*.35,fade=smoothstep(0.,-.12,e);
+vec3 g=land*(.75+.5*fbm(p/3500.+9.));g=mix(g,vec3(.93,.95,.97),smoothstep(.47,.68,cl)*.85*smoothstep(2000.,16000.,h));c=mix(hor,mix(g,vec3(.5,.66,.82),clamp(dist/4.5e5,.12,.8)),fade);}
+gl_FragColor=vec4(c,1.);}`
+    }));
+    back.frustumCulled = false; back.renderOrder = -10; scene.add(back);
+
+    // 棒頭前方的弓形震波與往後拉長的電漿
     const mk = c => new T.ShaderMaterial({
       transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, uniforms: { a: { value: 0 }, t: { value: 0 }, c: { value: new T.Color(c) } },
       vertexShader: 'varying vec2 u;varying vec3 n,p;void main(){u=uv;n=normalize(normalMatrix*normal);vec4 m=modelViewMatrix*vec4(position,1.);p=normalize(-m.xyz);gl_Position=projectionMatrix*m;}',
-      fragmentShader: 'uniform float a,t;uniform vec3 c;varying vec2 u;varying vec3 n,p;void main(){float f=abs(dot(n,p));float w=.75+.25*sin(u.y*60.-t*40.+sin(u.x*25.)*2.);float k=pow(1.-u.y,1.6)*pow(f,1.4)*w*a;gl_FragColor=vec4(mix(c,vec3(1.,.95,.85),pow(1.-u.y,6.)),k);}'
+      fragmentShader: Effects.NOISE + 'uniform float a,t;uniform vec3 c;varying vec2 u;varying vec3 n,p;void main(){float f=abs(dot(n,p)),y=1.-u.y;float w=fbm(vec2(abs(u.x-.5)*14.,u.y*9.-t*16.))*.8+vn(vec2(abs(u.x-.5)*46.,u.y*7.-t*24.))*.45;float k=pow(y,1.5)*pow(f,1.3)*mix(1.,w*1.5,smoothstep(0.,.25,u.y))*a+pow(y,9.)*pow(1.-f,2.)*a*.6;gl_FragColor=vec4(mix(c,vec3(1.,.95,.85),pow(y,5.)),k);}'
     });
-    const shellP = []; for (let i = 0; i <= 40; i++) { const y = i / 40; shellP.push(new T.Vector2(y ** .38, y)); }
-    const outer = new T.Mesh(new T.LatheGeometry(shellP, 48), mk(0xff4a1a)), inner = new T.Mesh(new T.LatheGeometry(shellP, 48), mk(0xffa060));
+    const shellP = []; for (let i = 0; i <= 40; i++) { const y = (i / 40) ** 2.4; shellP.push(new T.Vector2(y ** .4, y)); }
+    const outer = new T.Mesh(new T.LatheGeometry(shellP, 48), mk(0xff3d14)), inner = new T.Mesh(new T.LatheGeometry(shellP, 48), mk(0xffa060));
     const nose = new T.Sprite(new T.SpriteMaterial({ map: glow, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
     tilt.add(outer, inner, nose);
     const N = 260, sp = new Float32Array(N * 6), seeds = [...Array(N)].map(() => [Math.random() * 36 - 18, Math.random() * 40, -14 * Math.random() - 1 + (Math.random() < .2 ? 6 : 0)]);
     const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(sp, 3));
     const lines = new T.LineSegments(sg, new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 })); lines.frustumCulled = false; tilt.add(lines);
-    const space = new T.Color(0x05070b), high = new T.Color(0x12305f), low = new T.Color(0x86aecb);
+    // 熔化甩出的火星
+    const NS = 90, kp = new Float32Array(NS * 6), kc = new Float32Array(NS * 6), kg = new T.BufferGeometry(); kg.setAttribute('position', new T.BufferAttribute(kp, 3)); kg.setAttribute('color', new T.BufferAttribute(kc, 3));
+    const sparks = new T.LineSegments(kg, new T.LineBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); sparks.frustumCulled = false; tilt.add(sparks);
+    const rs = [...Array(420)].map(() => [Math.random(), Math.random(), Math.random(), Math.random() * 6.283, Math.floor(Math.random() * 4)]);
+
+    const sprites = Effects.Sprites(scene, 520, SUN, -1e4); sprites.show(true);
+    // 三層雲:高度(公尺)、數量、厚度、濃度、雲塊大小
+    const DECK = [[10800, 80, .8, .34, 4.6, .3], [6600, 150, 3, .85, 3.9, .06], [2800, 170, 4, .92, 4.4, .05]], SC = .011;
+    const decks = DECK.map(([alt, n, thick, al, size, er]) => {
+      // 一部分鋪在棒子周圍,好看出被推開的洞;其餘聚成一朵一朵
+      const R = Math.random, heaps = [...Array(9)].map(() => [18 + 46 * R(), R() * 6.283, 5 + 5 * R()]);
+      return { alt, al, size, er, p: [...Array(n)].map((_, i) => {
+        if (i % 5 < 2) return [Math.sqrt(R()) * 17 + .5, R() * 6.283, (R() - .5) * thick * .7, .6 + .5 * R(), R() * 6.283, Math.floor(R() * 4)];
+        const [hr, ha, w] = heaps[i % 9], q = Math.sqrt(R()), b = R() * 6.283, x = Math.cos(ha) * hr + Math.cos(b) * q * w * 1.5, z = Math.sin(ha) * hr + Math.sin(b) * q * w;
+        return [Math.hypot(x, z), Math.atan2(z, x), (R() * 1.5 - .4) * thick * (1 - q * q * .8), .65 + .65 * R(), R() * 6.283, Math.floor(R() * 4)];
+      }) };
+    });
+    const SMOKE = [.74, .69, .64], WHITE = [.95, .97, 1], WARM = [1, .8, .62], tint = [0, 0, 0];
+    // 以棒子的軸為上方的座標,轉成場景座標
+    const put = (x, y, z, ...r) => sprites.add(cr * x - sr * y, sr * x + cr * y, z, ...r);
     return {
-      scene, cam,
-      setRod(shape, ld, tb, color) {
+      scene, cam, quality(q) { lv = Effects.LEVEL[q]; },
+      setRod(shape, ld, tb, color, water) {
         if (rod) { tilt.remove(rod); rod.geometry.dispose(); rod.material.dispose(); }
-        rod = rodMesh(shape, ld, color); tilt.add(rod); tumble = tb; spin = 0;
-        const ball = shape === 'sphere'; bot = ball ? -1.9 : tumble ? -2.5 : -4.5; rad = ball ? 1.9 : tumble ? 3 : Math.max(.1, 4.5 / ld);
+        rod = rodMesh(shape, ld, color); tilt.add(rod); tumble = tb; spin = 0; rod.material.userData.down.value.copy(down); rod.material.userData.even.value = tb ? 1 : 0;
+        const ball = shape === 'sphere'; bot = ball ? -1.9 : tumble ? -2.5 : -4.5; top = -bot; rad = ball ? 1.9 : tumble ? 2.2 : Math.max(.1, 4.5 / ld); slim = !ball && !tumble; tail = slim ? 0 : ball ? .6 : 1; B.land.value.set(water ? 0x2f6480 : 0x75805f).convertLinearToSRGB();
       },
       update(dt, time, h, v, q) {
-        const s = cam.aspect < 1 ? 1.35 : 1; cam.position.set(3 * s, -3.5, 17 * s); cam.lookAt(-.6, -1.6, 0);
-        const k = h / 1000;
-        scene.background.copy(k > 35 ? high.clone().lerp(space, clamp((k - 35) / 60)) : low.clone().lerp(high, clamp(k / 35)));
-        const a = clamp(Math.log10(Math.max(q, 1) / 2e5) / 2.2);
+        const a = clamp(Math.log10(Math.max(q, 1) / 2e5) / 2.2), k = h / 1000, thick = Math.exp(-k / 9);
+        // 燒起來後鏡頭拉遠,讓尾焰入鏡;空氣越濃晃得越兇
+        const s = (cam.aspect < 1 ? 1.35 : 1) * (1 + .42 * smooth(.02, .5, a)), jolt = (.03 + .1 * thick) * a * Math.min(1, v / 2000), sx = jolt * (Math.sin(time * 67) + Math.sin(time * 113 + 1)), sy = jolt * (Math.sin(time * 79 + 2) + Math.sin(time * 131)), rise = 2.4 * smooth(.02, .5, a);
+        cam.position.set(3 * s + sx, -3.5 + sy, 17 * s); cam.lookAt(-.6 + rise * .3 + sx * .5, -1.6 + rise + sy * .5, 0); cam.updateMatrixWorld();
+        B.h.value = Math.max(h, 30); B.inv.value.copy(cam.projectionMatrixInverse); B.wm.value.copy(cam.matrixWorld);
         if (tumble) spin += dt * 5; rod.rotation.z = tumble ? spin : 0; rod.rotation.y += dt;
-        rod.material.emissiveIntensity = a * .45;
-        for (const [m, w, l, g] of [[outer, 2.6, 17, .75], [inner, 1.6, 11, .9]]) {
+        rod.material.userData.heat.value = a;
+        for (const [m, w, l, g] of [[outer, 2.8, 21, slim ? .62 : .5], [inner, 1.6, 13, slim ? .4 : .3]]) {
           m.position.y = bot - .2 - rad * .12; m.scale.set(rad * w + .5, l, rad * w + .5); m.material.uniforms.a.value = a * g; m.material.uniforms.t.value = time;
         }
-        nose.position.y = bot; nose.scale.setScalar((rad * 4 + 2) * (.9 + .1 * Math.sin(time * 50))); nose.material.opacity = a;
+        nose.position.y = bot; nose.scale.setScalar((rad * (slim ? 4 : 2.6) + 1.4) * (.9 + .1 * Math.sin(time * 50))); nose.material.opacity = a * (slim ? .8 : .45);
         heat.intensity = a * 5; heat.position.set(0, bot - 1, 3);
         const rate = v / 90, len = clamp(v / 1800, .1, 4);
         seeds.forEach((q, i) => { q[1] = (q[1] + rate * dt) % 40; sp.set([q[0], q[1] - 20, q[2], q[0], q[1] - 20 + len, q[2]], i * 6); });
-        sg.attributes.position.needsUpdate = true; lines.material.opacity = clamp((110 - k) / 90) * .45;
+        sg.attributes.position.needsUpdate = true; lines.material.opacity = clamp((110 - k) / 90) * .3;
+
+        const hot = smooth(.35, .8, a); sparks.visible = hot > 0;
+        if (hot > 0) {
+          for (let i = 0; i < NS; i++) { const r = rs[i], u = (r[0] + time * (1.4 + r[1])) % 1, w = rad * (.8 + r[2]) + u * (1 + 3.4 * r[1]), y = bot + rad + u * 24, l = .3 + 1.1 * r[2], b = i / NS < lv.p ? hot * (1 - u) ** 1.5 : 0, x = Math.cos(r[3]), z = Math.sin(r[3]); kp.set([x * w, y, z * w, x * (w + l * .12), y + l, z * (w + l * .12)], i * 6); kc.set([b, b * .55, b * .16, b * .6, b * .14, 0], i * 6); }
+          kg.attributes.position.needsUpdate = kg.attributes.color.needsUpdate = true;
+        }
+
+        sprites.begin(cam);
+        // 電漿尾焰:貼著棒身往後流,離開棒尾後變暗
+        const nf = Math.round(130 * lv.p), W0 = rad * (slim ? .75 : .55) + .22;
+        if (a > .05) for (let i = 0; i < nf; i++) {
+          const r = rs[i], u = (r[0] + time * (1.5 + .5 * r[1])) % 1, w = W0 * (.5 + 1.1 * r[2]) * (.55 + 1.5 * u); put(Math.cos(r[3]) * w, tail + u * (11 + 8 * a), Math.sin(r[3]) * w, W0 * (.75 + 1.7 * u) * (.7 + .6 * r[1]), r[3] + time * 2, (slim ? .75 : .6) * smooth(.05, .3, a) * smooth(0, .22, u) * (1 - smooth(.55, 1, u)), a * (1.25 - 1.05 * u), .08 + .35 * u, SMOKE, r[4]);
+        }
+        // 煙尾:空氣夠濃才留得住
+        const sm = smooth(.12, .5, a) * smooth(75, 35, k), ns = Math.round(170 * lv.p);
+        if (sm > 0) for (let i = 0; i < ns; i++) {
+          const r = rs[130 + i], u = (r[0] + time * .85) % 1, y = top - .5 + u * 34, w = (rad * .6 + .2) + u * 3.4, tw = Math.sin(y * .45 - time * 7 + r[1]) * u * .9; put(Math.cos(r[3]) * w * r[2] + tw, y, Math.sin(r[3]) * w * r[2], (.55 + rad * .5 + 3.1 * u) * (.7 + .6 * r[1]), r[3] + time * (r[1] - .5) * 2, .62 * sm * smooth(0, .08, u) * (1 - smooth(.6, 1, u)), a * .85 * Math.exp(-u * 9), .06 + .3 * u, SMOKE, r[4]);
+        }
+        // 雲層由下往上掠過;棒子穿過後,震波把附近的雲往外推開
+        for (const d of decks) {
+          const y0 = (d.alt - h) * SC; if (y0 < -34 || y0 > 34) continue; const past = Math.max(0, y0 - bot), force = (.35 + .65 * a) * Math.min(1, v / 1500), push = 13 * force * (1 - Math.exp(-past / 6)), n = Math.round(d.p.length * (.35 + .65 * lv.p)), seen = smooth(34, 24, Math.abs(y0));
+          for (let i = 0; i < n; i++) {
+            const p = d.p[i], r = Math.sqrt(p[0] ** 2 + push ** 2), x = Math.cos(p[1]) * r, z = Math.sin(p[1]) * r, near = Math.exp(-((r - push) ** 2) / 14) * smooth(0, 4, past), y = y0 + p[2] + near * force * 2.2 - Math.exp(-p[0] / 5) * smooth(-6, 0, y0 - bot) * (past ? 0 : 1);
+            const gone = Math.hypot(x - 3 * s, y + 3.5, z - 17 * s), g = a * Math.exp(-r / 9) * .9; for (let c = 0; c < 3; c++) tint[c] = mix(WHITE[c], WARM[c], g);
+            put(x, y, z, d.size * p[3] * (1 + .25 * near), p[4], d.al * seen * smooth(4, 11, gone), 0, d.er + .3 * smooth(0, 1, near) * force, tint, p[5]);
+          }
+        }
+        sprites.end();
       }
     };
   }

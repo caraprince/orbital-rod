@@ -25,20 +25,22 @@ float fbm(vec2 p){return vn(p)*.55+vn(p*2.3+7.)*.3+vn(p*5.1+19.)*.15;}`;
     const t = new T.DataTexture(data, W, W, T.RGBAFormat); t.magFilter = T.LinearFilter; t.minFilter = T.LinearFilter; t.needsUpdate = true; return t;
   }
 
-  function make(scene) {
-    const MAX = 1300, quad = new T.PlaneGeometry(2, 2), geo = new T.InstancedBufferGeometry(); geo.index = quad.index; geo.setAttribute('position', quad.attributes.position);
+  // 會發光的煙團。每格依序 begin、add、end;ground 為貼地淡出的高度
+  let tex = null;
+  function Sprites(scene, MAX, SUN, ground = 0) {
+    const quad = new T.PlaneGeometry(2, 2), geo = new T.InstancedBufferGeometry(); geo.index = quad.index; geo.setAttribute('position', quad.attributes.position);
     const A = new Float32Array(MAX * 4), B = new Float32Array(MAX * 4), Cc = new Float32Array(MAX * 4), attr = (n, a) => { const t = new T.InstancedBufferAttribute(a, 4); t.setUsage(T.DynamicDrawUsage); geo.setAttribute(n, t); return t; };
     const at = [attr('iA', A), attr('iB', B), attr('iC', Cc)];
     const mat = new T.ShaderMaterial({
       transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
-      uniforms: { tex: { value: puffs() }, sun: { value: new T.Vector3() } },
+      uniforms: { tex: { value: tex ||= puffs() }, sun: { value: new T.Vector3() }, floor_: { value: ground } },
       // iA:位置與大小;iB:旋轉、不透明度、熱度、消散程度;iC:顏色與花樣編號
       vertexShader: `attribute vec4 iA,iB,iC;varying vec2 vU,vR,vQ;varying vec4 vB,vC;varying float vY,vS;
 void main(){vQ=position.xy;float c=cos(iB.x),s=sin(iB.x);vec2 q=position.xy;vR=vec2(c,s);vec4 m=viewMatrix*vec4(iA.xyz,1.);m.xy+=q*iA.w;
 vec3 up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vY=iA.y+q.y*iA.w*up.y;vS=iA.w;
 vec2 r=vec2(c*q.x+s*q.y,-s*q.x+c*q.y);float k=floor(iC.w);vU=(r*.485+.5+vec2(mod(k,2.),floor(k/2.)))*.5;vB=iB;vC=iC;gl_Position=projectionMatrix*m;}`,
-      fragmentShader: `uniform sampler2D tex;uniform vec3 sun;varying vec2 vU,vR,vQ;varying vec4 vB,vC;varying float vY,vS;
-void main(){if(dot(vQ,vQ)>1.)discard;vec4 t=texture2D(tex,vU);float d=smoothstep(vB.w,vB.w+.5,t.a)*vB.y*smoothstep(0.,vS*.35,vY);if(d<.004)discard;
+      fragmentShader: `uniform sampler2D tex;uniform vec3 sun;uniform float floor_;varying vec2 vU,vR,vQ;varying vec4 vB,vC;varying float vY,vS;
+void main(){if(dot(vQ,vQ)>1.)discard;vec4 t=texture2D(tex,vU);float d=smoothstep(vB.w,vB.w+.5,t.a)*vB.y*smoothstep(floor_,floor_+vS*.35,vY);if(d<.004)discard;
 vec2 g=t.rg*2.-1.;vec3 n=vec3(vR.x*g.x-vR.y*g.y,vR.y*g.x+vR.x*g.y,0.);n.z=sqrt(max(0.,1.-dot(n.xy,n.xy)));
 float l=clamp(dot(n,sun)*.55+.5,0.,1.);vec3 c=vC.rgb*mix(mix(vec3(.55,.57,.63),vec3(.8,.86,.92),step(.85,vC.r)),vec3(1.12,1.07,1.),l)*(.88+.24*t.b);
 float h=clamp(vB.z*(.35+1.1*t.b)*(.55+.6*t.a),0.,1.4),e=smoothstep(.05,.5,h);
@@ -49,7 +51,24 @@ gl_FragColor=vec4(mix(c,f*(.9+h*.5),e)*d,d*(1.-.45*e));
     // 直接以螢幕顏色計算,不再轉換色彩空間
     mat.toneMapped = false; mat.fragmentShader = mat.fragmentShader.replace('#include <encodings_fragment>\n', '');
     const cloud = new T.Mesh(geo, mat); cloud.frustumCulled = false; cloud.renderOrder = 4; cloud.visible = false; scene.add(cloud);
+    const vis = Array(MAX).fill(null).map(() => new Float32Array(12)), depth = new Float32Array(MAX), order = [], dir = new T.Vector3(); let n = 0;
+    return {
+      show(on) { cloud.visible = on; },
+      begin(cam) { n = 0; cam.updateMatrixWorld(); cam.getWorldDirection(dir); mat.uniforms.sun.value.copy(SUN).transformDirection(cam.matrixWorldInverse); },
+      add(x, y, z, size, rot, alpha, heat, er, col, k) {
+        if (n >= MAX || alpha < .004) return; const v = vis[n]; v[0] = x; v[1] = y; v[2] = z; v[3] = size; v[4] = rot; v[5] = alpha; v[6] = heat; v[7] = er; v[8] = col[0]; v[9] = col[1]; v[10] = col[2]; v[11] = k; depth[n++] = x * dir.x + y * dir.y + z * dir.z;
+      },
+      // 由遠到近畫,煙霧才會正確重疊
+      end() {
+        order.length = n; for (let i = 0; i < n; i++) order[i] = i; order.sort((a, b) => depth[b] - depth[a]);
+        for (let i = 0; i < n; i++) { const v = vis[order[i]], o = i * 4; for (let j = 0; j < 4; j++) { A[o + j] = v[j]; B[o + j] = v[4 + j]; Cc[o + j] = v[8 + j]; } }
+        geo.instanceCount = n; at.forEach(a => { a.updateRange.count = n * 4; a.needsUpdate = true; });
+      }
+    };
+  }
 
+  function make(scene) {
+    const MAX = 1300, SUN = new T.Vector3(-120, 150, 60).normalize(), sprites = Sprites(scene, MAX, SUN);
     // 碎片:在著色器裡算拋物線,落地後留在原處
     const chunk = new T.BoxGeometry(1, .7, .8); { const p = chunk.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = Math.sin(x * 91 + y * 57 + z * 33); p.setXYZ(i, x * (1 + .35 * q), y * (1 - .3 * Math.sin(q * 9)), z * (1 + .3 * Math.cos(q * 7))); } }
     const DM = 1500, dg = new T.InstancedBufferGeometry(); dg.index = chunk.index; dg.setAttribute('position', chunk.attributes.position); dg.setAttribute('normal', chunk.attributes.normal);
@@ -66,8 +85,8 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
     };
     const debris = new T.Mesh(dg, dMat); debris.frustumCulled = false; debris.visible = false; scene.add(debris);
 
-    let P = [], fires = [], lv = LEVEL.high, W = null, order = [], depth = new Float32Array(MAX);
-    const SUN = new T.Vector3(-120, 150, 60).normalize(), WIND = [.86, .5];
+    let P = [], fires = [], lv = LEVEL.high, W = null;
+    const WIND = [.86, .5];
     // 固定的亂數,重建後火場位置不會跳動
     let seed = 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 
@@ -86,7 +105,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
         }
         const each = n(13); for (const f of fires) { add('smoke', each, i => ({ f, u: (i + rnd() * .5) / each })); add('flame', Math.max(3, n(8)), () => ({ f })); }
       }
-      add('ring', n(90)); order = P.map((_, i) => i);
+      add('ring', n(90));
       let c = 0; const put = (x, y, z, t, vx, vy, vz, size, col, hot) => { if (c >= DM) return; dP.set([x, y, z, t], c * 4); dV.set([vx, vy, vz, size], c * 4); dC.set([...col, hot], c * 4); c++; };
       if (!o.water) {
         const G = 26, unit = clamp(o.unit * 1.5, .3, 1.5), reach = clamp(o.ej * 1.4, o.R * 1.8, 95);
@@ -150,20 +169,15 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       }
       o4[0] = x; o4[1] = y; o4[2] = z; o4[3] = s; o4[4] = al; o4[5] = h; o4[6] = er; o4[7] = rot; return al > .004;
     }
-    const vis = Array(MAX).fill(null).map(() => new Float32Array(12)), dir = new T.Vector3();
     return {
       LEVEL, build, level(name) { lv = LEVEL[name]; },
       update(t, now, cam) {
-        const on = t > 0 && !!W; cloud.visible = debris.visible = on; if (!on) return;
-        const end = t === Infinity; dU.tt.value = end ? 1e3 : t; cam.getWorldDirection(dir); let n = 0;
-        cam.updateMatrixWorld(); mat.uniforms.sun.value.copy(SUN).transformDirection(cam.matrixWorldInverse);
-        for (const p of P) if (place(p, end ? 1e3 : t, now, end)) { const v = vis[n]; v[0] = o4[0]; v[1] = o4[1]; v[2] = o4[2]; v[3] = o4[3]; v[4] = o4[7]; v[5] = o4[4]; v[6] = o4[5]; v[7] = o4[6]; v[8] = col[0]; v[9] = col[1]; v[10] = col[2]; v[11] = p.k; depth[n] = o4[0] * dir.x + o4[1] * dir.y + o4[2] * dir.z; n++; }
-        // 由遠到近畫,煙霧才會正確重疊
-        order.length = n; for (let i = 0; i < n; i++) order[i] = i; order.sort((a, b) => depth[b] - depth[a]);
-        for (let i = 0; i < n; i++) { const v = vis[order[i]], o = i * 4; for (let j = 0; j < 4; j++) { A[o + j] = v[j]; B[o + j] = v[4 + j]; Cc[o + j] = v[8 + j]; } }
-        geo.instanceCount = n; at.forEach(a => { a.updateRange.count = n * 4; a.needsUpdate = true; });
+        const on = t > 0 && !!W; sprites.show(on); debris.visible = on; if (!on) return;
+        const end = t === Infinity; dU.tt.value = end ? 1e3 : t; sprites.begin(cam);
+        for (const p of P) if (place(p, end ? 1e3 : t, now, end)) sprites.add(o4[0], o4[1], o4[2], o4[3], o4[7], o4[4], o4[5], o4[6], col, p.k);
+        sprites.end();
       }
     };
   }
-  return Object.assign(make, { NOISE, LEVEL, smooth });
+  return Object.assign(make, { NOISE, LEVEL, smooth, Sprites });
 })();

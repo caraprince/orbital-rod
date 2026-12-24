@@ -178,7 +178,10 @@
     s.done = false; build(); ren.compile(site.scene, site.cam); site.cur.az = site.clearView(.6) - (calm ? 0 : .2); site.cur.el = calm ? .62 : .36; site.cur.dist = 270;
     if (calm) { boom(); return finish(); }
     const split = Math.min(120e3, s.h * 600), t1 = fall.path.find(p => p.h <= split).t;
-    chase.setRod(s.shape, s.ld, fall.tumble, P.METALS[s.mat].color); globe.stopFly(); anim = { c: 0, t1, A: 4.8, B: 4.2 }; view('globe'); lock(true);
+    chase.setRod(s.shape, s.ld, fall.tumble, P.METALS[s.mat].color, water); ren.compile(chase.scene, chase.cam); globe.stopFly();
+    // 最後 14 公里放慢,看得清楚穿過雲層;本來就慢的棒子照原速度
+    const t2 = fall.path.find(p => p.h <= Math.min(14e3, split)).t, k2 = clamp(1 - (fall.t - t2) / (fall.t - t1), .4, .55);
+    anim = { c: 0, t1, t2, k2, A: 4.8, B: 6 }; view('globe'); lock(true);
   };
   const hud = p => { $('hH').textContent = p.h >= 1e6 ? Math.round(p.h / 1000).toLocaleString() + ' km' : (p.h / 1000).toFixed(1) + ' km'; $('hV').textContent = spd(p.v); $('hT').textContent = time(p.t); };
 
@@ -206,7 +209,7 @@
   // 自動:觸控裝置從「中」開始,連續太慢就再降一級
   let qual = 'auto', level = touch ? 'mid' : 'high', slow = 0;
   try { const q = localStorage.getItem('rodQ'); if (Effects.LEVEL[q]) qual = q; } catch {}
-  const quality = l => { level = l; site.quality(l); ren.setPixelRatio(Math.min(Effects.LEVEL[l].dpr, devicePixelRatio)); W = 0; };
+  const quality = l => { level = l; site.quality(l); chase.quality(l); ren.setPixelRatio(Math.min(Effects.LEVEL[l].dpr, devicePixelRatio)); W = 0; };
   function pace(dt, busy) {
     if (hold || qual !== 'auto' || level === 'low' || !busy) return; slow = dt > .038 ? slow + 1 : Math.max(0, slow - 2);
     if (slow > 25) { slow = 0; quality(level === 'high' ? 'mid' : 'low'); }
@@ -222,10 +225,10 @@
     if (anim) {
       anim.c += dt; const { c, A, B, t1 } = anim; lab = false;
       if (c < A) { const k = c / A, p = at(t1 * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = globe; globe.setDrop({ alt: p.h / P.RE, h0: s.h * 1000 / P.RE, k }); }
-      else if (c < A + B) { const k = (c - A) / B, p = at(t1 + (fall.t - t1) * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q); globe.setDrop(null); }
+      else if (c < A + B) { const k = (c - A) / B, p = at(k < anim.k2 ? t1 + (anim.t2 - t1) * k / anim.k2 : anim.t2 + (fall.t - anim.t2) * (k - anim.k2) / (1 - anim.k2)); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q); globe.setDrop(null); }
       else { tS = c - A - B - .45; act = site; if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t }); if (tS > 0) $('hud').hidden = true; site.cur.az += dt * .05; lab = tS > 5.2; site.cur.el = mix(.36, .62, ease(clamp((tS - 3.4) / 4))); if (tS > 9.4) { finish(); tS = Infinity; } }
     }
-    if (act === globe) globe.update(dt, now); if (act === site) site.update(tS, calm ? 3 : now); pace(dt, act === site && tS > 0); const seen = scope(); $('credit').hidden = !seen && (act !== site || !real || real === 'wait');
+    if (act === globe) globe.update(dt, now); if (act === site) site.update(tS, calm ? 3 : now); pace(dt, act === chase || act === site && tS > 0); const seen = scope(); $('credit').hidden = !seen && (act !== site || !real || real === 'wait');
     ren.render(act.scene, act.cam);
     $('labels').hidden = !lab;
     if (lab) {
