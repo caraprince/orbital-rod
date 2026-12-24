@@ -114,8 +114,8 @@ const RealMap = (() => {
   ];
   // 只取水面:海 255、湖 220、河 127
   const wetTone = f => wet(f) && poly(f)(/river|stream|canal|swimming/.test(f.p.class) ? '#7f0000' : f.p.class === 'ocean' ? '#ff0000' : '#dc0000');
-  // 紅:水域(海或湖)、綠:樹林、藍:草地公園
-  const MASK = [['landcover', f => poly(f)({ wood: '#00ff00', grass: '#0000ff' }[f.p.class])], ['water', wetTone], ['transportation', f => ROAD[f.p.class] ? { c: '#000', w: ROAD[f.p.class] + 5 } : null], ['building', f => ({ c: '#000' })]];
+  // 紅:水域(海或湖)、綠:樹林、藍:草地公園、綠藍各半:冰雪
+  const MASK = [['landcover', f => poly(f)({ wood: '#00ff00', grass: '#0000ff', ice: '#00b4b4' }[f.p.class])], ['water', wetTone], ['transportation', f => ROAD[f.p.class] ? { c: '#000', w: ROAD[f.p.class] + 5 } : null], ['building', f => ({ c: '#000' })]];
 
   // ---------- 地形高低 ----------
   // AWS Terrain Tiles(Mapzen 彙整的公開高程資料),高度以 RGB 編碼
@@ -142,7 +142,7 @@ const RealMap = (() => {
     const H = (x, z) => { const u = clamp((x + R) / cell - .5, 0, GRID - 1.001), v = clamp((z + R) / cell - .5, 0, GRID - 1.001), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, o = j * GRID + i; return (a[o] * (1 - f) + a[o + 1] * f) * (1 - g) + (a[o + GRID] * (1 - f) + a[o + GRID + 1] * f) * g; };
     // 改成相對於地圖原點的高度
     const base = H(0, 0); for (let i = 0; i < a.length; i++) a[i] -= base;
-    return { data: a, n: GRID, R, H, base };
+    return { data: a, n: GRID, R, H, base, snow: 1e6 };
   }
   // 每格到最近一個符合條件的格子有多遠
   function reach(n, hit) {
@@ -295,6 +295,7 @@ const RealMap = (() => {
     const pixels = (half, ts, steps) => draw(GRID, half, ts, '#000', steps).getContext('2d').getImageData(0, 0, GRID, GRID).data;
     const seaFar = pixels(outer, to, [['water', wetTone]]), seaNear = shore(pixels(inner, ti, [['water', wetTone]]), GRID); await pause();
     let hill = null; try { hill = await elevation(F, outer, seaFar); } catch (e) { console.warn('地形資料載入失敗,改用平地', e); } await pause();
+    if (hill) hill.snow = Nature.snowline(lat) - hill.base; // 雪線,相對於落點
     const b = buildings(tb, B); b.merged = zb < 14; // 第 13 級圖磚會合併或省略小建築
     const trees = []; if (X < 1500) {
       const step = Math.max(6, inner / 75); let q = 1; const rnd = () => (q = q * 16807 % 2147483647) / 2147483647;

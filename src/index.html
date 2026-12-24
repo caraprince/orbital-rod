@@ -146,7 +146,7 @@ progress{width:220px;accent-color:var(--hot)}
   <h2>投放與落點</h2>
   <div class="f"><div><label for="hN">高度</label><span class="u"><input type="number" id="hN" min="100" max="40000" step="any">公里</span></div><input type="range" id="hR" min="0" max="1000" aria-label="高度滑桿"></div>
   <div class="f"><label for="city">前往地點</label><select id="city"></select></div>
-  <div class="f"><label for="pos">座標</label><input type="text" id="pos" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="posNote"><p id="posNote" class="lead">可以直接貼上 Google 地圖的座標,例如 24°47'15.4"N 120°59'51.3"E</p></div>
+  <div class="f"><label for="pos">座標</label><input type="text" id="pos" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="posNote"><p id="posNote" class="lead">可以貼上 Google 地圖的座標或 Plus Code,例如 24°47'15.4"N 120°59'51.3"E</p></div>
   <div class="f"><label for="soil">地面材質</label><select id="soil"><option value="soft">軟岩、硬土</option><option value="soil">乾土</option><option value="hard">硬岩</option></select><p id="soilNote" class="lead" hidden>落點在海上,自動使用海水。</p></div>
   <div class="f"><label for="sunM">現場光線</label><select id="sunM"><option value="auto">依落點當地時間</option><option value="day">白天</option><option value="dusk">黃昏</option><option value="night">夜晚</option></select><p id="sunT" class="lead" style="margin-top:6px"></p></div>
   <div class="f"><label for="qual">特效畫質</label><select id="qual"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select><p class="lead" style="margin-top:6px">畫面不順時請選「低」,會減少煙塵與碎片,並關閉陰影和光暈等後製效果。</p></div>
@@ -166,6 +166,8 @@ progress{width:220px;accent-color:var(--hot)}
     <li>撞擊現場的街道、建築、水域和綠地來自 OpenStreetMap。各地收錄的完整程度不同,沒有高度資料的建築以 5 公尺顯示,樹木位置為示意。</li>
     <li>現場的地形高低來自公開高程資料,已抹平約 20 公尺內的細節。地形只影響畫面,災害範圍仍以平地計算,不考慮山坡對震波的遮擋。</li>
     <li>崩塌的位置依真實地形的坡度挑選,滑落的範圍、厚度與速度是示意,沒有考慮岩層、地下水與植被。</li>
+    <li>積雪依緯度、季節與高度推估,不是當天的實況,雪崩的範圍與速度是示意。地面裂縫的位置與寬度也是示意。</li>
+    <li>土壤液化的範圍取爆破試驗的經驗值,也就是距離除以當量(公斤)立方根約等於 5,文獻中依土壤鬆散程度約在 2 到 8 之間。只畫在低平且近水或接近海平面的地方,沒有查各地的地質鑽探資料。地面材質選「硬岩」時不會液化。</li>
     <li>湖水蒸發量以撞擊動能全部用來煮水估算,是上限。湖深依面積推估,水位下降另外加上濺出湖外的水,大湖幾乎看不出變化。河流會有新的水流入,不計算下降。</li>
     <li>街上的車輛、路燈和電線桿沿著真實道路排列,但數量與位置是示意。災後的塵雲、火勢蔓延與落塵也是示意,固定假設吹西北風,不考慮當地的風向、消防與建材。</li>
     <li>水柱、波浪大小和淹上岸的範圍是示意,不是海嘯計算。從太空看撞擊的畫面把影響範圍放大了幾十到上千倍,真實大小在那個高度幾乎看不見。</li>

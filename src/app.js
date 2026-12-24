@@ -88,12 +88,13 @@
   }
   const LS = { m: [.1, 1e5], h: [100, 40000] };
   const toS = (k, v) => 1000 * Math.log(v / LS[k][0]) / Math.log(LS[k][1] / LS[k][0]), fromS = (k, x) => { const v = LS[k][0] * (LS[k][1] / LS[k][0]) ** (x / 1000), p = 10 ** (Math.floor(Math.log10(v)) - 1); return +(Math.round(v / p) * p).toPrecision(3); };
-  const POS = '可以直接貼上 Google 地圖的座標,例如 24°47\'15.4"N 120°59\'51.3"E';
-  const posBad = bad => { $('pos').setAttribute('aria-invalid', bad); $('posNote').classList.toggle('bad', bad); $('posNote').textContent = tr(bad ? '看不懂這個座標。請先寫緯度再寫經度,例如 24.78761, 120.99758' : POS); };
+  const POS = '可以貼上 Google 地圖的座標或 Plus Code,例如 24°47\'15.4"N 120°59\'51.3"E';
+  let guessed = false; // 短的 Plus Code 靠目前落點推算,提示要留到落點再移動為止
+  const posBad = (bad, guess) => { guessed = !!guess; $('pos').setAttribute('aria-invalid', bad); $('posNote').classList.toggle('bad', bad); $('posNote').textContent = tr(guess ? '這是短的 Plus Code,已取最靠近原本落點的位置。地點不對時,請先把落點移到那附近,再貼一次' : bad ? '看不懂這個座標。請先寫緯度再寫經度,例如 24.78761, 120.99758,或貼上 Plus Code' : POS); };
   function sync() {
     for (const k of ['m', 'h']) { if (document.activeElement !== $(k + 'N')) $(k + 'N').value = s[k]; $(k + 'R').value = toS(k, s[k]); }
     if (document.activeElement !== $('ldN')) $('ldN').value = s.ld; $('ldR').value = s.ld; $('tum').checked = s.tum; $('soil').value = s.soil; $('mat').value = s.mat;
-    if (document.activeElement !== $('pos')) { $('pos').value = Coord.format(s.lat, s.lon); posBad(false); }
+    if (document.activeElement !== $('pos')) { const v = Coord.format(s.lat, s.lon), same = $('pos').value === v; $('pos').value = v; posBad(false, same && guessed); }
     document.querySelectorAll('#shapes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === s.shape));
     $('ldBox').hidden = $('tumBox').hidden = s.shape === 'sphere';
     const i = CITIES.findIndex(c => Math.hypot(c[1] - s.lat, c[2] - s.lon) < .01); $('city').value = i;
@@ -106,7 +107,7 @@
     const land = country(s.lat, s.lon), ci = CITIES.find(c => Math.hypot(c[1] - s.lat, c[2] - s.lon) < .01); water = known && known.lat === s.lat && known.lon === s.lon ? known.water : near ? real.mask(...off, 0) > 200 : !land && !(ci && ci[0] !== '太平洋中央');
     const eta = P.SHAPES[s.shape].eta;
     const drop = metal => { const f = P.fall({ h: s.h * 1000, m: s.m * 1000, shape: s.shape, ld: s.ld, tumble: s.tum, metal }); return [f, P.impact(f, water ? 'water' : s.soil, eta)]; };
-    [fall, hit] = drop(s.mat); hit.v = fall.v;
+    [fall, hit] = drop(s.mat); hit.v = fall.v; hit.hard = s.soil === 'hard';
     const mt = P.METALS[s.mat], left = fall.m / (s.m * 1000), note = [tr('密度 {0} g/cm³,約 {1}°C 開始熔化。', sig(mt.rho / 1000, 3), sig(mt.Tm - 273, 3))];
     if (left < .5) note.push(tr('在空中熔掉大半,落地只剩 {0}% 的重量。', sig(left * 100)));
     if (s.mat !== 'w') { const [f, i] = drop('w'); note.push(tr('落地速度 {0},玻璃破裂半徑 {1}。同重量的鎢合金棒是 {2} 和 {3}。', spd(fall.v), len(hit.r1), spd(f.v), len(i.r1))); }
@@ -127,6 +128,7 @@
       const w = Nature.steam(hit.E) / 1000, l = off && Math.hypot(...off) < 1 && real.lake ? Nature.drain(real.lake, hit) : null; rows.push(['最多能煮乾的水', w >= 1 ? sig(w) + ' ' + tr('公噸') : sig(w * 1000) + ' kg']);
       if (l) rows.push(['湖面下降(估計)', l.dry ? tr('整座見底') : l.drop < .01 ? tr('不到 1 公分') : len(l.drop)]);
     }
+    if (!water && !hit.hard && off && Math.hypot(...off) < 1) { const a = Nature.soaked(real, hit); if (a > 100) rows.push(['可能液化的面積(估計)', area(a)]); }
     if (!water) rows.push(['噴出物覆蓋(厚 1 公分)', len(hit.ejecta)]);
     $('more').innerHTML = rows.map(([a, b]) => `<dt>${tr(a)}</dt><dd>${b}</dd>`).join('');
     drawRod(); drawChart(); drawCut(); sync(); daylight();
@@ -327,7 +329,7 @@
   let fresh = false; // 剛點進來時全選,貼上就會整串取代
   $('pos').onfocus = e => { fresh = true; e.target.select(); }; $('pos').onclick = e => { if (fresh) e.target.select(); fresh = false; };
   $('pos').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); };
-  $('pos').onchange = e => { const p = Coord.parse(e.target.value); posBad(!p); if (p) { move(...p, true); e.target.value = Coord.format(s.lat, s.lon); } };
+  $('pos').onchange = e => { const p = Coord.parse(e.target.value, [s.lat, s.lon], CITIES.map(c => [c[0], tr(c[0]), c[1], c[2]])); if (p) { move(...p, true); e.target.value = Coord.format(s.lat, s.lon); } posBad(!p, p?.guess); };
   $('vGlobe').onclick = () => view('globe'); $('vSite').onclick = () => view('site'); $('vAim').onclick = () => { reaim(); calc(); view('site'); };
   const ro = new ResizeObserver(() => { drawRod(); drawChart(); drawCut(); });
 

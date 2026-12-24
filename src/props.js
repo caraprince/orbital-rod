@@ -33,6 +33,7 @@ ${car ? `float k=clamp(age/(1.+.6*s2),0.,1.),e=1.-pow(1.-k,1.7);
 if(lv>2.5){th=1.5708*(2.+floor(sd*5.))*e;mv=mix(12.,34.,s2)*e;hop=mix(3.,9.,sd)*4.*k*(1.-k);}else if(lv>1.5){th=(sd<.5?1.5708*(1.+step(.3,sd)):0.)*e;mv=mix(1.5,7.,s2)*e;hop=(sd<.5?1.6:.3)*4.*k*(1.-k);}else if(lv>.5)mv=.5*s2*e;
 q.y-=.75;` : `float k=clamp(age/(.8+.6*s2),0.,1.),e=k*k*(1.+.12*sin(k*9.)*(1.-k));
 if(lv>1.5){th=1.53*e;if(lv>2.5){mv=mix(4.,16.,s2)*k;hop=2.*4.*k*(1.-k);}}else if(r<zone.w*.7)th=(.05+.32*sd*sd)*(1.-exp(-max(age,0.)*3.))+.05*sin(max(age,0.)*11.)*exp(-max(age,0.)*2.);`}
+float sk=r>zone.x?soak(g0):0.;${car ? 'q.y-=.7*sk;' : 'if(lv<2.)th+=(.08+.4*sd)*sk;'}
 // 繞著與震波垂直的水平軸翻倒
 vec3 ax=vec3(o.y,0.,-o.x);float ct=cos(th),st=sin(th);q=q*ct+cross(ax,q)*st+ax*dot(ax,q)*(1.-ct);
 ${car ? 'q.y+=mix(.75,.92,abs(st));' : 'q.y+=.12*st;'}

@@ -111,7 +111,8 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       if (!o.water) add('veil', n(150)); add('ring', n(90));
       // 水面沸騰的蒸汽;陸地撞擊時只有附近的河湖會冒
       if (o.fire > .1) { if (o.water) add('steam', n(170), i => ({ src: null, low: i % 3 === 0 })); else if (o.wet?.length) add('steam', n(70), () => ({ src: o.wet[Math.floor(rnd() * o.wet.length)] })); }
-      for (const f of o.slides || []) add('slide', n(30), i => ({ f, lead: i % 3 === 0 }));
+      for (const f of o.slides || []) add('slide', n(f.snow ? 34 : 30), i => ({ f, lead: i % (f.snow ? 2 : 3) === 0 }));
+      if (o.boils?.length) add('boil', n(150), () => ({ b: o.boils[Math.floor(rnd() * o.boils.length)] }));
       let c = 0; const put = (x, y, z, t, vx, vy, vz, size, col, hot) => { if (c >= DM) return; dP.set([x, y, z, t], c * 4); dV.set([vx, vy, vz, size], c * 4); dC.set([...col, hot], c * 4); const tl = (vy + Math.sqrt(vy * vy + 52 * y)) / 26; dL[c * 2] = o.ground(x, z); dL[c * 2 + 1] = o.ground(x + vx * tl, z + vz * tl); c++; };
       if (!o.water) {
         const G = 26, unit = clamp(o.unit * 1.5, .3, 1.5), reach = clamp(o.ej * 1.4, o.R * 1.8, 95);
@@ -133,7 +134,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
     function rocks(put, unit) {
       for (const f of W.slides || []) for (let i = 0; i < 26 * lv.d; i++) {
         const u = rnd() * .7, k = Math.floor(u * (f.pts.length - 2)), [x, z] = f.pts[k], [x2, z2] = f.pts[Math.min(f.pts.length - 1, k + 4)], l = Math.hypot(x2 - x, z2 - z) || 1, v = 5 + 9 * rnd(), o = (rnd() - .5) * 1.4 * f.w, q = .5 + .5 * rnd();
-        put(x - (z2 - z) / l * o, .3, z + (x2 - x) / l * o, f.t0 + u * f.dur + rnd() * .5, (x2 - x) / l * v, 3 + 6 * rnd(), (z2 - z) / l * v, Math.min(unit, .9) * (.4 + 1.3 * rnd() ** 3), [.33 * q, .27 * q, .2 * q], 0);
+        put(x - (z2 - z) / l * o, .3, z + (x2 - x) / l * o, f.t0 + u * f.dur + rnd() * .5, (x2 - x) / l * v, 3 + 6 * rnd(), (z2 - z) / l * v, Math.min(unit, .9) * (.4 + 1.3 * rnd() ** 3), f.snow ? [.8, .84, .88] : [.33 * q, .27 * q, .2 * q], 0);
       }
     }
     // 災後蔓延的火場:list 為 { x, z, w, y, on, off }(分鐘)
@@ -185,10 +186,13 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
           x = (p.src ? p.src[0] : 0) + rr * k * ca + wx * (p.low ? 16 : 26) * u ** 1.4; z = (p.src ? p.src[1] : 0) + rr * k * sa + wz * (p.low ? 16 : 26) * u ** 1.4; s = p.src ? 1.4 + 5 * u : R * (p.low ? .5 + .5 * u : .4 + 1.3 * u); y = p.src ? 15 * u : p.low ? s * .35 : R * 7.5 * u ** .85;
           al = a * (p.low ? .26 : .5) * smooth(0, .14, u) * (1 - smooth(.4, 1, u)); er = .06 + .42 * u; col = FOAM; rot += u * 1.6 * (p.w - .5); break;
         }
+        case 'boil': { // 液化的地面噴出的泥水
+          const [bx, bz, bw] = p.b, q = t - Math.hypot(bx, bz) / 46 - 1 - 2.5 * p.w, a = end ? Math.exp(-mins / 9) : smooth(0, 1, q); if (a < .02) return false; const u = (p.u + now * (.8 + .3 * p.v)) % 1, v = (1.6 + 2.2 * bw) * a; x = bx + ca * bw * .55 * u; z = bz + sa * bw * .55 * u; y = v * 4 * u * (1 - u) * (.4 + .6 * p.v); s = bw * (.16 + .3 * u); al = .7 * a * smooth(0, .08, u) * (1 - smooth(.75, 1, u)); er = .08 + .2 * u; col = [.42, .38, .32]; break;
+        }
         case 'slide': { // 走山揚起的塵土;lead 跟著土石前緣跑
           const f = p.f, q = p.lead ? t - f.t0 : t - f.t0 - p.u * f.dur; if (end || q < 0) return false; const f2 = (1 - smooth(6.4, 9.2, t)) * (p.lead ? 1 - smooth(f.dur, f.dur + 2, q) : 1 - smooth(2, 4.6, q)); if (f2 <= 0) return false;
           const v = (p.lead ? Math.min(1, q / f.dur) : p.u) * (f.pts.length - 1), i = Math.min(f.pts.length - 2, Math.floor(v)), g2 = 1 - Math.exp(-q * .9); x = mix(f.pts[i][0], f.pts[i + 1][0], v - i) + (p.v - .5) * f.w * 1.6 + wx * q; z = mix(f.pts[i][1], f.pts[i + 1][1], v - i) + (p.w - .5) * f.w * 1.6 + wz * q;
-          s = clamp(f.w * .45, 1.3, 7) * (.5 + 1.1 * g2) * (.7 + .6 * p.w); y = s * .4 + q * .9 * p.v; al = .5 * f2 * smooth(0, .25, q); er = .06 + .4 * (1 - f2); col = [.6, .51, .4]; rot += q * .4 * (p.w - .5); break;
+          s = clamp(f.w * .45, 1.3, 7) * (.5 + 1.1 * g2) * (.7 + .6 * p.w); y = s * .4 + q * .9 * p.v; al = .5 * f2 * smooth(0, .25, q); er = .06 + .4 * (1 - f2); col = f.snow ? [.98, .97, .95] : [.6, .51, .4]; if (f.snow) { s *= 1.5; y = s * .5 + q * (1 + 2.5 * p.v); al *= 1.25; } rot += q * .4 * (p.w - .5); break;
         }
         case 'crater': {
           const a = end ? Math.exp(-mins / 70) : smooth(2.5, 6, t); if (a <= 0) return false; const u = (p.u + now / 9) % 1; x = R * .6 * p.v * ca + wx * u * u * 16; z = R * .6 * p.v * sa + wz * u * u * 16; y = u * R * 2.4; s = R * (.2 + .6 * u); al = a * (end ? .2 : .32) * smooth(0, .15, u) * (1 - smooth(.35, 1, u)); er = .1 + .4 * u; col = F > .15 ? [.4, .37, .35] : DUST; rot += u * 1.5; break;
