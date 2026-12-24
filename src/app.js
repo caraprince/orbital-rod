@@ -20,7 +20,7 @@
   const spd = v => (v / 1000).toFixed(2) + ' km/s';
 
   // ---------- 載入 ----------
-  const sizes = { 'earth.jpg': 1461877, 'relief.jpg': 27252, 'world.json': 1253000 }, got = {}, total = Object.values(sizes).reduce((a, b) => a + b);
+  const sizes = { 'earth.jpg': 1461877, 'relief.jpg': 27252, 'lights.jpg': 182898, 'clouds.jpg': 301094, 'world.json': 1253000 }, got = {}, total = Object.values(sizes).reduce((a, b) => a + b);
   async function load(name) {
     // build.py 合成的單一檔案把資料放在頁面裡;分開的檔案則用 fetch
     const el = document.getElementById('data:' + name);
@@ -35,10 +35,12 @@
   try {
     ren = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true });
     ren.outputEncoding = THREE.sRGBEncoding; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false; ren.setPixelRatio(Math.min(2, devicePixelRatio));
-    const [e, r, w] = await Promise.all(['earth.jpg', 'relief.jpg', 'world.json'].map(load));
+    const [e, r, l, c, w] = await Promise.all(['earth.jpg', 'relief.jpg', 'lights.jpg', 'clouds.jpg', 'world.json'].map(load));
     world = JSON.parse(await w.text());
     const tex = await texture(e); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy());
-    globe = Scenes.Globe(tex, await texture(r), world); chase = Scenes.Chase(); site = Scenes.Site();
+    // 灰階圖只存一個色版,少佔顯示記憶體
+    const gray = async b => { const t = await texture(b); if (ren.capabilities.isWebGL2) t.format = THREE.RedFormat; t.anisotropy = tex.anisotropy; return t; };
+    globe = Scenes.Globe(tex, await texture(r), await gray(l), await gray(c), world); chase = Scenes.Chase(); site = Scenes.Site();
   } catch (err) { console.error(err); $('loadP').hidden = true; $('loadT').textContent = tr(ren ? '地球影像載入失敗,請重新整理頁面。' : '這個瀏覽器無法使用 WebGL,看不到 3D 畫面。'); return; }
 
   // ---------- 落點查詢 ----------
@@ -208,7 +210,7 @@
   // ---------- 現場光線 ----------
   let sunMode = 'auto'; try { const m = localStorage.getItem('rodSun'); if (Sky.PRESET[m]) sunMode = m; } catch {}
   function daylight() {
-    const p = sunMode === 'auto' ? Sky.sun(s.lat, s.lon, Date.now()) : Sky.PRESET[sunMode], L = Sky.at(p); site.light(L); chase.light(L); $('sunT').hidden = sunMode !== 'auto';
+    const p = sunMode === 'auto' ? Sky.sun(s.lat, s.lon, Date.now()) : Sky.PRESET[sunMode], L = Sky.at(p); site.light(L); chase.light(L); if (sunMode === 'auto') globe.light(p, s.lat, s.lon); else globe.light(p); $('sunT').hidden = sunMode !== 'auto';
     if (sunMode === 'auto') { const m = Math.floor(p.time * 60), n = p.el > 8 ? '白天' : p.el < -6 ? '夜晚' : p.time < 12 ? '日出' : '日落', w = tr(n); $('sunT').textContent = tr('落點現在是{0},太陽時約 {1}。', I18n.lang === 'en' ? w.toLowerCase() : w, `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); }
   }
   $('sunM').value = sunMode; $('sunM').onchange = e => { sunMode = e.target.value; try { localStorage.setItem('rodSun', sunMode); } catch {} daylight(); };
@@ -236,7 +238,7 @@
       else if (c < A + B) { const k = (c - A) / B, p = at(k < anim.k2 ? t1 + (anim.t2 - t1) * k / anim.k2 : anim.t2 + (fall.t - anim.t2) * (k - anim.k2) / (1 - anim.k2)); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q); globe.setDrop(null); }
       else { tS = c - A - B - .45; act = site; if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t }); if (tS > 0) $('hud').hidden = true; site.cur.az += dt * .05; lab = tS > 5.2; site.cur.el = mix(.36, .62, ease(clamp((tS - 3.4) / 4))); if (tS > 9.4) { finish(); tS = Infinity; } }
     }
-    if (act === globe) globe.update(dt, now); if (act === site) site.update(tS, calm ? 3 : now); pace(dt, act === chase || act === site && tS > 0); const seen = scope(); $('credit').hidden = !seen && (act !== site || !real || real === 'wait');
+    if (act === globe) globe.update(dt, now, calm); if (act === site) site.update(tS, calm ? 3 : now); pace(dt, act === chase || act === site && tS > 0); const seen = scope(); $('credit').hidden = !seen && (act !== site || !real || real === 'wait');
     if (act === site && site.shadows(tS)) ren.shadowMap.needsUpdate = true;
     ren.render(act.scene, act.cam);
     $('labels').hidden = !lab;

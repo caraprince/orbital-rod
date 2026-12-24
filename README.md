@@ -22,11 +22,12 @@
 | `scenes.js` | 地球儀、墜落與撞擊現場的 3D 畫面 |
 | `fx.js` | 特效：煙霧與火焰粒子、撞擊的火球與碎片、畫質等級 |
 | `sky.js` | 太陽位置、日夜光線與天空 |
+| `earth.js` | 地球儀的日夜、城市燈光、雲層與大氣光暈 |
 | `map.js` | 讀取線上地圖 |
 | `i18n.js` | 英文翻譯，以原始碼裡的中文當鍵 |
 | `sound.js` | 即時合成的音效 |
 | `stats.js` | Google Analytics，只在本站網址啟用；架自己的版本時請換成自己的 ID 和網址 |
-| `world.json`、`earth.jpg`、`relief.jpg` | 國界與地球影像 |
+| `world.json`、`earth.jpg`、`relief.jpg`、`lights.jpg`、`clouds.jpg` | 國界、地球影像、夜間燈光與雲圖 |
 | `three.min.js` | three.js r149 |
 
 ## 授權

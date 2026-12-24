@@ -2,7 +2,8 @@
 
 本專案的 Apache 2.0 授權只涵蓋自己寫的程式碼。以下內容依各自的條款使用。
 
-- 地球影像：NASA Blue Marble。
+- 地球影像與雲圖：NASA Blue Marble。雲圖取自 three.js 範例附的版本，轉成灰階並壓縮。
+- 夜間燈光：NASA Black Marble，取自 three-globe 範例附的版本，只留下燈光並轉成灰階。
 - 國界：[Natural Earth](https://www.naturalearthdata.com/)。
 - 撞擊現場地圖：執行時從 [OpenFreeMap](https://openfreemap.org) 載入，© [OpenMapTiles](https://www.openmaptiles.org/)，資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。使用時必須保留畫面上的來源標示。
 - 3D 繪圖：[three.js](https://threejs.org/)，內嵌在 `index.html`，另有 `src/three.min.js`，授權全文如下。

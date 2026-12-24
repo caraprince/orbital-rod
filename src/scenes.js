@@ -22,19 +22,11 @@ const Scenes = (() => {
   const glow = dot([[0, 'rgba(255,255,255,1)'], [.25, 'rgba(255,225,190,.8)'], [.6, 'rgba(255,90,40,.18)'], [1, 'rgba(255,60,20,0)']]);
 
   // ---------- 地球儀 ----------
-  function Globe(tex, relief, world) {
+  function Globe(tex, relief, lights, clouds, world) {
     const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, .005, 200);
     const cur = { lat: 18, lon: 118, dist: 3.4 };
-    const earth = new T.Mesh(new T.SphereGeometry(1, 128, 96),
-      new T.MeshStandardMaterial({ map: tex, bumpMap: relief, bumpScale: .012, roughness: .85, metalness: 0 }));
-    scene.add(earth, new T.AmbientLight(0xffffff, .35));
-    const sun = new T.DirectionalLight(0xfff4e4, 1.9); scene.add(sun);
-    // 大氣邊緣光
-    scene.add(new T.Mesh(new T.SphereGeometry(1.045, 96, 64), new T.ShaderMaterial({
-      side: T.BackSide, transparent: true, blending: T.AdditiveBlending, depthWrite: false,
-      vertexShader: 'varying vec3 n,p;void main(){n=normalize(normalMatrix*normal);vec4 m=modelViewMatrix*vec4(position,1.);p=normalize(m.xyz);gl_Position=projectionMatrix*m;}',
-      fragmentShader: 'varying vec3 n,p;void main(){float d=clamp(dot(n,p),0.,1.);gl_FragColor=vec4(.3,.6,1.,pow(d*3.2,2.2)*.75);}'
-    })));
+    const earth = Earth.build(tex, relief, lights, clouds); scene.add(earth.group);
+    let sunAt = Sky.PRESET.day, fixed = false; // fixed:太陽停在天上的真實位置;否則跟著落點走
     const pts = [];
     for (const c of world) for (const poly of c.p) for (const r of poly)
       for (let i = 0; i + 3 < r.length; i += 2) {
@@ -52,32 +44,35 @@ const Scenes = (() => {
     const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(st, 3)); sg.setAttribute('color', new T.Float32BufferAttribute(sc, 3));
     scene.add(new T.Points(sg, new T.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true })));
     // 落點標記
-    const pin = new T.Group(), hot = new T.MeshBasicMaterial({ color: 0xff3b1f, side: T.DoubleSide });
+    const pin = new T.Group(), hot = new T.MeshBasicMaterial({ color: 0xff3b1f, side: T.DoubleSide, transparent: true });
     pin.add(new T.Mesh(new T.RingGeometry(.02, .025, 48), hot), new T.Mesh(new T.CircleGeometry(.005, 24), hot)); scene.add(pin);
     const pulse = new T.Mesh(new T.RingGeometry(.9, 1, 64), new T.MeshBasicMaterial({ color: 0xff3b1f, side: T.DoubleSide, transparent: true })); scene.add(pulse);
-    const rings = new T.Group(); scene.add(rings);
+    const rings = new T.Group(); scene.add(rings); pin.children.forEach(o => { o.renderOrder = 4; }); pulse.renderOrder = 4;
     // 墜落路徑
     const lineG = new T.BufferGeometry(); lineG.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(6), 3));
     const line = new T.Line(lineG, new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .45 }));
     const trailG = lineG.clone(), trail = new T.Line(trailG, new T.LineBasicMaterial({ color: 0xff6a3c }));
     const head = new T.Sprite(new T.SpriteMaterial({ map: glow, sizeAttenuation: false, blending: T.AdditiveBlending, depthWrite: false })); head.scale.setScalar(.05);
-    [line, trail, head].forEach(o => { o.visible = false; o.frustumCulled = false; scene.add(o); });
+    [line, trail, head].forEach(o => { o.visible = false; o.frustumCulled = false; o.renderOrder = 5; scene.add(o); });
     let n = vec(23.7, 121), drop = null, fly = null;
     const seg = (g, a, b) => { const p = g.attributes.position; p.setXYZ(0, a.x, a.y, a.z); p.setXYZ(1, b.x, b.y, b.z); p.needsUpdate = true; };
     return {
-      scene, cam, cur, earth,
+      scene, cam, cur,
+      // 真實時間的太陽只算一次方向;固定光線則一直保持在畫面中央落點的同一個角度
+      light(p, lat, lon) { sunAt = p; fixed = lat !== undefined; if (fixed) earth.sun.copy(Earth.toward(lat, lon, p)); },
       target(lat, lon, go) {
         n = vec(lat, lon);
         if (go) { let d = lon - cur.lon; d -= 360 * Math.round(d / 360); fly = { a: { ...cur }, b: { lat: clamp(lat, -89.9, 89.9), lon: cur.lon + d, dist: Math.min(cur.dist, 3) }, k: 0 }; }
       },
       setRings(list) {
         rings.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); rings.clear();
-        list.forEach(([r, c]) => { const R = r / Physics.RE; rings.add(new T.Mesh(new T.RingGeometry(R * .93, R, 64), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide, depthTest: false }))); });
+        list.forEach(([r, c]) => { const R = r / Physics.RE; rings.add(new T.Mesh(new T.RingGeometry(R * .93, R, 64), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide, depthTest: false, transparent: true }))); rings.children.at(-1).renderOrder = 3; });
       },
       stopFly() { fly = null; },
       // alt、h0 以地球半徑為單位;k 為鏡頭進度
       setDrop(d) { drop = d; [line, trail, head].forEach(o => o.visible = !!d); },
-      update(dt, time) {
+      update(dt, time, still) {
+        earth.drift(still ? 0 : time);
         if (fly) { fly.k = Math.min(1, fly.k + dt / .9); const e = ease(fly.k); for (const q in fly.b) cur[q] = mix(fly.a[q], fly.b[q], e); if (fly.k >= 1) fly = null; }
         const s = cam.aspect < 1 ? 1 / Math.sqrt(cam.aspect) : 1;
         if (drop) {
@@ -96,8 +91,7 @@ const Scenes = (() => {
         for (const o of [pin, pulse, rings]) { o.position.copy(c).multiplyScalar(1.002); o.lookAt(c.clone().multiplyScalar(3)); }
         const d = cam.position.distanceTo(c); pin.scale.setScalar(clamp(d / 1.5, .03, 5));
         const f = (time * .6) % 1; pulse.scale.setScalar(pin.scale.x * (.025 + .05 * f)); pulse.material.opacity = 1 - f;
-        const right = new T.Vector3().setFromMatrixColumn(cam.matrix, 0), up = new T.Vector3().setFromMatrixColumn(cam.matrix, 1);
-        sun.position.copy(cam.position).normalize().multiplyScalar(2.2).addScaledVector(right, -1.6).addScaledVector(up, 1.1);
+        if (!fixed) earth.sun.copy(drop ? Earth.toward(...toLatLon(n), sunAt) : Earth.toward(cur.lat, cur.lon, sunAt));
       }
     };
   }
