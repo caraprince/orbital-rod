@@ -123,6 +123,10 @@
     $('bars').innerHTML = rings.map(([r, c, t], i) => `<div><span style="--c:${i ? c : '#8f979b'}">${tr(t)}</span><i style="width:${Math.max(.6, r / mx * 100)}%;background:${i ? c : '#8f979b'}"></i><b>${len(r)}</b></div>`).join('');
     const rows = [['落下總時間', time(fall.t)], ['最高速度', spd(fall.vmax)], ['大氣奪走的動能', Math.max(0, (1 - hit.E / (.5 * s.m * 1000 * 2 * 9.80665 * s.h * 1000 / (1 + s.h * 1000 / P.RE))) * 100).toFixed(1) + '%'], ['熔蝕掉的重量', (100 * (1 - fall.m / (s.m * 1000))).toFixed(2) + '%'], ['鼻端最大熱通量', sig(fall.qmax / 1e6) + ' MW/m²'], ['落地動能', sig(hit.E / 1e9) + ' GJ'], ['穿入深度', len(hit.pen)], ['相當地震規模', hit.mag < 0 ? tr('小於 0') : hit.mag.toFixed(1)]];
     if (off && Math.hypot(...off) < 1 && real.b.total) { const n = [0, 0, 0], unit = tr(real.b.merged ? ' 處' : ' 棟'); for (const r of real.b.dist) if (r < hit.r20) n[0]++; else if (r < hit.r5) n[1]++; else if (r < hit.r1) n[2]++; rows.push(['嚴重損毀的建築', n[0].toLocaleString() + unit], ['倒塌的建築', n[1].toLocaleString() + unit], ['玻璃破裂的建築', n[2].toLocaleString() + unit]); }
+    if (water) {
+      const w = Nature.steam(hit.E) / 1000, l = off && Math.hypot(...off) < 1 && real.lake ? Nature.drain(real.lake, hit) : null; rows.push(['最多能煮乾的水', w >= 1 ? sig(w) + ' ' + tr('公噸') : sig(w * 1000) + ' kg']);
+      if (l) rows.push(['湖面下降(估計)', l.dry ? tr('整座見底') : l.drop < .01 ? tr('不到 1 公分') : len(l.drop)]);
+    }
     if (!water) rows.push(['噴出物覆蓋(厚 1 公分)', len(hit.ejecta)]);
     $('more').innerHTML = rows.map(([a, b]) => `<dt>${tr(a)}</dt><dd>${b}</dd>`).join('');
     drawRod(); drawChart(); drawCut(); sync(); daylight();
@@ -256,7 +260,7 @@
         else { const R = clamp(.012 + .0052 * (Math.log10(hit.tnt) + 1), .012, .036); act = globe; lab = false; globe.setBlast({ t: ts, R, water }); $('hint').hidden = false; $('hint').textContent = tr('從太空看同一次撞擊,範圍放大約 {0} 倍才看得見', sig(R * P.RE / hit.r1, 1)); }
       } }
     }
-    $('later').hidden = !(s.done && !anim && act === site && site.windy);
+    $('later').hidden = !(s.done && !anim && act === site);
     if (playing) { if ($('later').hidden) play(false); else { const v = Math.min(100, +$('laterR').value + dt * 6); setLater(v); if (v >= 100) play(false); } }
     if (act === globe) globe.update(dt, now, calm); if (act === site) site.update(tS, calm ? 3 : now); pace(dt, act === chase || act === site && tS > 0); const seen = scope(); $('credit').hidden = !seen && (act !== site || !real || real === 'wait');
     if (act === site && site.shadows(tS)) ren.shadowMap.needsUpdate = true;

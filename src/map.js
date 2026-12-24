@@ -144,13 +144,18 @@ const RealMap = (() => {
     const base = H(0, 0); for (let i = 0; i < a.length; i++) a[i] -= base;
     return { data: a, n: GRID, R, H, base };
   }
-  // 紅:水面;綠:離水面的距離,0–255 對應 0–64 格
-  function shore(mk, n) {
-    const d = new Float32Array(n * n).fill(1e3), out = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) if (mk[i * 4] > 70) d[i] = 0;
+  // 每格到最近一個符合條件的格子有多遠
+  function reach(n, hit) {
+    const d = new Float32Array(n * n).fill(1e3); for (let i = 0; i < n * n; i++) if (hit(i)) d[i] = 0;
     const relax = (i, j, dx, dy, c) => { const x = i + dx, y = j + dy; if (x >= 0 && y >= 0 && x < n && y < n) d[j * n + i] = Math.min(d[j * n + i], d[y * n + x] + c); };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { relax(i, j, -1, 0, 1); relax(i, j, 0, -1, 1); relax(i, j, -1, -1, 1.41); relax(i, j, 1, -1, 1.41); }
     for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { relax(i, j, 1, 0, 1); relax(i, j, 0, 1, 1); relax(i, j, 1, 1, 1.41); relax(i, j, -1, 1, 1.41); }
-    for (let i = 0; i < n * n; i++) { out[i * 4] = mk[i * 4]; out[i * 4 + 1] = Math.min(255, d[i] * 4); out[i * 4 + 3] = 255; } return out;
+    return d;
+  }
+  // 紅:水面;綠:離水面的距離;藍:水面離岸的距離,0–255 對應 0–64 格;透明度留給 Nature.basin 標記落點所在的湖
+  function shore(mk, n) {
+    const a = reach(n, i => mk[i * 4] > 70), b = reach(n, i => mk[i * 4] <= 70), out = new Uint8Array(n * n * 4);
+    for (let i = 0; i < n * n; i++) { out[i * 4] = mk[i * 4]; out[i * 4 + 1] = Math.min(255, a[i] * 4); out[i * 4 + 2] = Math.min(255, b[i] * 4); } return out;
   }
 
   // ---------- 建築 ----------
@@ -299,7 +304,8 @@ const RealMap = (() => {
       if (trees.length > 4000) { trees.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])); trees.length = 4000; }
     }
     const w = mask(0, 0, 0);
-    return { lat, lon, X, near, far, inner, outer, b, B, trees, props: X < 1100 ? street(roadLines(tb), Math.min(B, 2.2 * X)) : null, mask, hill, sea: [seaNear, seaFar], water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
+    const sea = [seaNear, seaFar], lake = Nature.basin({ sea, inner, outer });
+    return { lat, lon, X, near, far, inner, outer, b, B, trees, props: X < 1100 ? street(roadLines(tb), Math.min(B, 2.2 * X)) : null, mask, hill, sea, lake, water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
   }
   return { load, decode, frame, scope, drawScope, extrude, street };
 })();

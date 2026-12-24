@@ -36,7 +36,7 @@ if(lv>1.5){th=1.53*e;if(lv>2.5){mv=mix(4.,16.,s2)*k;hop=2.*4.*k*(1.-k);}}else if
 // 繞著與震波垂直的水平軸翻倒
 vec3 ax=vec3(o.y,0.,-o.x);float ct=cos(th),st=sin(th);q=q*ct+cross(ax,q)*st+ax*dot(ax,q)*(1.-ct);
 ${car ? 'q.y+=mix(.75,.92,abs(st));' : 'q.y+=.12*st;'}
-vec2 gp=g0+o*mv;vec3 transformed=vec3(iP.x+o.x*mv+q.x,q.y+hop+terr(gp)*ex,iP.y+o.y*mv+q.z);
+vec2 gp=g0+o*mv;vec3 transformed=vec3(iP.x+o.x*mv+q.x,q.y+hop+(terr(gp)-8.*buried(gp))*ex,iP.y+o.y*mv+q.z);
 if(r<zone.x*1.1&&front>0.)transformed=vec3(iP.x,-300.,iP.y);vI=vec4(sd,lv,age,tag);vW2=gp*uS;`;
   function patch(mat, U, terr, noise, isCar, shadow) {
     mat.onBeforeCompile = s => {
@@ -60,7 +60,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.385,.34),ashAt(vW2)*.6);`).repla
   function pools(list, U, terr) {
     const q = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), g = new T.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('iP', new T.InstancedBufferAttribute(new Float32Array(list.flat()), 4)); g.instanceCount = list.length;
     const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: U,
-      vertexShader: `${terr}attribute vec4 iP;uniform float front,uS,ex;uniform vec4 zone;varying vec2 vQ;varying float vA;void main(){vec2 g=iP.xy-off+vec2(cos(iP.z),-sin(iP.z))*1.9+position.xz*19.;vQ=position.xz*2.;float r=length(iP.xy-off);vA=front>r&&r<zone.w*1.15?0.:1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(g.x+off.x,terr(g)*ex+.35,g.y+off.y,1.);}`,
+      vertexShader: `${terr}attribute vec4 iP;uniform float front,uS,ex;uniform vec4 zone;varying vec2 vQ;varying float vA;void main(){vec2 g=iP.xy-off+vec2(cos(iP.z),-sin(iP.z))*1.9+position.xz*19.;vQ=position.xz*2.;float r=length(iP.xy-off);vA=buried(iP.xy-off)>.5?0.:front>r&&r<zone.w*1.15?0.:1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(g.x+off.x,terr(g)*ex+.35,g.y+off.y,1.);}`,
       fragmentShader: 'uniform float lamps;varying vec2 vQ;varying float vA;void main(){float d=length(vQ);gl_FragColor=vec4(vec3(1.,.7,.36)*lamps*vA*.42*pow(max(0.,1.-d),1.7),1.);}' }));
     m.frustumCulled = false; m.renderOrder = 1; m.userData.total = list.length; return m;
   }

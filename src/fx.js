@@ -109,6 +109,9 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
         const each = n(13); for (const f of fires) { add('smoke', each, i => ({ f, u: (i + rnd() * .5) / each })); add('flame', Math.max(3, n(8)), () => ({ f })); }
       }
       if (!o.water) add('veil', n(150)); add('ring', n(90));
+      // 水面沸騰的蒸汽;陸地撞擊時只有附近的河湖會冒
+      if (o.fire > .1) { if (o.water) add('steam', n(170), i => ({ src: null, low: i % 3 === 0 })); else if (o.wet?.length) add('steam', n(70), () => ({ src: o.wet[Math.floor(rnd() * o.wet.length)] })); }
+      for (const f of o.slides || []) add('slide', n(30), i => ({ f, lead: i % 3 === 0 }));
       let c = 0; const put = (x, y, z, t, vx, vy, vz, size, col, hot) => { if (c >= DM) return; dP.set([x, y, z, t], c * 4); dV.set([vx, vy, vz, size], c * 4); dC.set([...col, hot], c * 4); const tl = (vy + Math.sqrt(vy * vy + 52 * y)) / 26; dL[c * 2] = o.ground(x, z); dL[c * 2 + 1] = o.ground(x + vx * tl, z + vz * tl); c++; };
       if (!o.water) {
         const G = 26, unit = clamp(o.unit * 1.5, .3, 1.5), reach = clamp(o.ej * 1.4, o.R * 1.8, 95);
@@ -116,15 +119,23 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
           const a = rnd() * TAU, el = .7 + rnd() * .6, D = o.R * .8 + (reach - o.R * .8) * rnd() ** 1.8, v = Math.sqrt(D * G / Math.sin(2 * el)), q = .55 + .6 * rnd(), r0 = o.R * .4 * rnd();
           put(Math.cos(a) * r0, .2, Math.sin(a) * r0, rnd() * .25, Math.cos(a) * v * Math.cos(el), v * Math.sin(el), Math.sin(a) * v * Math.cos(el), unit * (.35 + 1.1 * rnd() ** 3), [.2 * q, .155 * q, .115 * q], rnd() < .5 ? o.fire * (.4 + rnd()) : 0);
         }
-        const near = hurt.slice().sort((a, b) => a[2] - b[2]).slice(0, 260), per = near.length ? Math.min(14, 980 * lv.d / near.length) : 0;
+        rocks(put, unit); const near = hurt.slice().sort((a, b) => a[2] - b[2]).slice(0, 260), per = near.length ? Math.min(14, 980 * lv.d / near.length) : 0;
         for (const b of near) for (let i = rnd(); i < per; i++) {
           const x = b[0] + (rnd() - .5) * 2 * b[4], z = b[1] + (rnd() - .5) * 2 * b[4], l = Math.hypot(b[0], b[1]) || 1, wreck = b[2] < o.r20, s = (wreck ? 9 : 3.5) * rnd(), q = .3 + .35 * rnd();
           put(x, b[3] * rnd(), z, b[2] / 46 + rnd() * .7, b[0] / l * s + (rnd() - .5) * 3, rnd() * (wreck ? 7 : 3), b[1] / l * s + (rnd() - .5) * 3, unit * (.4 + .9 * rnd() ** 2), rnd() < .15 ? [.3 * q, .13 * q, .09 * q] : [q, q * .94, q * .85], 0);
         }
       }
+      else rocks(put, clamp(o.unit * 1.5, .3, 1.5));
       dg.instanceCount = c; dA.forEach(a => a.needsUpdate = true); dG.needsUpdate = true;
     }
 
+    // 隨走山滾落的石塊
+    function rocks(put, unit) {
+      for (const f of W.slides || []) for (let i = 0; i < 26 * lv.d; i++) {
+        const u = rnd() * .7, k = Math.floor(u * (f.pts.length - 2)), [x, z] = f.pts[k], [x2, z2] = f.pts[Math.min(f.pts.length - 1, k + 4)], l = Math.hypot(x2 - x, z2 - z) || 1, v = 5 + 9 * rnd(), o = (rnd() - .5) * 1.4 * f.w, q = .5 + .5 * rnd();
+        put(x - (z2 - z) / l * o, .3, z + (x2 - x) / l * o, f.t0 + u * f.dur + rnd() * .5, (x2 - x) / l * v, 3 + 6 * rnd(), (z2 - z) / l * v, Math.min(unit, .9) * (.4 + 1.3 * rnd() ** 3), [.33 * q, .27 * q, .2 * q], 0);
+      }
+    }
     // 災後蔓延的火場:list 為 { x, z, w, y, on, off }(分鐘)
     function spread(list) {
       P = P.filter(p => !p.f?.late); const each = Math.round(9 * lv.p) + 1;
@@ -168,6 +179,16 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
         case 'veil': { // 災後順風飄散的塵雲
           if (!end || mins <= 0) return false; const d = 2.6 * mins ** .86, k = Math.sqrt(p.u), rr = R * 1.3 + d * .34; x = wx * d * (.55 + .75 * p.v) + ca * rr * k; z = wz * d * (.55 + .75 * p.v) + sa * rr * k; y = H * (.25 + .85 * p.w) * Math.exp(-mins / 160) + 4 + d * .03;
           s = R * (.45 + .4 * p.v) + d * .085; al = .5 * smooth(0, 3, mins) * Math.exp(-mins / 62) * (1 - .5 * k); er = .08 + .45 * smooth(5, 150, mins); col = [.56, .5, .43]; rot += now * .02 * (p.w - .5); break;
+        }
+        case 'steam': { // 沸騰的水面冒出的蒸汽,low 為貼著水面散開的霧
+          const a = Math.min(1, F * 1.4) * (end ? Math.exp(-mins / (p.low ? 40 : 18)) : smooth(.7, 3.2, t)); if (a <= .01) return false; const u = (p.u + now / (p.low ? 15 : 8)) % 1, k = Math.sqrt(p.v), rr = p.src ? 1.5 : R * (p.low ? 4.2 : 1.9);
+          x = (p.src ? p.src[0] : 0) + rr * k * ca + wx * (p.low ? 16 : 26) * u ** 1.4; z = (p.src ? p.src[1] : 0) + rr * k * sa + wz * (p.low ? 16 : 26) * u ** 1.4; s = p.src ? 1.4 + 5 * u : R * (p.low ? .5 + .5 * u : .4 + 1.3 * u); y = p.src ? 15 * u : p.low ? s * .35 : R * 7.5 * u ** .85;
+          al = a * (p.low ? .26 : .5) * smooth(0, .14, u) * (1 - smooth(.4, 1, u)); er = .06 + .42 * u; col = FOAM; rot += u * 1.6 * (p.w - .5); break;
+        }
+        case 'slide': { // 走山揚起的塵土;lead 跟著土石前緣跑
+          const f = p.f, q = p.lead ? t - f.t0 : t - f.t0 - p.u * f.dur; if (end || q < 0) return false; const f2 = (1 - smooth(6.4, 9.2, t)) * (p.lead ? 1 - smooth(f.dur, f.dur + 2, q) : 1 - smooth(2, 4.6, q)); if (f2 <= 0) return false;
+          const v = (p.lead ? Math.min(1, q / f.dur) : p.u) * (f.pts.length - 1), i = Math.min(f.pts.length - 2, Math.floor(v)), g2 = 1 - Math.exp(-q * .9); x = mix(f.pts[i][0], f.pts[i + 1][0], v - i) + (p.v - .5) * f.w * 1.6 + wx * q; z = mix(f.pts[i][1], f.pts[i + 1][1], v - i) + (p.w - .5) * f.w * 1.6 + wz * q;
+          s = clamp(f.w * .45, 1.3, 7) * (.5 + 1.1 * g2) * (.7 + .6 * p.w); y = s * .4 + q * .9 * p.v; al = .5 * f2 * smooth(0, .25, q); er = .06 + .4 * (1 - f2); col = [.6, .51, .4]; rot += q * .4 * (p.w - .5); break;
         }
         case 'crater': {
           const a = end ? Math.exp(-mins / 70) : smooth(2.5, 6, t); if (a <= 0) return false; const u = (p.u + now / 9) % 1; x = R * .6 * p.v * ca + wx * u * u * 16; z = R * .6 * p.v * sa + wz * u * u * 16; y = u * R * 2.4; s = R * (.2 + .6 * u); al = a * (end ? .2 : .32) * smooth(0, .15, u) * (1 - smooth(.35, 1, u)); er = .1 + .4 * u; col = F > .15 ? [.4, .37, .35] : DUST; rot += u * 1.5; break;
