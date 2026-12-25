@@ -97,7 +97,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       W = o; seed = 20261224; P = []; fires = []; const n = k => Math.round(k * lv.p), add = (type, count, f) => { for (let i = 0; i < count && P.length < 2600; i++) P.push({ type, a: rnd() * TAU, u: rnd(), v: rnd(), w: rnd(), k: Math.floor(rnd() * 4), s: rnd() * TAU, ...f?.(i) }); };
       // 斜向撞擊時,飛濺多半朝飛行方向
       const turn = a => { for (let i = 0; o.skew && i < 3 && rnd() > (1 + o.skew * (Math.cos(a) * o.dir[0] + Math.sin(a) * o.dir[1])) / (1 + o.skew); i++) a = rnd() * TAU; return a; }, aimed = type => { for (const p of P) if (p.type === type) p.a = turn(p.a); };
-      const hurt = o.homes.filter(b => Math.hypot(b[0], b[1]) > o.R * .8 && b[2] < o.r5), fuel = hurt.length ? hurt : o.trees.filter(b => Math.hypot(b[0], b[1]) > o.R * .8 && b[2] < o.r5);
+      const hurt = o.homes.filter(b => Math.hypot(b[0], b[1]) > o.R * .8 && b[2] < o.r5), fuel = hurt.length > 30 ? hurt : [...hurt, ...o.trees.filter(b => Math.hypot(b[0], b[1]) > o.R * .8 && b[2] < o.r5)];
       if (o.water) { add('jet', n(330)); add('surge', n(170)); if (o.skew) aimed('jet'); }
       else {
         add('cap', n(250)); add('stem', n(110)); add('surge', n(150)); add('crater', n(26));

@@ -97,8 +97,8 @@ const Nature = (() => {
 
   // ---------- 湖泊 ----------
   // 從落點找出相連的湖面。sea:[近, 遠] 的水面圖,近圖的藍色為離岸距離(每 4 代表一格)
-  function flood(px, only) {
-    const c = N / 2 * N + N / 2, seen = new Uint8Array(N * N), stack = [c]; if (px[c * 4] < 200) return null; seen[c] = 1; let n = 0, open = false;
+  function flood(px, only, c = N / 2 * N + N / 2) {
+    const seen = new Uint8Array(N * N), stack = [c]; if (px[c * 4] < 200) return null; seen[c] = 1; let n = 0, open = false;
     while (stack.length) { const i = stack.pop(), x = i % N, y = i / N | 0; n++; if (!x || !y || x === N - 1 || y === N - 1) { open = true; continue; } for (const j of [i - 1, i + 1, i - N, i + N]) if (!seen[j] && px[j * 4] > only) { seen[j] = 1; stack.push(j); } }
     return { seen, n, open };
   }
@@ -122,5 +122,11 @@ const Nature = (() => {
     let a = 0, z = depth; for (let k = 0; k < 40; k++) { const h = (a + z) / 2; let v = 0; hist.forEach((n, i) => { if (i) v += n * Math.min(h, at(i)); }); if (v * cell * cell < lost) a = h; else z = h; }
     return { drop: a, low: a / depth * deepest, dry: false };
   }
-  return { slides, basin, drain, steam, snowline, shaken, soaked, crust };
+  // 會被吹倒的樹林面積(平方公尺)。kind(x, z):1 為闊葉、0 為針葉
+  function felled(m, hit, kind) {
+    const f = hit.fell, R = Math.min(Math.max(...f) * 1.6, m.inner), k = 90, c = R / k; let n = 0, all = 0;
+    for (let i = -k; i < k; i++) for (let j = -k; j < k; j++) { const x = (i + .5) * c, z = (j + .5) * c; if (m.mask(x, z, 1) < 200) continue; all++; const D = hit.at ? hit.at(x, z)[0] : Math.hypot(x, z), q = kind(x, z) * 2; n += 1 - clamp((D - f[q]) / (f[q + 1] - f[q])); }
+    return all ? n * c * c : null;
+  }
+  return { felled, flood, slides, basin, drain, steam, snowline, shaken, soaked, crust };
 })();

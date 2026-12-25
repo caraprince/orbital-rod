@@ -65,5 +65,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.385,.34),ashAt(vW2)*.6);`).repla
       fragmentShader: 'uniform float lamps;varying vec2 vQ;varying float vA;void main(){float d=length(vQ);gl_FragColor=vec4(vec3(1.,.7,.36)*lamps*vA*.42*pow(max(0.,1.-d),1.7),1.);}' }));
     m.frustumCulled = false; m.renderOrder = 1; m.userData.total = list.length; return m;
   }
-  return { make, pools, conifer, broad, ASH };
+  // 橋面:長寬各 1,由場景依每一跨的尺寸縮放;橋墩高 1
+  const deck = () => merge([[box(1, 1.1, 1, 0, -.55, 0), 0x9d9a93], [box(1, .06, .94, 0, .03, 0), 0x77777a], [box(1, .9, .035, 0, .45, .48), 0xb9b5ab], [box(1, .9, .035, 0, .45, -.48), 0xb9b5ab], [box(.5, .04, .018, 0, .08, 0), 0xf0eee4]]);
+  const leg = () => merge([[box(1.3, 1, .42, 0, .5, 0), 0xa29e95], [box(1.7, .12, 1.25, 0, .93, 0), 0xaeaaa0]]);
+  return { deck, leg, make, pools, conifer, broad, ASH };
 })();

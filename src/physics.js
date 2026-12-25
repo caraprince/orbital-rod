@@ -175,23 +175,68 @@ const Physics = (() => {
     const Leff = m / RHO / area;
     return { R, rim: 1.3 * R, depth: g.Kd * c, pen: Math.min(Leff * Math.sqrt(RHO / g.rho), RHO * Leff * U2 / (2 * g.S)) * sin };
   }
+  // 樹林倒伏的距離,美國國防核子局依試爆資料整理的圖表(AD-763750):針葉林在 1.6、2.7 psi 倒 10%、90%(20 萬噸),闊葉林為 8.5、15 psi(25 萬噸)
+  // 爆炸越小、風吹得越短,同樣的壓力吹倒的樹越少:當量差 1000 倍,尺度化距離差 1.7(針葉)與 1.5 倍(闊葉)
+  // 傳回 [針葉倒九成, 針葉倒一成, 闊葉倒九成, 闊葉倒一成] 的距離
+  function felling(Eair) {
+    const kt = Eair / (TNT * 1000), a = Math.min(1.5, (kt / 200) ** .0768), b = Math.min(1.5, (kt / 250) ** .0587); return [radiusFor(18.6e3, Eair) * a, radiusFor(11e3, Eair) * a, radiusFor(103e3, Eair) * b, radiusFor(58.6e3, Eair) * b];
+  }
   // 斷成多塊時,坑的數字取最重的一塊(main);r20、r5、r1 是全部能量集中一處的半徑,實際範圍由 strew 合併每一塊算出
   function impact(f, ground, eta) {
     const ps = f.pieces, main = ps ? ps[0] : f, E = ps ? ps.reduce((s, p) => s + .5 * p.m * p.v * p.v, 0) : .5 * f.m * f.v * f.v, { R, rim, depth, pen } = dent(main, ground, f.rho), deg = main.ang * 180 / Math.PI;
     const Eair = E * eta, r1 = radiusFor(6.9e3, Eair), one = r1 / Math.cbrt(E);
-    if (ps) for (const p of ps) { p.E = .5 * p.m * p.v * p.v; const q = dent(p, ground, f.rho); p.rim = q.rim; p.r1 = one * Math.cbrt(p.E); }
+    if (ps) for (const p of ps) { p.E = .5 * p.m * p.v * p.v; const q = dent(p, ground, f.rho); p.rim = q.rim; p.depth = q.depth; p.r1 = one * Math.cbrt(p.E); }
     return {
       E, tnt: E / TNT, tnt1: ps ? ps[0].E / TNT : E / TNT, Eair, n: f.n, pieces: ps, m: ps ? ps.reduce((s, p) => s + p.m, 0) : f.m, v: main.v, deg, asp: ground === 'water' ? 1 : oval(deg), skew: deg >= 89.5 ? 0 : .95 * Math.cos(main.ang), dir: [1, 0], rim, depth, pen,
-      r20: radiusFor(138e3, Eair), r5: radiusFor(34.5e3, Eair), r1,
+      r20: radiusFor(138e3, Eair), r5: radiusFor(34.5e3, Eair), r1, r10: radiusFor(69e3, Eair), r100: radiusFor(690e3, Eair), fell: felling(Eair),
       ejecta: Math.cbrt((2 * R) ** 4 / (112 * .01)),
       mag: .67 * Math.log10(E) - 5.87
     };
   }
+  // ---------- 地形對震波的影響 ----------
+  // 1 千噸的過壓反查距離
+  const back1kt = (() => { const n = 480, t = Array.from({ length: n }, (_, i) => Math.log(over1kt(Math.exp(i / (n - 1) * 11.5)))); return p => { const q = Math.log(p); let a = 0, b = n - 1; while (b - a > 1) { const c = a + b >> 1; t[c] > q ? a = c : b = c; } return Math.exp((a + (t[a] - q) / (t[a] - t[b])) / (n - 1) * 11.5); }; })();
+  // 從 (x0, z0) 往四周每個方向走一遍地形剖面,算出震波能傳多遠:大於 1 傳得比平地遠,小於 1 較近
+  // 山後:震波要繞過稜線,多走的路越長(相對於震波長度)衰減越多,用隔音牆的繞射公式(Maekawa)估計,最多 15 分貝
+  // 迎著震波的坡:反射使壓力上升;兩側都是山的谷地:震波散不開,衰減較慢(這兩項為示意值)
+  // H(x, z) 為地面高度(公尺)。傳回 (x, z) → [倍數, 繞過地形的路程]
+  function relief(H, x0, z0, Eair) {
+    const NA = 180, NS = 110, r1 = radiusFor(6.9e3, Eair), R = r1 * 1.75, ds = R / NS, unit = Math.cbrt(Eair / (TNT * 1000)), gain = new Float32Array(NA * (NS + 1)).fill(1), way = new Float32Array(NA * (NS + 1)), up = Math.max(2, .012 * r1), h0 = H(x0, z0) + up, wave = .25 * r1, back = Math.max(2, Math.round(.05 * R / ds));
+    const ramp = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); }; let most = 0;
+    for (let a = 0; a < NA; a++) {
+      const c = Math.cos(a / NA * 2 * Math.PI), s = Math.sin(a / NA * 2 * Math.PI), y = [h0 - up], S = [0], Y = [h0], L = [0]; let walls = 0;
+      for (let i = 1; i <= NS; i++) {
+        const d = i * ds, x = x0 + c * d, z = z0 + s * d, h = y[i] = H(x, z), t = h + 2;
+        // 從爆點拉一條繃緊的線到這裡,被地形頂起的轉折點就是要繞過的稜線
+        let k = S.length - 1; while (k && (Y[k] - Y[k - 1]) * (d - S[k]) <= (t - Y[k]) * (S[k] - S[k - 1])) k--;
+        const path = L[k] + Math.hypot(d - S[k], t - Y[k]); let over = 0; for (let j = 1; j <= k; j++) over = Math.max(over, Y[j] - (h0 + (t - h0) * S[j] / d));
+        // 高程資料有房屋與樹冠的雜訊,高出不到十幾公尺的不算
+        const extra = (path - Math.hypot(d, t - h0)) * ramp(8, 25, over), dB = Math.min(15, 10 * Math.log10(1 + 40 * extra / wave));
+        const j = Math.max(0, i - back), rise = (h - y[j]) / Math.hypot(h - y[j], (i - j) * ds), hit = 1 + .8 * Math.max(0, rise - .06) * ramp(6, 20, h - y[j]);
+        const o = Math.max(40, .25 * d), wall = Math.min(H(x - s * o, z + c * o), H(x + s * o, z - c * o)) - h; walls += ramp(10, 30, wall) * Math.min(.6, wall / o);
+        const F = 10 ** (-dB / 20) * hit * (1 + walls / i), o2 = a * (NS + 1) + i, g = d / (unit * back1kt(F * over1kt(d / unit))); gain[o2] = 1 + (Math.min(1.6, g) - 1) * ramp(.01, .04, d / r1); way[o2] = path; if (d < r1 * 1.2) most = Math.max(most, Math.abs(gain[o2] - 1));
+        let q = S.length; while (q > 1 && (Y[q - 1] - Y[q - 2]) * (d - S[q - 1]) <= (h - Y[q - 1]) * (S[q - 1] - S[q - 2])) q--;
+        S.length = Y.length = L.length = q; L.push(L[q - 1] + Math.hypot(d - S[q - 1], h - Y[q - 1])); S.push(d); Y.push(h);
+      }
+    }
+    const f = (x, z) => { x -= x0; z -= z0; const r = Math.hypot(x, z), u = Math.min(r / ds, NS - .001), v = (Math.atan2(z, x) / (2 * Math.PI) + 1) % 1 * NA, i = Math.floor(u), a = Math.floor(v) % NA, b = (a + 1) % NA, p = u - i, q = v - Math.floor(v), W = NS + 1, m = t => (t[a * W + i] * (1 - p) + t[a * W + i + 1] * p) * (1 - q) + (t[b * W + i] * (1 - p) + t[b * W + i + 1] * p) * q; return [m(gain), r <= R ? Math.max(r, m(way)) : r]; };
+    f.most = most; return f;
+  }
+  const reading = (H, cell, N) => (a, x, z, out) => { const u = (x + H) / cell - .5, v = (z + H) / cell - .5; if (u < 0 || v < 0 || u >= N - 1 || v >= N - 1) return out; const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, o = j * N + i; return (a[o] * (1 - f) + a[o + 1] * f) * (1 - g) + (a[o + N] * (1 - f) + a[o + N + 1] * f) * g; };
+  // 沒有斷裂的棒子落在有起伏的地方:同樣畫成一張災害圖。地形影響不大時維持圓形
+  function drape(hit, ground) {
+    const f = relief(ground, 0, 0, hit.Eair); if (f.most < .08) return;
+    const N = 256, H = 1.75 * hit.r1, cell = 2 * H / N, D = new Float32Array(N * N), A = new Float32Array(N * N), read = reading(H, cell, N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + .5) * cell - H, z = (j + .5) * cell - H, [g, w] = f(x, z); D[j * N + i] = Math.hypot(x, z) / g; A[j * N + i] = w; }
+    const at = (x, z) => { const r = Math.hypot(x, z); return [read(D, x, z, r), read(A, x, z, r)]; }, size = lv => { let c = 0; for (const d of D) if (d < lv) c++; return c * cell * cell; };
+    Object.assign(hit, { relief: true, shake: hit.tnt, field: { N, H, D, A, cell }, at, home: (x, z, w) => { const [d, a] = at(x, z), r = Math.hypot(x, z) || 1; return [d * (Math.max(0, r - w) + r) / 2 / r, a, 0]; }, span: Math.max(hit.r1, hit.rim * 2.2), eq: [hit.r20, hit.r5, hit.r1].map(l => Math.sqrt(size(l) / Math.PI)) });
+  }
   // 把每塊碎片放到地圖上(x 向東、z 向南),再合併成一張災害圖
   // 震波的比例距離為 r / E^(1/3)。多塊同時爆時取 (Σ E / r³) 的 -1/3 次方:離一塊很近時由那塊決定,遠處等於全部能量集中一處
   // 圖上每格存相當距離 D(換算成全部能量集中一處時的距離,可直接和 r20、r5、r1 比)與震波最早到達的時間 A(公尺,以畫面上的波速換算)
-  function strew(hit) {
-    const ps = hit.pieces; if (!ps) return; const [dx, dz] = hit.dir, cb = Math.cbrt(hit.E); let cx = 0, cz = 0;
+  // ground(x, z):地面高度,有給就計入地形的影響
+  function strew(hit, ground) {
+    const ps = hit.pieces; if (!ps) return ground && drape(hit, ground); const [dx, dz] = hit.dir, cb = Math.cbrt(hit.E); let cx = 0, cz = 0;
     for (const p of ps) { p.x = p.al * dx - p.cr * dz; p.z = p.al * dz + p.cr * dx; cx += p.x * p.E / hit.E; cz += p.z * p.E / hit.E; p.far = Math.hypot(p.x, p.z); }
     const reach = ps.map(p => p.far + Math.max(p.r1, 3 * p.rim)).sort((a, b) => a - b), whole = Math.hypot(cx, cz) + hit.r1, most = reach[Math.floor((ps.length - 1) * .93)], N = 256;
     // 能量夠集中時,遠處的震波會合併,範圍比單塊大
@@ -202,15 +247,18 @@ const Physics = (() => {
     const base = Math.min(...ps.map(p => p.wait)); for (const p of ps) p.wait -= base;
     // 最重的幾十塊逐塊算,其餘先併成一團一團,再補上近處
     const TOP = 48, G = 8, heap = new Map(); for (const p of ps.slice(TOP)) { const k = Math.floor((p.x / H + 1) / 2 * G) * 99 + Math.floor((p.z / H + 1) / 2 * G), o = heap.get(k) || { x: 0, z: 0, E: 0, wait: 9 }; o.x += p.x * p.E; o.z += p.z * p.E; o.E += p.E; o.wait = Math.min(o.wait, p.wait); heap.set(k, o); }
+    const eta = hit.Eair / hit.E;
+    // 夠集中時當成一次爆炸來算地形的影響,否則最重的幾塊各算各的
+    const one = ground && most < 1.5 * hit.r1 ? relief(ground, 0, 0, hit.Eair) : null, each = new Map(); if (ground && !one) for (const p of ps.slice(0, 8)) each.set(p, relief(ground, p.x, p.z, p.E * eta)); hit.relief = !!(one ? one.most > .08 : [...each.values()].some(f => f.most > .08));
     const src = [...ps.slice(0, TOP), ...[...heap.values()].map(o => ({ x: o.x / o.E, z: o.z / o.E, E: o.E, wait: o.wait, soft: H / G * .6 }))], sum = new Float32Array(N * N), D = new Float32Array(N * N), A = new Float32Array(N * N).fill(1e9);
-    const put = (p, i0, i1, j0, j1) => { const soft = Math.max(p.soft || 0, cell * .45) ** 2, w = p.wait * wave; for (let j = j0; j < j1; j++) { const z = (j + .5) * cell - H - p.z; for (let i = i0; i < i1; i++) { const x = (i + .5) * cell - H - p.x, q = x * x + z * z, r = Math.sqrt(q), o = j * N + i, s = Math.max(q, soft); sum[o] += p.E / (s * Math.sqrt(s)); if (r + w < A[o]) A[o] = r + w; } } };
+    const put = (p, i0, i1, j0, j1) => { const soft = Math.max(p.soft || 0, cell * .45) ** 2, w = p.wait * wave, f = hit.relief && (one || each.get(p)); for (let j = j0; j < j1; j++) { const z = (j + .5) * cell - H - p.z; for (let i = i0; i < i1; i++) { const x = (i + .5) * cell - H - p.x, q = x * x + z * z, r = Math.sqrt(q), o = j * N + i, s = Math.max(q, soft); const g = f ? f(x + p.x, z + p.z)[0] : 1; sum[o] += p.E * g * g * g / (s * Math.sqrt(s)); if (r + w < A[o]) A[o] = r + w; } } };
     for (const p of src) put(p, 0, N, 0, N);
     for (const p of ps.slice(TOP)) { const i = Math.floor((p.x + H) / cell), j = Math.floor((p.z + H) / cell), k = Math.min(20, Math.ceil(p.r1 * 1.4 / cell)); put(p, Math.max(0, i - k), Math.min(N, i + k + 1), Math.max(0, j - k), Math.min(N, j + k + 1)); }
     for (let o = 0; o < sum.length; o++) D[o] = cb / Math.cbrt(sum[o]);
-    const field = { N, H, D, A, cell }, read = (a, x, z, out) => { const u = (x + H) / cell - .5, v = (z + H) / cell - .5; if (u < 0 || v < 0 || u >= N - 1 || v >= N - 1) return out; const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, o = j * N + i; return (a[o] * (1 - f) + a[o + 1] * f) * (1 - g) + (a[o + N] * (1 - f) + a[o + N + 1] * f) * g; };
+    const field = { N, H, D, A, cell }, read = reading(H, cell, N);
     // 一棟建築的相當距離:w 為半寬。取中心與最近牆面的平均,和整根落下時的算法相同;hits:直接砸中它的塊數
     const near = ps.slice(0, 400), at = (x, z) => { const r = Math.hypot(x, z); return [read(D, x, z, r), read(A, x, z, r)]; };
-    const home = (x, z, w) => { let [d, a] = at(x, z), hits = 0; for (const p of near) { const r = Math.hypot(x - p.x, z - p.z); if (r < w) hits++; if (r < p.r1 + w) d = Math.min(d, (Math.max(0, r - w) + r) / 2 * cb / Math.cbrt(p.E)); } return [d, a, hits]; };
+    const home = (x, z, w) => { let [d, a] = at(x, z), hits = 0; for (const p of near) { const r = Math.hypot(x - p.x, z - p.z); if (r < w) hits++; if (r < p.r1 + w) d = Math.min(d, (Math.max(0, r - w) + r) / 2 * cb / Math.cbrt(p.E) / (hit.relief ? (one || each.get(p))?.(x, z)[0] ?? 1 : 1)); } return [d, a, hits]; };
     // 三種程度各自的總面積。格子分不出來的小範圍,把每塊的圓加起來並扣掉重疊
     const size = lv => { const part = ps[0].r1 * lv / hit.r1; let c = 0; for (const d of D) if (d < lv) c++; c *= cell * cell; if (part > 3 * cell) return c; const all = ps.reduce((s, p) => s + Math.PI * (p.r1 * lv / hit.r1) ** 2, 0), room = Math.PI * Math.max(most, ps[0].r1) ** 2; return Math.max(c, room * (1 - Math.exp(-all / room))); };
     // 夠集中時,地面的反應以全部能量計算,否則只看最重的一塊

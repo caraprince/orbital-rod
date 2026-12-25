@@ -130,6 +130,9 @@ const RealMap = (() => {
     const big = new Float32Array(w * h); let got = 0;
     await Promise.all(tiles.map(async t => { const d = await demTile(z, t.x, t.y); if (!d) return; got++; const ox = (t.x - x0) * 256, oy = (t.y - y0) * 256; for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const o = (j * 256 + i) * 4; big[(oy + j) * w + ox + i] = d[o] * 256 + d[o + 1] + d[o + 2] / 256 - 32768; } }));
     if (!got) return null;
+    // 高程資料偶爾有深達數百公尺的假坑:周圍都高於海平面卻低於 -20 公尺的,用附近的中位數補上
+    { const Q = 64, bw = Math.ceil(w / Q), bh = Math.ceil(h / Q), med = new Float32Array(bw * bh); for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) { const v = []; for (let y = j * Q; y < Math.min(h, (j + 1) * Q); y += 4) for (let x = i * Q; x < Math.min(w, (i + 1) * Q); x += 4) v.push(big[y * w + x]); v.sort((a, b) => a - b); med[j * bw + i] = v[v.length >> 1]; }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const m = med[(y / Q | 0) * bw + (x / Q | 0)]; if (big[y * w + x] < -20 && m > -20) big[y * w + x] = m; } }
     const first = tiles.find(t => t.x === x0 && t.y === y0), px = first.w / 256, cell = 2 * R / GRID; let a = new Float32Array(GRID * GRID), b = new Float32Array(GRID * GRID);
     const at = (x, y) => { const i = clamp(Math.floor(x), 0, w - 2), j = clamp(Math.floor(y), 0, h - 2), f = clamp(x - i, 0, 1), g = clamp(y - j, 0, 1), o = j * w + i; return (big[o] * (1 - f) + big[o + 1] * f) * (1 - g) + (big[o + w] * (1 - f) + big[o + w + 1] * f) * g; };
     for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) a[j * GRID + i] = at(((i + .5) * cell - R - first.ox) / px - .5, ((j + .5) * cell - R - first.oz) / px - .5);
@@ -311,6 +314,28 @@ const RealMap = (() => {
     } return out;
   }
 
+  // 橋與高架道路的線段,以及地圖上標示的壩體(沿著輪廓取點)
+  function bridgeLines(tiles) {
+    const out = []; for (const { t, d } of tiles) {
+      const L = d.transportation; if (!L) continue; const k = t.w / L.extent, E = L.extent;
+      for (const f of L.f) {
+        const c = f.p.class, w = ROAD[c], rail = /rail|transit/.test(c); if (f.type !== 2 || !w || f.p.brunnel !== 'bridge') continue;
+        // 切齊圖磚邊緣,相鄰兩塊才接得起來
+        for (const r of f.g) {
+          let cur = []; const flush = () => { if (cur.length > 2) out.push({ l: cur, w: f.p.ramp ? 6 : w, rail }); cur = []; }, put = (x, y) => cur.push(x * k + t.ox, y * k + t.oz);
+          for (let i = 0; i + 3 < r.length; i += 2) {
+            const [x, y, X, Y] = [r[i], r[i + 1], r[i + 2], r[i + 3]], dx = X - x, dy = Y - y; let a = 0, b = 1; for (const [p, q] of [[-dx, x], [dx, E - x], [-dy, y], [dy, E - y]]) { if (!p) { if (q < 0) b = -1; } else if (p < 0) a = Math.max(a, q / p); else b = Math.min(b, q / p); }
+            if (a >= b) { flush(); continue; } if (a > 0) flush(); if (!cur.length) put(x + dx * a, y + dy * a); put(x + dx * b, y + dy * b); if (b < 1) flush();
+          }
+          flush();
+        }
+      }
+    } return out;
+  }
+  function damLines(tiles, R) {
+    const out = []; for (const { t, d } of tiles) { const L = d.landuse; if (!L) continue; const k = t.w / L.extent; for (const f of L.f) if (f.p.class === 'dam' && f.type === 3) for (const r of f.g) { const p = [], n = Math.max(2, 2 * Math.ceil(r.length / 32)); for (let i = 0; i < r.length; i += n) { const x = r[i] * k + t.ox, z = r[i + 1] * k + t.oz; if (Math.hypot(x, z) < R) p.push(x, z); } if (p.length) out.push(p); } } return out;
+  }
+
   // X:場景 100 單位所代表的公尺數
   async function load(lat, lon, X) {
     if (Math.abs(lat) > 84) return null;
@@ -338,7 +363,10 @@ const RealMap = (() => {
     }
     const w = mask(0, 0, 0);
     const sea = [seaNear, seaFar], lake = Nature.basin({ sea, inner, outer });
-    return { lat, lon, X, tiles: [ti, to], near, far, inner, outer, b, B, trees, props: X < 1100 ? street(roadLines(tb), Math.min(B, 2.2 * X)) : null, mask, hill, sea, lake, water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
+    const m = { inner, outer, sea, hill, dams: damLines(ti, inner * .9) }; await pause(); const dam = Works.dam(m);
+    // 水庫洩空時露出湖底,標記在落點所在的湖以外
+    if (dam && !lake) for (let i = 0; i < GRID * GRID; i++) if (dam.seen[i]) seaNear[i * 4 + 3] = 255;
+    return { dam, bridges: X < 1500 ? Works.bridges(bridgeLines(tb), hill ? hill.H : () => 0, (x, z) => mask(x, z, 0) > 90) : null, lat, lon, X, tiles: [ti, to], near, far, inner, outer, b, B, trees, props: X < 1100 ? street(roadLines(tb), Math.min(B, 2.2 * X)) : null, mask, hill, sea, lake, water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
   }
   return { load, photo, decode, frame, scope, drawScope, extrude, street };
 })();
