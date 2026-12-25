@@ -66,8 +66,8 @@ select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px
 .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .chk{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:8px}
 .chk input{width:22px;height:22px;accent-color:var(--hot);flex:none}
-#rod,#chart,#cut{display:block;width:100%;background:var(--metal2);border-radius:6px}
-#rod{height:104px;margin-top:10px}#chart{height:180px}#cut{height:210px}
+#rod,#chart,#cut,#frag{display:block;width:100%;background:var(--metal2);border-radius:6px}
+#rod{height:104px;margin-top:10px}#chart{height:180px}#cut{height:210px}#frag{height:250px}#pieces{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px;font-variant-numeric:tabular-nums}#pieces th{font-weight:400;text-align:right;padding:2px 0}#pieces td{text-align:right;padding:2px 0;border-top:1px solid #0002}#pieces :first-child{text-align:left}
 svg text{font:500 13px "Barlow Semi Condensed","Noto Sans TC",sans-serif;fill:var(--ink)}
 dl{margin:0;display:grid;grid-template-columns:auto 1fr;row-gap:0}
 dt,dd{margin:0;padding:7px 0;border-bottom:1px solid var(--line)}
@@ -158,6 +158,12 @@ progress{width:220px;accent-color:var(--hot)}
   <svg id="chart" role="img" aria-labelledby="chartT"></svg>
   <h2 id="cutT">撞擊坑剖面</h2>
   <svg id="cut" role="img" aria-labelledby="cutT"></svg>
+  <div id="fragBox" hidden>
+    <h2 id="fragT">碎片落點圖</h2>
+    <svg id="frag" role="img" aria-labelledby="fragT"></svg>
+    <p id="fragNote" class="lead"></p>
+    <table id="pieces"></table>
+  </div>
   <h2>詳細數據</h2>
   <dl id="more"></dl>
   <details><summary>模型假設與限制</summary>
@@ -167,7 +173,7 @@ progress{width:220px;accent-color:var(--hot)}
     <li>大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。</li>
     <li>各材質的密度、熔點、導熱、熔化所需的熱與強度採概略值,同一種金屬會因合金與加工方式差上好幾倍。熱先把表面加熱到熔點,多出來的才會熔掉金屬,尖頭會越熔越鈍。棒身側面的加熱是粗估。不計算金屬燃燒,所以貧鈾、鈦的損失可能低估。</li>
     <li>迎面的壓力加上飛行時歪斜約 0.6 度造成的彎曲,超過材質受熱後的強度時,棒子就會斷裂。斷開的碎塊翻滾下落,撐不住就再對半分。歪斜的角度、斷成幾塊與散開的範圍都是假設,沒有定論,所以接近臨界值的棒子可能斷也可能不斷。</li>
-    <li>斷裂後,撞擊坑大小以單一碎塊計算,災害範圍把每塊的震波合併估算。碎塊散得很開時,災害範圍是面積相當的一個圓,集中畫在落點上。畫面最多畫 300 個碎片坑,太小的會放大到看得見。</li>
+    <li>斷裂後,每塊碎片各自計算重量、落點、落地速度、撞擊坑與震波。重量採指數分布,多數很小、少數很大,輕的減速快、落得近又晚。落點以最重的一塊為中心,散開的方向由固定的亂數決定。災害範圍把每塊的震波合併,當作同時抵達,所以可能偏大。面板上的半徑是面積相當的圓。現場動畫把落地時間壓縮在幾秒內,太小的坑會放大到看得見。</li>
     <li>撞擊坑採 Holsapple 縮放律,把棒子當成等重的球體。細長棒實際上會挖出更窄更深的坑。</li>
     <li>震波採 Collins 等人 (2005) 的 1 千噸曲線。多少能量會進入空氣並沒有定論,這裡依形狀假設為 <b id="etaT"></b>,災害半徑可能差到兩倍。</li>
     <li>撞擊現場的街道、建築、水域和綠地來自 OpenStreetMap。各地收錄的完整程度不同,沒有高度資料的建築以 5 公尺顯示,樹木位置為示意。</li>
@@ -399,7 +405,6 @@ const I18n = (() => {
     "最高速度": "Top speed",
     "大氣奪走的動能": "Energy lost to air",
     "迎面的壓力加上飛行時歪斜約 0.6 度造成的彎曲,超過材質受熱後的強度時,棒子就會斷裂。斷開的碎塊翻滾下落,撐不住就再對半分。歪斜的角度、斷成幾塊與散開的範圍都是假設,沒有定論,所以接近臨界值的棒子可能斷也可能不斷。": "The rod breaks when head-on pressure, plus bending from flying about 0.6 degrees askew, exceeds the heated material's strength. The pieces tumble down and split in half again whenever they cannot take the load. The tilt, the number of pieces and how far they scatter are assumptions without a settled answer, so a rod near the limit might or might not break.",
-    "斷裂後,撞擊坑大小以單一碎塊計算,災害範圍把每塊的震波合併估算。碎塊散得很開時,災害範圍是面積相當的一個圓,集中畫在落點上。畫面最多畫 300 個碎片坑,太小的會放大到看得見。": "After a break-up, crater size is worked out for a single piece, and the damage area combines the blasts of all pieces. When the pieces are spread far apart, the damage area is one circle of equal area drawn at the target. The scene draws at most 300 fragment craters, and very small ones are enlarged so you can see them.",
     "即時天氣取自挪威氣象局的全球預報,是電腦推估的現況,不是測站觀測,山區和海邊可能不準。天氣只影響畫面、風向與火勢,不影響落下過程和災害範圍。快轉災後時間時,天氣維持不變。": "Live weather comes from the Norwegian Meteorological Institute's global forecast. It is a computed estimate of current conditions, not a station reading, and may be off in mountains and on coasts. Weather only affects the picture, the wind and the fire, not the fall or the damage area. It stays the same when you fast-forward the aftermath.",
     "剩餘重量": "Mass left",
     "現場天氣": "Weather at the scene",
@@ -430,16 +435,32 @@ const I18n = (() => {
     "現在讀不到這裡的天氣,先用晴天和西北風代替。": "Weather for this place can't be read right now, so clear skies and a northwest wind are used instead.",
     "在 {0}高空撐不住而斷裂,碎成約 {1} 塊落地。": "It fails under the load {0} up and lands as about {1} pieces.",
     "受力最大時已達強度的 {0}%,差一點就斷。": "At its peak the load reaches {0}% of its strength, close to breaking.",
-    ",碎塊散在半徑約 {0}內": "; pieces scattered within about {0}",
     "斷裂高度": "Break-up height",
     "落地的碎塊數(估計)": "Pieces reaching the ground (est.)",
-    "碎塊散布的半徑(估計)": "Scatter radius of pieces (est.)",
     "最大受力佔強度的比例": "Peak load vs. strength",
     "不到 1%": "Under 1%",
-    "單一碎塊的水面空腔直徑": "Water cavity width, single piece",
-    "單一碎塊的撞擊坑直徑": "Crater width, single piece",
     "斷裂": "Breaks up",
     "{0} 塊": "{0} pieces",
+    "斷裂後,每塊碎片各自計算重量、落點、落地速度、撞擊坑與震波。重量採指數分布,多數很小、少數很大,輕的減速快、落得近又晚。落點以最重的一塊為中心,散開的方向由固定的亂數決定。災害範圍把每塊的震波合併,當作同時抵達,所以可能偏大。面板上的半徑是面積相當的圓。現場動畫把落地時間壓縮在幾秒內,太小的坑會放大到看得見。": "After a break-up, every piece gets its own mass, landing point, impact speed, crater and blast. Masses follow an exponential distribution, with many small pieces and a few big ones; light pieces slow down quickly and land shorter and later. The heaviest piece sits at the target, and a fixed set of random numbers decides which way the others scatter. The damage area merges all the blasts as if they arrived together, so it may be too large. Radii in the panel are circles of equal area. The animation squeezes the landing times into a few seconds, and very small craters are enlarged so you can see them.",
+    "最大碎塊的落地速度,約 {0} 馬赫": "Impact speed of the largest piece, about Mach {0}",
+    "最大碎塊的水面空腔直徑": "Water cavity width, largest piece",
+    "最大碎塊的撞擊坑直徑": "Crater width, largest piece",
+    "最大與最小碎塊": "Largest and smallest piece",
+    "{0}、{1}": "{0}, {1}",
+    "最慢的碎塊落地速度": "Slowest piece on landing",
+    "最後一塊晚多久落地": "Last piece lands later by",
+    "被碎片直接砸中的建築": "Buildings hit directly by a piece",
+    ",共 {0} 塊碎片落地": "; {0} pieces landed",
+    "碎片落點圖": "Where the pieces land",
+    "上方為北": "North is up",
+    "共 {0} 塊,散在長 {1}、寬 {2}的範圍,白點是最重的一塊。": "{0} pieces over an area {1} long and {2} wide. The white dot is the heaviest.",
+    "其中 {0} 塊的震波能震破 5 公尺外的玻璃,其餘主要是直接砸中的危險。": "{0} of them can break windows more than 5 m away; the rest are mainly dangerous where they hit.",
+    "每塊的震波都很小,主要是直接砸中的危險。": "Each blast is tiny; the danger is mainly being hit directly.",
+    "空腔寬": "Cavity",
+    "坑寬": "Crater",
+    "玻璃破裂": "Windows broken",
+    "其餘 {0} 塊合計 {1}": "The other {0} pieces total {1}",
+    "落地速度": "Speed",
     "熔蝕掉的重量": "Mass ablated",
     "鼻端最大熱通量": "Peak nose heat flux",
     "落地動能": "Impact energy",
@@ -587,7 +608,7 @@ const Physics = (() => {
     const mean = o => (Math.PI * o.D * o.L + Math.PI * o.D * o.D / 2) / 4, side = sidespeed(h, angle), T0 = 288;
     let t = 0, v = side, vmax = 0, qmax = 0;
     // w:向下的速度;u:橫向的速度;a:飛過的地心角;M:總重;n:塊數;loose:是否翻滾
-    let w = 0, u = side, a = 0, lastA = 0, M = m, n = 1, loose = roll, piece = b, area = roll ? mean(b) : Math.PI * R * R, tip = 0, noseLost = 0, H1 = 0, H2 = 0, thin = 1, stress = 0, broke = null, dist = 0; const splits = [];
+    let w = 0, u = side, a = 0, lastA = 0, M = m, n = 1, loose = roll, piece = b, area = roll ? mean(b) : Math.PI * R * R, tip = 0, noseLost = 0, H1 = 0, H2 = 0, thin = 1, stress = 0, broke = null, end = null, dist = 0; const splits = [];
     const path = [{ t, h, v, q: 0, a, g: side ? 0 : Math.PI / 2, M: 1, n: 1, tip: 0 }];
     let lastH = h, y = h, steps = 0, cds = roll ? [1, 1.4, 1.2] : s.cd;
     const acc = (y, w, u) => {
@@ -620,7 +641,7 @@ const Physics = (() => {
       const load = p * (broke || ball ? 1 : .5 * dragCoef(cds, 9) + .764 * (roll ? TUMBLE : SKEW) * ld * ld); if (!broke) stress = Math.max(stress, load / (Y * Math.max(.05, warm)));
       if (load > hold && n < 4096 && M > m * .002) {
         if (!broke) { broke = { h: y, v, t }; n = ball ? 2 : Math.max(2, Math.round(ld / PIECE)); mark(q); } else n *= 2;
-        splits.push([Math.sqrt(1.5 * d / rho), dist]); chunk(); mark(q);
+        splits.push([Math.sqrt(1.5 * d / rho), dist]); chunk(); mark(q); end = { y, w, u, a, t, M: M / m, H1, dist, spread: splits.slice(0, -1), k: splits[splits.length - 1][0] };
       }
       if (v > vmax) vmax = v;
       if (q > qmax) qmax = q;
@@ -629,7 +650,36 @@ const Physics = (() => {
     const ang = Math.atan2(w, u), last = path[path.length - 1].q; y = 0; mark(last);
     // 碎塊散開:每次斷裂給一點橫向速度,一路飛散到地面
     const spread = Math.hypot(0, ...splits.map(([k, at]) => k * (dist - at)));
-    return { t, v, m: M, n, broke, spread, stress, tip, ang, side, range: a * RE, vmax, qmax, path, body: b, piece, tumble: roll, area, rho };
+    const pieces = end ? shatter({ last: end, n, M: end.M * m, ball, rho, metal }) : null;
+    return { pieces, t, v, m: M, n, broke, spread, stress, tip, ang, side, range: a * RE, vmax, qmax, path, body: b, piece, tumble: roll, area, rho };
+  }
+
+  // ---------- 每塊碎片 ----------
+  const hash = (i, j) => { let h = Math.imul(i + 1, 374761393) ^ Math.imul(j + 1, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); h = Math.imul(h ^ h >>> 15, 2246822519); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+  // 單一碎塊從最後一次斷裂的位置落到地面
+  function tail({ y, w, u, a, H1 }, m, ball, metal) {
+    const { rho, Tm, Q, k, c } = METALS[metal], K = k * rho * c * (Tm - 288) ** 2, cd = [1, 1.4, 1.2], b = ball ? body('sphere', m, 1, rho) : body('flat', m, PIECE, rho), A0 = ball ? Math.PI * b.D * b.D / 4 : (Math.PI * b.D * b.L + Math.PI * b.D * b.D / 2) / 4;
+    let M = m, area = A0, H = H1, t = 0, s = 0, v = Math.hypot(w, u); const a0 = a;
+    for (let i = 0; y > 0 && i < 4000; i++) {
+      const D = .5 * density(y) * v * dragCoef(cd, v / sound(y)) * area / M, dt = Math.min(1, Math.max(y, 30) / 40 / Math.max(20, w), .06 / D), e = Math.exp(-D * dt), g = G0 * (RE / (RE + y)) ** 2 - u * u / (RE + y), f = (1 - e) / D;
+      y -= w * f + g * (dt - f) / D; const ux = u * f; a += ux / (RE + y); w = w * e + g * f; u *= e; v = Math.hypot(w, u); t += dt; s += v * dt;
+      const d = density(Math.max(0, y)), q = 1.7415e-4 * Math.sqrt(d / (b.D / 2)) * v ** 3 * .15;
+      if (q > 1e4 && M > m * .02) { const net = q - 5.67e-8 * Tm ** 4, inward = H ? .6366 * K / H : Infinity; if (net > 0 && 1.273 * q * H > K) { M = Math.max(m * .02, M - Math.max(0, net - inward) * 4 * area / Q * dt); H += Math.min(q, inward) * dt; area = A0 * (M / m) ** (2 / 3); } else H += q * dt; }
+    }
+    return { m: M, v, t, s, x: (a - a0) * RE, ang: Math.atan2(w, u), area };
+  }
+  // 碎塊大小採指數分布(Grady–Kipp):多數很小、少數很大;超過平均 2.5 倍的會再斷,不列入。由重到輕排
+  // 先算幾種重量怎麼落下,其餘用內插。al、cr:沿飛行方向與橫向的落點(公尺),以最重的一塊為原點;late:比第一塊晚多久落地
+  function shatter({ last, n, M, ball, rho, metal }) {
+    let w = Array.from({ length: n }, (_, i) => Math.min(2.5, Math.max(.03, -Math.log((i + .5) / n)))); const sum = w.reduce((a, b) => a + b), mean = M / n; w = w.map(q => q * n / sum);
+    const K = n > 1 ? 9 : 1, lo = Math.log(w[n - 1]), hi = Math.log(w[0]), step = (hi - lo) / (K - 1) || 1, cls = Array.from({ length: K }, (_, i) => tail(last, Math.exp(lo + step * i) * mean, ball, metal));
+    const list = w.map((q, i) => {
+      const f = Math.min(K - 1.0001, Math.max(0, (Math.log(q) - lo) / step)), j = Math.floor(f), k = f - j, A = cls[j], B = cls[j + 1], mid = key => A[key] + (B[key] - A[key]) * k, ang = mid('ang'), s = mid('s');
+      // 每次斷裂都給一點橫向速度,飛得越遠散得越開
+      const kick = Math.hypot(last.k * s, ...last.spread.map(([z, at]) => z * (last.dist - at + s))) * .7, r = Math.sqrt(-2 * Math.log(1 - .97 * hash(i, 2))), c = hash(i, 7) * Math.PI * 2;
+      return { m: q * mean * (A.m / (Math.exp(lo + step * j) * mean) * (1 - k) + B.m / (Math.exp(lo + step * (j + 1)) * mean) * k), v: Math.exp(Math.log(A.v) * (1 - k) + Math.log(B.v) * k), ang, area: Math.exp(Math.log(A.area) * (1 - k) + Math.log(B.area) * k), al: mid('x') + kick * r * Math.cos(c) / Math.max(.25, Math.sin(ang)), cr: kick * r * Math.sin(c), t: mid('t') };
+    });
+    const { al, cr } = list[0], first = Math.min(...list.map(p => p.t)); for (const p of list) { p.al -= al; p.cr -= cr; p.late = p.t - first; } return list;
   }
 
   // Collins 等人 (2005):1 千噸地表爆炸的尖峰過壓
@@ -651,26 +701,59 @@ const Physics = (() => {
   // 噴出物往前方飛得遠,往來向飛得近
   const lobe = (d, x, z) => 1 + (d.skew || 0) * (x * d.dir[0] + z * d.dir[1]) / (Math.hypot(x, z) || 1);
 
-  function impact(f, ground, eta) {
-    // 斷成多塊時,坑由單一碎塊決定;震波介於各炸各的與一起炸之間,看散得多開;散得很開時取面積相當的圓
-    const g = GROUND[ground], E = .5 * f.m * f.v * f.v, one = f.m / f.n, U2 = f.v * f.v, RHO = f.rho;
-    const a = Math.cbrt(3 * one / (4 * Math.PI * RHO)), rr = g.rho / RHO, mu = g.mu, nu = .33;
+  // 一塊(或整根)打進地面的坑
+  function dent({ m, v, ang, area }, ground, RHO) {
+    const g = GROUND[ground], U2 = v * v, a = Math.cbrt(3 * m / (4 * Math.PI * RHO)), rr = g.rho / RHO, mu = g.mu, nu = .33;
     const p2 = G0 * a / U2, p3 = g.Y / (g.rho * U2);
     const piV = g.K1 * (p2 * rr ** ((6 * nu - 2 - mu) / (3 * mu)) + (g.K2 * p3 * rr ** ((6 * nu - 2) / (3 * mu))) ** ((2 + mu) / 2)) ** (-3 * mu / (2 + mu));
     // 斜著撞時,坑徑依 Collins 等人乘上 sin 的立方根,往下穿的深度依 sin
-    const sin = Math.sin(f.ang), deg = f.ang * 180 / Math.PI, c = Math.cbrt(piV * one / g.rho * sin), R = g.Kr * c, rim = 1.3 * R;
+    const sin = Math.sin(ang), c = Math.cbrt(piV * m / g.rho * sin), R = g.Kr * c;
     // 侵徹深度:流體動力極限與剛體減速估計取較小者
-    const Leff = one / RHO / f.area;
-    const pen = Math.min(Leff * Math.sqrt(RHO / g.rho), RHO * Leff * U2 / (2 * g.S)) * sin;
-    const Eair = E * eta, reach = p => { const r = radiusFor(p, Eair / f.n); return f.n > 1 ? Math.min(Math.sqrt(f.n) * r, f.spread + r * Math.cbrt(1 + (f.n - 1) / (1 + (f.spread / r) ** 2))) : r; };
+    const Leff = m / RHO / area;
+    return { R, rim: 1.3 * R, depth: g.Kd * c, pen: Math.min(Leff * Math.sqrt(RHO / g.rho), RHO * Leff * U2 / (2 * g.S)) * sin };
+  }
+  // 斷成多塊時,坑的數字取最重的一塊(main);r20、r5、r1 是全部能量集中一處的半徑,實際範圍由 strew 合併每一塊算出
+  function impact(f, ground, eta) {
+    const ps = f.pieces, main = ps ? ps[0] : f, E = ps ? ps.reduce((s, p) => s + .5 * p.m * p.v * p.v, 0) : .5 * f.m * f.v * f.v, { R, rim, depth, pen } = dent(main, ground, f.rho), deg = main.ang * 180 / Math.PI;
+    const Eair = E * eta, r1 = radiusFor(6.9e3, Eair), one = r1 / Math.cbrt(E);
+    if (ps) for (const p of ps) { p.E = .5 * p.m * p.v * p.v; const q = dent(p, ground, f.rho); p.rim = q.rim; p.r1 = one * Math.cbrt(p.E); }
     return {
-      E, tnt: E / TNT, Eair, n: f.n, spread: f.spread, deg, asp: ground === 'water' ? 1 : oval(deg), skew: deg >= 89.5 ? 0 : .95 * Math.cos(f.ang), dir: [1, 0], rim, depth: g.Kd * c, pen,
-      r20: reach(138e3), r5: reach(34.5e3), r1: reach(6.9e3),
+      E, tnt: E / TNT, tnt1: ps ? ps[0].E / TNT : E / TNT, Eair, n: f.n, pieces: ps, m: ps ? ps.reduce((s, p) => s + p.m, 0) : f.m, v: main.v, deg, asp: ground === 'water' ? 1 : oval(deg), skew: deg >= 89.5 ? 0 : .95 * Math.cos(main.ang), dir: [1, 0], rim, depth, pen,
+      r20: radiusFor(138e3, Eair), r5: radiusFor(34.5e3, Eair), r1,
       ejecta: Math.cbrt((2 * R) ** 4 / (112 * .01)),
       mag: .67 * Math.log10(E) - 5.87
     };
   }
-  return { RE, TNT, SHAPES, GROUND, METALS, body, fall, impact, sidespeed, rimAt, lobe, density, sound, overpressure };
+  // 把每塊碎片放到地圖上(x 向東、z 向南),再合併成一張災害圖
+  // 震波的比例距離為 r / E^(1/3)。多塊同時爆時取 (Σ E / r³) 的 -1/3 次方:離一塊很近時由那塊決定,遠處等於全部能量集中一處
+  // 圖上每格存相當距離 D(換算成全部能量集中一處時的距離,可直接和 r20、r5、r1 比)與震波最早到達的時間 A(公尺,以畫面上的波速換算)
+  function strew(hit) {
+    const ps = hit.pieces; if (!ps) return; const [dx, dz] = hit.dir, cb = Math.cbrt(hit.E); let cx = 0, cz = 0;
+    for (const p of ps) { p.x = p.al * dx - p.cr * dz; p.z = p.al * dz + p.cr * dx; cx += p.x * p.E / hit.E; cz += p.z * p.E / hit.E; p.far = Math.hypot(p.x, p.z); }
+    const reach = ps.map(p => p.far + Math.max(p.r1, 3 * p.rim)).sort((a, b) => a - b), whole = Math.hypot(cx, cz) + hit.r1, most = reach[Math.floor((ps.length - 1) * .93)], N = 256;
+    // 能量夠集中時,遠處的震波會合併,範圍比單塊大
+    // 散得太遠時,現場畫面只取最重一塊的周圍,完整的分布看碎片落點圖
+    joint = most < 1.5 * hit.r1 ? Math.max(most, whole) : most, span = Math.max(ps[0].r1, hit.rim * 2.2, Math.min(joint, Math.max(8 * ps[0].r1, 260))), H = Math.max(whole, reach[reach.length - 1], span * 1.3) * 1.05, cell = 2 * H / N, wave = span * .46;
+    // 落地先後照實際順序,時間壓縮在 3.4 秒內
+    const lag = ps.map(p => p.late).sort((a, b) => a - b)[ps.length >> 1] + .3; for (const p of ps) { p.wait = 3.4 * p.late / (p.late + lag); }
+    const base = Math.min(...ps.map(p => p.wait)); for (const p of ps) p.wait -= base;
+    // 最重的幾十塊逐塊算,其餘先併成一團一團,再補上近處
+    const TOP = 48, G = 8, heap = new Map(); for (const p of ps.slice(TOP)) { const k = Math.floor((p.x / H + 1) / 2 * G) * 99 + Math.floor((p.z / H + 1) / 2 * G), o = heap.get(k) || { x: 0, z: 0, E: 0, wait: 9 }; o.x += p.x * p.E; o.z += p.z * p.E; o.E += p.E; o.wait = Math.min(o.wait, p.wait); heap.set(k, o); }
+    const src = [...ps.slice(0, TOP), ...[...heap.values()].map(o => ({ x: o.x / o.E, z: o.z / o.E, E: o.E, wait: o.wait, soft: H / G * .6 }))], sum = new Float32Array(N * N), D = new Float32Array(N * N), A = new Float32Array(N * N).fill(1e9);
+    const put = (p, i0, i1, j0, j1) => { const soft = Math.max(p.soft || 0, cell * .45) ** 2, w = p.wait * wave; for (let j = j0; j < j1; j++) { const z = (j + .5) * cell - H - p.z; for (let i = i0; i < i1; i++) { const x = (i + .5) * cell - H - p.x, q = x * x + z * z, r = Math.sqrt(q), o = j * N + i, s = Math.max(q, soft); sum[o] += p.E / (s * Math.sqrt(s)); if (r + w < A[o]) A[o] = r + w; } } };
+    for (const p of src) put(p, 0, N, 0, N);
+    for (const p of ps.slice(TOP)) { const i = Math.floor((p.x + H) / cell), j = Math.floor((p.z + H) / cell), k = Math.min(20, Math.ceil(p.r1 * 1.4 / cell)); put(p, Math.max(0, i - k), Math.min(N, i + k + 1), Math.max(0, j - k), Math.min(N, j + k + 1)); }
+    for (let o = 0; o < sum.length; o++) D[o] = cb / Math.cbrt(sum[o]);
+    const field = { N, H, D, A, cell }, read = (a, x, z, out) => { const u = (x + H) / cell - .5, v = (z + H) / cell - .5; if (u < 0 || v < 0 || u >= N - 1 || v >= N - 1) return out; const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, o = j * N + i; return (a[o] * (1 - f) + a[o + 1] * f) * (1 - g) + (a[o + N] * (1 - f) + a[o + N + 1] * f) * g; };
+    // 一棟建築的相當距離:w 為半寬。取中心與最近牆面的平均,和整根落下時的算法相同;hits:直接砸中它的塊數
+    const near = ps.slice(0, 400), at = (x, z) => { const r = Math.hypot(x, z); return [read(D, x, z, r), read(A, x, z, r)]; };
+    const home = (x, z, w) => { let [d, a] = at(x, z), hits = 0; for (const p of near) { const r = Math.hypot(x - p.x, z - p.z); if (r < w) hits++; if (r < p.r1 + w) d = Math.min(d, (Math.max(0, r - w) + r) / 2 * cb / Math.cbrt(p.E)); } return [d, a, hits]; };
+    // 三種程度各自的總面積。格子分不出來的小範圍,把每塊的圓加起來並扣掉重疊
+    const size = lv => { const part = ps[0].r1 * lv / hit.r1; let c = 0; for (const d of D) if (d < lv) c++; c *= cell * cell; if (part > 3 * cell) return c; const all = ps.reduce((s, p) => s + Math.PI * (p.r1 * lv / hit.r1) ** 2, 0), room = Math.PI * Math.max(most, ps[0].r1) ** 2; return Math.max(c, room * (1 - Math.exp(-all / room))); };
+    // 夠集中時,地面的反應以全部能量計算,否則只看最重的一塊
+    Object.assign(hit, { shake: most < hit.r1 ? hit.tnt : hit.tnt1, field, at, home, span, eq: [hit.r20, hit.r5, hit.r1].map(l => Math.sqrt(size(l) / Math.PI)) });
+  }
+  return { RE, TNT, SHAPES, GROUND, METALS, body, fall, impact, strew, sidespeed, rimAt, lobe, density, sound, overpressure };
 })();
 if (typeof module !== 'undefined') module.exports = Physics;
 
@@ -1364,7 +1447,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       W = o; seed = 20261224; P = []; fires = []; const n = k => Math.round(k * lv.p), add = (type, count, f) => { for (let i = 0; i < count && P.length < 2600; i++) P.push({ type, a: rnd() * TAU, u: rnd(), v: rnd(), w: rnd(), k: Math.floor(rnd() * 4), s: rnd() * TAU, ...f?.(i) }); };
       // 斜向撞擊時,飛濺多半朝飛行方向
       const turn = a => { for (let i = 0; o.skew && i < 3 && rnd() > (1 + o.skew * (Math.cos(a) * o.dir[0] + Math.sin(a) * o.dir[1])) / (1 + o.skew); i++) a = rnd() * TAU; return a; }, aimed = type => { for (const p of P) if (p.type === type) p.a = turn(p.a); };
-      const hurt = o.homes.filter(b => b[2] > o.R * .8 && b[2] < o.r5), fuel = hurt.length ? hurt : o.trees.filter(b => b[2] > o.R * .8 && b[2] < o.r5);
+      const hurt = o.homes.filter(b => Math.hypot(b[0], b[1]) > o.R * .8 && b[2] < o.r5), fuel = hurt.length ? hurt : o.trees.filter(b => Math.hypot(b[0], b[1]) > o.R * .8 && b[2] < o.r5);
       if (o.water) { add('jet', n(330)); add('surge', n(170)); if (o.skew) aimed('jet'); }
       else {
         add('cap', n(250)); add('stem', n(110)); add('surge', n(150)); add('crater', n(26));
@@ -1372,7 +1455,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
         // 起火點:受損越重越容易起火,彼此隔開
         if (o.fire > .15) for (let i = 0; i < 400 && fires.length < Math.round(lv.fires * Math.min(1, .35 + o.fire)) && fuel.length; i++) {
           const b = fuel[Math.floor(rnd() * fuel.length)]; if (rnd() > (b[2] < o.r20 ? 1 : .55) || fires.some(f => Math.hypot(f.x - b[0], f.z - b[1]) < 5)) continue;
-          fires.push({ x: b[0], z: b[1], w: clamp(b[4], .8, 3.2), y: Math.min(b[3] * (b[2] < o.r20 ? .12 : .3), 6), t0: b[2] / 46 + .5 + rnd() * 1.6, big: .7 + rnd() * .6, on: -10, off: 60 + rnd() * 90 });
+          fires.push({ x: b[0], z: b[1], w: clamp(b[4], .8, 3.2), y: Math.min(b[3] * (b[2] < o.r20 ? .12 : .3), 6), t0: b[5] / 46 + .5 + rnd() * 1.6, big: .7 + rnd() * .6, on: -10, off: 60 + rnd() * 90 });
         }
         const each = n(13); for (const f of fires) { add('smoke', each, i => ({ f, u: (i + rnd() * .5) / each })); add('flame', Math.max(3, n(8)), () => ({ f })); }
       }
@@ -1380,7 +1463,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       // 水面沸騰的蒸汽;陸地撞擊時只有附近的河湖會冒
       if (o.fire > .1) { if (o.water) add('steam', n(170), i => ({ src: null, low: i % 3 === 0 })); else if (o.wet?.length) add('steam', n(70), () => ({ src: o.wet[Math.floor(rnd() * o.wet.length)] })); }
       for (const f of o.slides || []) add('slide', n(f.snow ? 34 : 30), i => ({ f, lead: i % (f.snow ? 2 : 3) === 0 }));
-      if (o.bits?.length) { const k = Math.min(5, Math.max(2, n(260) / o.bits.length)); add('poof', Math.round(o.bits.length * k), i => ({ b: o.bits[i % o.bits.length] })); }
+      if (o.bits?.length) { const k = Math.min(16, Math.max(2, n(420) / o.bits.length)); add('poof', Math.round(o.bits.length * k), i => ({ b: o.bits[i % o.bits.length] })); }
       if (o.boils?.length) add('boil', n(150), () => ({ b: o.boils[Math.floor(rnd() * o.boils.length)] }));
       let c = 0; const put = (x, y, z, t, vx, vy, vz, size, col, hot) => { if (c >= DM) return; dP.set([x, y, z, t], c * 4); dV.set([vx, vy, vz, size], c * 4); dC.set([...col, hot], c * 4); const tl = (vy + Math.sqrt(vy * vy + 52 * y)) / 26; dL[c * 2] = o.ground(x, z); dL[c * 2 + 1] = o.ground(x + vx * tl, z + vz * tl); c++; };
       if (!o.water) {
@@ -1392,7 +1475,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
         rocks(put, unit); const near = hurt.slice().sort((a, b) => a[2] - b[2]).slice(0, 260), per = near.length ? Math.min(14, 980 * lv.d / near.length) : 0;
         for (const b of near) for (let i = rnd(); i < per; i++) {
           const x = b[0] + (rnd() - .5) * 2 * b[4], z = b[1] + (rnd() - .5) * 2 * b[4], l = Math.hypot(b[0], b[1]) || 1, wreck = b[2] < o.r20, s = (wreck ? 9 : 3.5) * rnd(), q = .3 + .35 * rnd();
-          put(x, b[3] * rnd(), z, b[2] / 46 + rnd() * .7, b[0] / l * s + (rnd() - .5) * 3, rnd() * (wreck ? 7 : 3), b[1] / l * s + (rnd() - .5) * 3, unit * (.4 + .9 * rnd() ** 2), rnd() < .15 ? [.3 * q, .13 * q, .09 * q] : [q, q * .94, q * .85], 0);
+          put(x, b[3] * rnd(), z, b[5] / 46 + rnd() * .7, b[0] / l * s + (rnd() - .5) * 3, rnd() * (wreck ? 7 : 3), b[1] / l * s + (rnd() - .5) * 3, unit * (.4 + .9 * rnd() ** 2), rnd() < .15 ? [.3 * q, .13 * q, .09 * q] : [q, q * .94, q * .85], 0);
         }
       }
       else rocks(put, clamp(o.unit * 1.5, .3, 1.5));
@@ -1443,7 +1526,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
           const r = t * 46 * (.93 + .07 * p.v); if (end || r > 165) return false; x = r * ca; z = r * sa; s = 2.5 + 5 * p.w + r * .02; y = s * (.3 + .4 * p.u); al = .42 * (1 - r / 165) * smooth(0, 12, r); col = W.water ? FOAM : DUST; er = .1; break;
         }
         case 'fall': { // 建築崩塌的揚塵
-          const [bx, bz, br, bh] = p.b, q = t - br / 46 - p.u * .5; if (end || q < 0 || q > 6.5) return false; const g2 = 1 - Math.exp(-q * 1.1), l = Math.hypot(bx, bz) || 1; x = bx + p.dx + (bx / l * 5 + wx * q * .8) * g2; z = bz + p.dz + (bz / l * 5 + wz * q * .8) * g2;
+          const [bx, bz, , bh, , br] = p.b, q = t - br / 46 - p.u * .5; if (end || q < 0 || q > 6.5) return false; const g2 = 1 - Math.exp(-q * 1.1), l = Math.hypot(bx, bz) || 1; x = bx + p.dx + (bx / l * 5 + wx * q * .8) * g2; z = bz + p.dz + (bz / l * 5 + wz * q * .8) * g2;
           s = clamp(bh * .28, 1.2, 5) * (.5 + 1.5 * g2) * (.7 + .6 * p.w); y = s * .4 + bh * .5 * p.v * (1 - g2 * .5) + q * .5; al = .6 * smooth(0, .2, q) * (1 - smooth(2.2, 6.5, q)); er = .5 * smooth(2, 6.5, q); col = [.66, .61, .54]; rot += q * .3 * (p.w - .5); break;
         }
         case 'veil': { // 災後順風飄散的塵雲
@@ -1464,7 +1547,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
           s = clamp(f.w * .45, 1.3, 7) * (.5 + 1.1 * g2) * (.7 + .6 * p.w); y = s * .4 + q * .9 * p.v; al = .5 * f2 * smooth(0, .25, q); er = .06 + .4 * (1 - f2); col = f.snow ? [.98, .97, .95] : [.6, .51, .4]; if (f.snow) { s *= 1.5; y = s * .5 + q * (1 + 2.5 * p.v); al *= 1.25; } rot += q * .4 * (p.w - .5); break;
         }
         case 'poof': { // 碎片各自落地揚起的塵土或水花
-          const [bx, bz, bw, t0] = p.b, q = t - t0; if (end || q < 0 || q > 3.5) return false; const g2 = 1 - Math.exp(-q * 2.2); x = bx + ca * bw * 1.6 * g2 * p.v + wx * q * .7; z = bz + sa * bw * 1.6 * g2 * p.v + wz * q * .7; s = bw * (.5 + 1.3 * g2) * (.7 + .6 * p.w); y = s * .3 + bw * (W.water ? 4 : 2.6) * p.u * g2 * (W.water ? 1.6 - q * .5 : 1); if (y < 0) return false; al = .6 * smooth(0, .1, q) * (1 - smooth(1, 3.5, q)); er = .06 + .4 * smooth(.8, 3.5, q); col = W.water ? FOAM : DUST; rot += q * (p.w - .5); break;
+          const [bx, bz, bw, t0, hot] = p.b, q = t - t0; h = W.water ? 0 : hot * (1.5 * Math.exp(-q / .5) + .5 * Math.exp(-(q * q) / 2.5) * p.w); if (end || q < 0 || q > 3.5) return false; const g2 = 1 - Math.exp(-q * 2.2); x = bx + ca * bw * 1.6 * g2 * p.v + wx * q * .7; z = bz + sa * bw * 1.6 * g2 * p.v + wz * q * .7; s = bw * (.5 + 1.3 * g2) * (.7 + .6 * p.w); y = s * .3 + bw * (W.water ? 4 : 2.6 + 1.6 * hot) * p.u * g2 * (W.water ? 1.6 - q * .5 : 1); if (y < 0) return false; al = .6 * smooth(0, .1, q) * (1 - smooth(1, 3.5, q)); er = .06 + .4 * smooth(.8, 3.5, q); col = W.water ? FOAM : DUST; rot += q * (p.w - .5); break;
         }
         case 'crater': {
           const a = end ? Math.exp(-mins / 70) : smooth(2.5, 6, t); if (a <= 0) return false; const u = (p.u + now / 9) % 1; x = R * .6 * p.v * ca + wx * u * u * 16; z = R * .6 * p.v * sa + wz * u * u * 16; y = u * R * 2.4; s = R * (.2 + .6 * u); al = a * (end ? .2 : .32) * smooth(0, .15, u) * (1 - smooth(.35, 1, u)); er = .1 + .4 * u; col = F > .15 ? [.4, .37, .35] : DUST; rot += u * 1.5; break;
@@ -1646,7 +1729,7 @@ const Props = (() => {
   const HEAD = terr => `#include <common>
 ${terr}attribute vec4 iP;attribute float tag;uniform float front,uS,ex;uniform vec4 zone;varying vec4 vI;varying vec2 vW2;`;
   const MOVE = car => `
-vec2 g0=iP.xy-off,o=normalize(g0+vec2(1e-3,0.));float r=length(g0),age=(front-r)*uS/46.,sd=iP.w,s2=fract(sd*17.3),lv=r<zone.y*1.15?3.:r<zone.z?2.:r<zone.w*.5?1.:0.;
+vec2 g0=iP.xy-off,o=away(g0),fd=fld(g0);float r=fd.x,age=(front-fd.y)*uS/46.,sd=iP.w,s2=fract(sd*17.3),lv=r<zone.y*1.15?3.:r<zone.z?2.:r<zone.w*.5?1.:0.;
 float c0=cos(iP.z),s0=sin(iP.z);vec3 q=vec3(position.x*c0+position.z*s0,position.y,-position.x*s0+position.z*c0);float th=0.,hop=0.,mv=0.;
 ${car ? `float k=clamp(age/(1.+.6*s2),0.,1.),e=1.-pow(1.-k,1.7);
 if(lv>2.5){th=1.5708*(2.+floor(sd*5.))*e;mv=mix(12.,34.,s2)*e;hop=mix(3.,9.,sd)*4.*k*(1.-k);}else if(lv>1.5){th=(sd<.5?1.5708*(1.+step(.3,sd)):0.)*e;mv=mix(1.5,7.,s2)*e;hop=(sd<.5?1.6:.3)*4.*k*(1.-k);}else if(lv>.5)mv=.5*s2*e;
@@ -1680,7 +1763,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.385,.34),ashAt(vW2)*.6);`).repla
   function pools(list, U, terr) {
     const q = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), g = new T.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('iP', new T.InstancedBufferAttribute(new Float32Array(list.flat()), 4)); g.instanceCount = list.length;
     const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: U,
-      vertexShader: `${terr}attribute vec4 iP;uniform float front,uS,ex;uniform vec4 zone;varying vec2 vQ;varying float vA;void main(){vec2 g=iP.xy-off+vec2(cos(iP.z),-sin(iP.z))*1.9+position.xz*19.;vQ=position.xz*2.;float r=length(iP.xy-off);vA=buried(iP.xy-off)>.5?0.:front>r&&r<zone.w*1.15?0.:1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(g.x+off.x,terr(g)*ex+.35,g.y+off.y,1.);}`,
+      vertexShader: `${terr}attribute vec4 iP;uniform float front,uS,ex;uniform vec4 zone;varying vec2 vQ;varying float vA;void main(){vec2 g=iP.xy-off+vec2(cos(iP.z),-sin(iP.z))*1.9+position.xz*19.;vQ=position.xz*2.;vec2 fd=fld(iP.xy-off);vA=buried(iP.xy-off)>.5?0.:front>fd.y&&fd.x<zone.w*1.15?0.:1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(g.x+off.x,terr(g)*ex+.35,g.y+off.y,1.);}`,
       fragmentShader: 'uniform float lamps;varying vec2 vQ;varying float vA;void main(){float d=length(vQ);gl_FragColor=vec4(vec3(1.,.7,.36)*lamps*vA*.42*pow(max(0.,1.-d),1.7),1.);}' }));
     m.frustumCulled = false; m.renderOrder = 1; m.userData.total = list.length; return m;
   }
@@ -2066,15 +2149,18 @@ gl_FragColor=vec4(c,1.);}`
     for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     gg.setIndex(idx); gg.setAttribute('position', new T.BufferAttribute(pos, 3)); gg.setAttribute('color', new T.BufferAttribute(col, 3));
     const N = Effects.NOISE, U = { hot: { value: 0 }, wave: { value: 0 }, mapOn: { value: 0 }, near: { value: null }, far: { value: null }, half: { value: new T.Vector2(1, 1) }, zone: { value: new T.Vector4() }, ej: { value: 1 }, kk: { value: 0 }, front: { value: 0 }, uS: { value: 1 }, ex: { value: 1 }, fireK: { value: 0 }, lamps: { value: 0 }, eye: { value: new T.Vector3() }, wet: { value: 0 }, off: { value: new T.Vector2() },
-      hgt: { value: null }, hP: { value: new T.Vector4(0, 1, 0, 1) }, seaN: { value: null }, seaF: { value: null }, wv: { value: new T.Vector4(0, 0, 4, 0) }, cav: { value: new T.Vector3(0, 1, 1) }, tm: { value: 0 }, ash: { value: 0 }, mins: { value: 0 }, slT: { value: null }, sl: { value: new T.Vector3() }, low: { value: 0 }, snow: { value: 1e6 }, wnd: { value: new T.Vector3(.863, .505, 1) }, damp: { value: new T.Vector2() }, pit: { value: null }, pH: { value: 0 }, ob: { value: new T.Vector4(1, 0, 1, 0) }, photo: { value: 0 }, gnd: { value: null }, gH: { value: new T.Vector2() }, skyH: { value: new T.Vector3() }, skyZ: { value: new T.Vector3() } };
+      hgt: { value: null }, hP: { value: new T.Vector4(0, 1, 0, 1) }, seaN: { value: null }, seaF: { value: null }, wv: { value: new T.Vector4(0, 0, 4, 0) }, cav: { value: new T.Vector3(0, 1, 1) }, tm: { value: 0 }, ash: { value: 0 }, mins: { value: 0 }, slT: { value: null }, sl: { value: new T.Vector3() }, low: { value: 0 }, snow: { value: 1e6 }, wnd: { value: new T.Vector3(.863, .505, 1) }, damp: { value: new T.Vector2() }, pit: { value: null }, pH: { value: 0 }, fD: { value: null }, fH: { value: 0 }, ob: { value: new T.Vector4(1, 0, 1, 0) }, photo: { value: 0 }, gnd: { value: null }, gH: { value: new T.Vector2() }, skyH: { value: new T.Vector3() }, skyZ: { value: new T.Vector3() } };
     // 地形高度(公尺,相對於落點)與水面波浪;座標 g 為離落點的公尺數,r 為場景單位
     // hP:有無地形、格網半寬、落點高度、抵銷建築高度放大的比例;wv:波前半徑、振幅、波長、湧上岸的距離;cav:水面空腔深度、消退、半徑
     // slT:走山的高度變化、範圍、滑到的秒數(雪崩另加 100)、離中線的距離;sl:撞擊後秒數、涵蓋的半寬(0 為沒有)、土石流的厚度
     // gnd:紅為裂縫、綠為液化程度、藍為噴砂;gH:涵蓋的半寬、一公尺的場景長度
-    const TERR = `uniform sampler2D gnd;uniform vec2 gH;uniform highp sampler2D hgt,slT;uniform vec4 hP;uniform vec2 off;uniform vec3 sl;uniform vec4 ob;
+    const TERR = `uniform highp sampler2D fD;uniform float fH;uniform sampler2D gnd;uniform vec2 gH;uniform highp sampler2D hgt,slT;uniform vec4 hP;uniform vec2 off;uniform vec3 sl;uniform vec4 ob;
 // 斜向撞擊,ob:飛行方向、長寬比的平方根、偏斜程度。oval 把橢圓坑換算成圓坑的半徑,lobe 為噴出物在各方向的遠近
 float oval(vec2 g){return length(vec2(dot(g,ob.xy)/ob.z,(g.x*ob.y-g.y*ob.x)*ob.z));}
 float lobe(vec2 g){return 1.+ob.w*dot(g,ob.xy)/max(length(g),.001);}
+// 斷成多塊時,每處的相當距離與震波到達的時間(公尺)都讀災害圖;沒有斷裂就是離落點的距離
+vec2 fld(vec2 g){float r=length(g);if(fH<=0.)return vec2(r);vec2 q=g/fH;float e=max(abs(q.x),abs(q.y));if(e>.99)return vec2(r);return mix(texture2D(fD,q*.5+.5).rg*fH,vec2(r),smoothstep(.93,.99,e));}
+vec2 away(vec2 g){if(fH>0.){float e=fH/110.;vec2 d=vec2(fld(g+vec2(e,0.)).x-fld(g-vec2(e,0.)).x,fld(g+vec2(0.,e)).x-fld(g-vec2(0.,e)).x);if(dot(d,d)>1e-6)return normalize(d);}return length(g)>.01?normalize(g):vec2(1.,0.);}
 float terr0(vec2 g){return hP.x>.5?(texture2D(hgt,(g+off)/hP.y*.5+.5).r-hP.z)*hP.w:0.;}
 vec4 slide(vec2 g){vec2 q=(g+off)/max(sl.y,1.);return sl.y>0.&&max(abs(q.x),abs(q.y))<.99?texture2D(slT,q*.5+.5):vec4(0.);}
 float since(vec4 m){return sl.x-m.b+100.*step(90.,m.b);}
@@ -2096,7 +2182,7 @@ return h+cav.x*(q<1.?-(1.-q*q)+.25*pow(q,6.):.25*exp(-(q-1.)*2.5));}`;
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${TERR}${WAVE}varying vec2 vG;varying float vH;uniform float uS,ex;`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;vH=position.y;float se_=seaAt(vG/uS),sd_=slid(vG/uS);transformed.y+=(terr0(vG/uS)+(sd_<0.?sd_*(1.-se_):sd_))*ex*uS+wave(length(vG))*se_;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 ${N}${Props.ASH}${TERR}${WAVE}float lump(vec2 p){return fbm(p*.62)*1.7+vn(p*2.6)*.3;}
-varying vec2 vG;varying float vH;uniform float ej,kk,front,uS,ex,hot,flare,tm,mins,snow,photo;uniform sampler2D near,far;uniform vec4 zone;uniform vec3 skyH,skyZ;uniform vec2 damp;uniform sampler2D pit;uniform float pH;`).replace('#include <color_fragment>', `vec2 g=vG/uS;float r=length(g),rc=oval(g),lb=lobe(g),a=atan(g.y,g.x),sea=seaAt(g),flood=0.,foam=0.;vec2 e_=vec2(hP.y/200.,0.);
+varying vec2 vG;varying float vH;uniform float ej,kk,front,uS,ex,hot,flare,tm,mins,snow,photo;uniform sampler2D near,far;uniform vec4 zone;uniform vec3 skyH,skyZ;uniform vec2 damp;uniform sampler2D pit;float rise_(vec2 q){vec4 t=texture2D(pit,q);return t.r-.6*t.b;}uniform float pH;`).replace('#include <color_fragment>', `vec2 g=vG/uS,fd=fld(g);float r=fd.x,ra=fd.y,rg=length(g),rc=oval(g),lb=lobe(g),a=atan(g.y,g.x),sea=seaAt(g),flood=0.,foam=0.;vec2 e_=vec2(hP.y/200.,0.);
 vec2 slope=hP.x>.5?vec2(terr0(g+e_)-terr0(g-e_),terr0(g+e_.yx)-terr0(g-e_.yx))/(2.*e_.x)*ex*(1.-sea):vec2(0.),dig=vec2(0.);float slk=0.,lq=0.,ck=0.,mud=bare(g);vec3 cu=vec3(0.);vec4 sm=slide(g);
 if(sm.g>0.){vec2 h_=vec2(sl.y/200.,0.);dig=vec2(slid(g+h_)-slid(g-h_),slid(g+h_.yx)-slid(g-h_.yx))/(2.*h_.x)*ex;slk=smoothstep(.1,.4,sm.g+(vn(vG*.7)-.5)*.35)*smoothstep(-.05,.35,since(sm));if(sm.r>0.)sea*=1.-slk;}if(wet<.5)sea*=1.-kk*(1.-smoothstep(zone.x*1.02,zone.x*1.3,rc));
 if(mapOn>.5){
@@ -2113,16 +2199,16 @@ diffuseColor.rgb=c;}else{
 // 新雪蓋住地面;下雨時地面變暗
 if(damp.y>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.83),damp.y*.9*smoothstep(.2,.55,vn(vG*.4)*.4+vn(vG*1.7)*.25+damp.y*.45)*(1.-smoothstep(.7,1.3,length(slope)))*(1.-sea));diffuseColor.rgb*=1.-.3*damp.x*(1.-sea);
 float fine=fbm(vG*.55),rough=fbm(vG*.13+3.);
-vec3 dry=diffuseColor.rgb;if(wet<.5){vec3 c=dry;float hit=clamp((front-r)*uS/12.,0.,1.),q=r*(.6+.8*rough);
+vec3 dry=diffuseColor.rgb;if(wet<.5){vec3 c=dry;float hit=clamp((front-ra)*uS/12.,0.,1.),q=r*(.6+.8*rough);
 c=mix(c,vec3(.25,.205,.16)*(.7+.6*fine),hit*.55*(1.-smoothstep(zone.z*.55,zone.z*1.35,q)));
 float ray=.45+.75*vn(vec2(a*7.,1.5))*(.6+.8*vn(vec2(a*23.,4.)));
 c=mix(c,vec3(.27,.2,.14)*(.5+.95*fine),kk*pow(clamp(1.-(rc-zone.x)/max(max(ej*1.4*lb,zone.x*(1.+.5*lb))*ray-zone.x,.01),0.,1.),.6)*.92);
 c=mix(c,vec3(.05,.041,.036)*(.6+.9*fine),hit*.78*(1.-smoothstep(zone.y*.35,zone.y*1.3,q))*smoothstep(zone.x*1.05,zone.x*1.6,rc));
 // 坑壁露出一層層的土石
 float bed=vn(vec2(vH*1.7+rough*1.5,a*1.2));if(rc<zone.x*1.08)c=mix(c,mix(vec3(.13,.09,.062),vec3(.25,.19,.135),bed)*(.5+.9*fine)*(.55+.45*smoothstep(.1,.95,rc/zone.x)),kk*.95*(1.-smoothstep(zone.x*.98,zone.x*1.08,rc)));
-c+=vec3(.5,.46,.4)*flare*exp(-pow((front-r)*uS/4.,2.));dry=c;}
+c+=vec3(.5,.46,.4)*flare*exp(-pow((front-ra)*uS/4.,2.));dry=c;}
 // 碎片砸出的一個個小坑
-if(pH>0.&&wet<.5){vec2 q=g/pH;if(max(abs(q.x),abs(q.y))<.99){vec4 p_=texture2D(pit,q*.5+.5)*smoothstep(0.,10.,(front-r)*uS)*(1.-sea);dry=mix(dry,vec3(.27,.21,.15)*(.5+.9*fine),p_.g*(.55+.45*rough));dry=mix(dry,vec3(.045,.036,.03)*(.6+.8*fine),p_.r*.93);}}
+if(pH>0.&&wet<.5){vec2 q=g/pH;if(max(abs(q.x),abs(q.y))<.99){vec4 p_=texture2D(pit,q*.5+.5)*smoothstep(0.,10.,(front-ra)*uS)*(1.-sea);dry=mix(dry,vec3(.36,.29,.21)*(.5+.9*fine),p_.g*(.7+.4*rough));dry=mix(dry,vec3(.66,.55,.41)*(.6+.7*fine),min(1.,p_.b*1.2));dry=mix(dry,vec3(.008,.006,.005),min(1.,p_.r*1.12));}}
 // 露出的湖底:濕泥與裂紋,越靠近水邊越暗
 if(mud>0.){float cr=min(abs(vn(vG*1.1+rough*3.)-.5),abs(vn(vG*1.7+9.)-.5));dry=mix(dry,vec3(.25,.205,.15)*(.55+.75*fine)*(.55+.45*smoothstep(.0,.05,cr)),mud);}
 // 走山:上段露出新鮮的岩土與沖刷的條紋,下段是夾著石塊的土石堆
@@ -2131,24 +2217,25 @@ vec3 c=mix(vec3(.4,.315,.225)*(.5+.5*st+.35*fine),vec3(.29,.235,.18)*(.45+.7*fin
 if(sm.b>90.)c=mix(vec3(.56,.63,.7)*(.82+.25*st+.1*fine),vec3(.84,.87,.9)*(.6+.35*fine+.22*rk),smoothstep(-.03,.03,sm.r/sl.z));dry=mix(dry,c,slk*.95);}
 if(ash>0.)dry=mix(dry,vec3(.37,.335,.29)*(.65+.55*fine),ashAt(vG)*.8);
 // 液化的泥水與噴出的砂堆,幾小時後慢慢乾掉;裂縫
-cu=crust(g);lq=soak(g+(vec2(fine,rough)-.5)*9./uS)*(1.-sea)*(1.-slk);ck=wet<.5?cu.r*smoothstep(.02,.7,(front-r)*uS/46.)*(1.-sea)*(1.-slk)*smoothstep(zone.x*.98,zone.x*1.1,rc):0.;
+cu=crust(g);lq=soak(g+(vec2(fine,rough)-.5)*9./uS)*(1.-sea)*(1.-slk);ck=wet<.5?cu.r*smoothstep(.02,.7,(front-ra)*uS/46.)*(1.-sea)*(1.-slk)*smoothstep(zone.x*.98,zone.x*1.1,rc):0.;
 if(lq>0.){float d_=1.-exp(-mins/70.);dry=mix(dry,mix(vec3(.15,.132,.11),vec3(.4,.36,.3),d_)*(.65+.6*fine),lq*(.68+.28*smoothstep(.35,.6,rough))*(1.-.35*d_));
 float b=cu.b*smoothstep(.1,.5,lq);dry=mix(dry,vec3(.47,.43,.36)*(.75+.4*fine),smoothstep(.04,.3,b));dry=mix(dry,vec3(.07,.065,.06),smoothstep(.8,.93,b));}
 if(ck>0.){dry=mix(dry,vec3(.3,.25,.19)*(.5+.8*fine),smoothstep(.08,.26,ck)*.75);dry=mix(dry,vec3(.022,.018,.015),smoothstep(.4,.7,ck));}
-{float R=r*uS,ar=wv.x-R,rise=smoothstep(0.,9.,ar),k=pow(1./max(R/cav.z,1.),.3);
+{float R=rg*uS,ar=wv.x-R,rise=smoothstep(0.,9.,ar),k=pow(1./max(R/cav.z,1.),.3);
 // 岸邊:離水面的距離加上高度,小於浪湧上的距離就會淹到,退去後留下濕地
 if(mapOn>.5&&sea<.99&&wv.w>0.){vec2 n=(g+off)/halfs.x;if(max(abs(n.x),abs(n.y))<.97){float d=texture2D(seaN,n*.5+.5).g*255./4.*(2.*halfs.x/512.)*uS+max(0.,wet>.5?terr(g)*uS*ex*1.5:0.)+(vn(vG*.5)-.5)*2.5,top=wv.w*k*rise;
 flood=smoothstep(-.8,.4,top*exp(-max(ar-12.,0.)/20.)-d)*(1.-sea)*(1.-slk)*(1.-mud);dry*=1.-.5*smoothstep(-1.,.5,top-d)*(1.-sea);foam+=flood*(.3+.5*smoothstep(.35,.7,fine));}}
 float w=max(sea,flood);if(w>0.){vec3 c=mix(mapOn>.5?dry:diffuseColor.rgb,vec3(.012,.07,.1),.72);
 foam+=smoothstep(.3,1.,wave(R)/max(wv.y,.01)*sqrt(max(R/cav.z,1.)))*cav.y*step(.02,wv.y)*(.25+.5*rough)*step(0.,ar);
-foam+=smoothstep(.35,.8,fine*.35+rough*.35+.42*vn(vG*1.5+vec2(tm*.9,-tm*.7)))*hot*wet*(1.-smoothstep(zone.x*.7,zone.x*mix(2.,5.,smoothstep(.75,1.,hot)),r));foam+=flare*.8*exp(-pow((front-r)*uS/3.,2.));
+foam+=smoothstep(.35,.8,fine*.35+rough*.35+.42*vn(vG*1.5+vec2(tm*.9,-tm*.7)))*hot*wet*(1.-smoothstep(zone.x*.7,zone.x*mix(2.,5.,smoothstep(.75,1.,hot)),rg));foam+=flare*.8*exp(-pow((front-ra)*uS/3.,2.));
 dry=mix(dry,mix(c,vec3(.72,.8,.84),clamp(foam,0.,.92)),w);}sea=w;diffuseColor.rgb=dry;}`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.2+.25*smoothstep(.2,1.5,fwidth(vG.x)+fwidth(vG.y))+.6*clamp(foam,0.,1.),sea);roughnessFactor=mix(roughnessFactor,.28,lq*exp(-mins/50.)*smoothstep(.4,.6,vn(vG*.35+4.)));if(damp.x>0.)roughnessFactor=mix(roughnessFactor,.3,damp.x*(1.-sea)*smoothstep(.45,.75,vn(vG*.22+8.)*.6+vn(vG*.9)*.4)*.8);').replace('#include <normal_fragment_maps>',`
 normal=normalize(normal-mat3(viewMatrix)*vec3(slope.x+dig.x*.8,0.,slope.y+dig.y*.8));
 if(slk>.01&&wet>.5||slk>.01&&r>zone.y){float amp=slk*.8*(1.-smoothstep(.25,.7,fwidth(vG.x)+fwidth(vG.y)));vec2 ex_=vec2(.12,0.);float b0=lump(vG);normal=normalize(normal-mat3(viewMatrix)*vec3(lump(vG+ex_)-b0,0.,lump(vG+ex_.yx)-b0)/.12*amp);}
 // 翻起的土石在光線下的凹凸
-if(wet<.5){float rough_=kk*(1.-smoothstep(zone.x*.9,max(ej*1.25*lb,zone.x*1.6),rc))+.25*clamp((front-r)*uS/12.,0.,1.)*(1.-smoothstep(zone.y*.6,zone.y*1.3,r));
+if(wet<.5){float rough_=kk*(1.-smoothstep(zone.x*.9,max(ej*1.25*lb,zone.x*1.6),rc))+.25*clamp((front-ra)*uS/12.,0.,1.)*(1.-smoothstep(zone.y*.6,zone.y*1.3,r));
 if(rough_>.01){float amp=rough_*(1.-smoothstep(.25,.7,fwidth(vG.x)+fwidth(vG.y)));vec2 ex_=vec2(.12,0.);float b0=lump(vG);
 normal=normalize(normal-mat3(viewMatrix)*vec3(lump(vG+ex_)-b0,0.,lump(vG+ex_.yx)-b0)/.12*amp*faceDirection);}}
+if(pH>0.&&wet<.5&&max(abs(g.x),abs(g.y))<pH*.98){vec2 h_=vec2(pH/512.,0.),q=g/pH*.5+.5,e_=h_/pH*.5;float up=smoothstep(0.,10.,(front-ra)*uS);normal=normalize(normal+mat3(viewMatrix)*vec3(rise_(q+e_)-rise_(q-e_),0.,rise_(q+e_.yx)-rise_(q-e_.yx))*up*1.1);}
 if(ck>.02||cu.b*lq>.02){vec2 h_=vec2(gH.x/512.,0.);vec3 a_=crust(g+h_)-crust(g-h_),b_=crust(g+h_.yx)-crust(g-h_.yx);normal=normalize(normal+mat3(viewMatrix)*(vec3(a_.r,0.,b_.r)*step(.001,ck)*.9-vec3(a_.b,0.,b_.b)*lq*1.6));}
 // 水面:細碎的波紋加上撞擊造成的浪
 if(sea>0.){float R=length(vG),px=fwidth(vG.x)+fwidth(vG.y);vec2 q=vG*.55,d1=vec2(.13,0.),t1=vec2(tm*.35,tm*.22),t2=vec2(-tm*.27,tm*.3);
@@ -2168,12 +2255,12 @@ totalEmissiveRadiance+=mix(skyH,skyZ,pow(clamp(dot(rf,up),0.,1.),.55))*f*.75*sea
     // 建築:頂點座標為公尺,崩塌、殘牆與破窗都在著色器裡計算
     const HEAD = `#include <common>
 ${TERR}
-attribute vec4 cen;attribute float top,aB;varying vec4 vC;varying vec4 vP;varying vec3 vW;uniform float front,uS,ex;uniform vec4 zone;`, BEND = `
-float r=cen.w,age=(front-r)*uS/46.,k=smoothstep(0.,1.5,age);vec3 transformed=position;transformed.y*=ex;
+attribute vec4 cen;attribute vec2 aD;attribute float top,aB;varying vec4 vC;varying vec4 vP;varying vec3 vW;uniform float front,uS,ex;uniform vec4 zone;`, BEND = `
+float r=aD.x,age=(front-aD.y)*uS/46.,k=smoothstep(0.,1.5,age);vec3 transformed=position;transformed.y*=ex;
 // 斜坡上的房子把地基往下延伸,不會懸空
-if(position.y<.01)transformed.y-=hP.x*(3.+.02*r)*ex;vP=vec4(transformed,top*ex);vC=vec4(cen.zw,age,aB);
-vec2 o=length(cen.xy)>.01?normalize(cen.xy):vec2(1.,0.);float h=transformed.y;
-if(r*oval(cen.xy-off)<zone.x*1.05*max(length(cen.xy-off),.001)){if(front>0.)transformed=vec3(cen.x,-1.,cen.y);}
+if(position.y<.01)transformed.y-=hP.x*(3.+.02*r)*ex;vP=vec4(transformed,top*ex);vC=vec4(cen.z,aD.x,age,aB);
+vec2 o=away(cen.xy-off);float h=transformed.y;
+if(cen.w*oval(cen.xy-off)<zone.x*1.05*max(length(cen.xy-off),.001)){if(front>0.)transformed=vec3(cen.x,-1.,cen.y);}
 else if(r<zone.y){transformed.y*=mix(1.,.8,k);transformed.xz+=o*k*h*.16;}
 else if(r<zone.z){transformed.y*=mix(1.,.93,k);transformed.xz+=o*k*min(h*(.04+.12*cen.z),5.);}
 else if(r<zone.w&&age>0.)transformed.xz+=o*h*.035*sin(age*13.)*exp(-age*2.6);
@@ -2213,7 +2300,7 @@ if(lv<2.5)col=mix(col,vec3(.5,.1,.05),hitK*.14);}
 else if(lv>.5)col=mix(col,vec3(.74,.45,.27),hitK*.22);
 diffuseColor.rgb=col;
 // 夜裡亮著的窗;震波經過的地方停電
-float on=lamps*(1.-(r<zone.w*1.15?smoothstep(0.,.5,(front-r)*uS/46.):0.)),char_=smoothstep(2.,45.,mins-vC.w),burning=smoothstep(0.,7.,mins-vC.w)*(1.-smoothstep(45.,110.,mins-vC.w)),litW=on*(1.-char_)*(win*sharp*step(.52,fract(id*7.7))*(.45+.55*fract(id*31.))+wall*(1.-sharp)*.045*step(.3,fract(vC.x*13.)));
+float on=lamps*(1.-(r<zone.w*1.15?smoothstep(0.,.5,age):0.)),char_=smoothstep(2.,45.,mins-vC.w),burning=smoothstep(0.,7.,mins-vC.w)*(1.-smoothstep(45.,110.,mins-vC.w)),litW=on*(1.-char_)*(win*sharp*step(.52,fract(id*7.7))*(.45+.55*fract(id*31.))+wall*(1.-sharp)*.045*step(.3,fract(vC.x*13.)));
 // 災後:蔓延的火燒黑建築,落塵蓋住屋頂
 float patchy=fbm(vP.xz/(5.*q)+vP.y/(4.*q)+3.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.05,.045)*(.6+patchy),char_*smoothstep(.12,.5,patchy+.25*char_)*.93);
 if(ash>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.385,.34)*(.8+.3*patchy),ashAt(vW.xz*uS)*mix(.8,.25,wall));
@@ -2237,9 +2324,9 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
     function paintTrees(front) {
       if (!trees) return; const count = [0, 0], ash = U.ash.value;
       map.trees.forEach(([x, z, s], i) => {
-        const r = Math.hypot(x, z), k = clamp((front - r * S) / 12), down = r < d.r5, gone = r < Math.max(d.rim * 1.05 * Physics.rimAt(d, x, z), d.r20 * .7) && front > 0;
+        const rg = Math.hypot(x, z), [r, ra] = d.at ? d.at(x, z) : [rg, rg], k = clamp((front - ra * S) / 12), down = r < d.r5, gone = (rg < d.rim * 1.05 * Physics.rimAt(d, x, z) || r < d.r20 * .7) && front > 0;
         // 被震波推倒的樹朝外倒下;kind:針葉或闊葉
-        const kind = map.kinds[i], m = trees.children[kind], n = count[kind]++, sm = slip?.at(x, z), go = sm ? clamp((front / 46 - sm[2] % 100) / 1.6) : 0; let lay = down ? k * 1.45 : 0, ox = x / (r || 1), oz = z / (r || 1), px = x, pz = z, size = gone ? 0 : s * S;
+        const kind = map.kinds[i], m = trees.children[kind], n = count[kind]++, sm = slip?.at(x, z), go = sm ? clamp((front / 46 - sm[2] % 100) / 1.6) : 0; let lay = down ? k * 1.45 : 0, ox = x / (rg || 1), oz = z / (rg || 1), px = x, pz = z, size = gone ? 0 : s * S;
         // 走山上的樹跟著土石往下滑,大半被掩埋
         if (go > 0) { const [gx, gz] = slip.grad(x, z), g = Math.hypot(gx, gz) || 1, far = go * slip.half * .05 * (.4 + hash(z, x)); ox = -gx / g; oz = -gz / g; px += ox * far; pz += oz * far; lay = Math.max(lay, go * 1.3); if (hash(x, z) < .72) size *= 1 - go; }
         eu.set(oz * lay, x * 1.7, -ox * lay, 'XZY'); qt.setFromEuler(eu); ts.setScalar(size); m.setMatrixAt(n, m4.compose(tv.set(px * S, map.hill ? (map.hill.H(px, pz) + (go > 0 ? sm[0] * go : 0)) * S : .02, pz * S), qt, ts));
@@ -2286,6 +2373,7 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
     const white = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { a: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float a;void main(){gl_FragColor=vec4(1.,.97,.9,a);}' }));
     white.frustumCulled = false; white.renderOrder = 9; const lamp = new T.PointLight(0xff8a3c, 0, 260, 1.4); scene.add(white, lamp);
     const HAZE = [.66, .61, .55], raw = [0, 0, 0]; let fireK = 0, power = 1, tide = 0, tick = 0, grit = 0, was = 0;
+    const domes = Array.from({ length: 9 }, () => { const m = new T.Mesh(shock.geometry, shock.material.clone()); m.visible = false; scene.add(m); return m; });
     scene.add(shock, flash, streak);
     const m4 = new T.Matrix4(), hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
     const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
@@ -2318,7 +2406,7 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
     function raise(b) {
       if (houses) { scene.remove(houses); houses.geometry.dispose(); houses = null; } if (!b.idx.length) return;
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(b.pos, 3)); g.setAttribute('cen', new T.BufferAttribute(b.cen, 4)); g.setAttribute('top', new T.BufferAttribute(b.top, 1)); g.setAttribute('aB', new T.BufferAttribute(new Float32Array(b.top.length).fill(1e5), 1)); g.setIndex(new T.BufferAttribute(b.idx, 1));
-      houses = new T.Mesh(g, hMat); houses.frustumCulled = false; houses.castShadow = houses.receiveShadow = true; houses.customDepthMaterial = hDepth; scene.add(houses);
+      g.setAttribute('aD', new T.BufferAttribute(new Float32Array(b.top.length * 2), 2)); houses = new T.Mesh(g, hMat); houses.frustumCulled = false; houses.castShadow = houses.receiveShadow = true; houses.customDepthMaterial = hDepth; scene.add(houses);
     }
     // 車輛、路燈與電線桿;p 為 RealMap.street 的結果
     function street(p) {
@@ -2346,17 +2434,33 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
       }
       street(m.props);
     }
-    const span = q => Math.max(q.r1, q.rim * 2.2, q.n > 1 ? q.spread * 1.15 : 0);
-    // 碎片的落點:以主坑為中心的常態分布;畫成一張小坑的貼圖
+    const span = q => q.span || Math.max(q.r1, q.rim * 2.2);
+    // 斷成多塊時:把災害圖放進著色器,並把其他碎塊的坑畫成一張貼圖
     let strewn = [];
     function pits() {
-      U.pit.value?.dispose(); U.pit.value = null; U.pH.value = 0; strewn = []; if (!(d.n > 1)) return; const N = Math.min(d.n - 1, 300), w = Math.max(d.rim, 1 / S), half = d.spread * 2.3 + w * 4;
-      for (let i = 0; i < N; i++) { const r = Math.min(2.1, Math.sqrt(-2 * Math.log(1 - .97 * hash(i, 2.3))) * .72) * d.spread, a = hash(i, 7.7) * Math.PI * 2; strewn.push([r * Math.cos(a), r * Math.sin(a), w * (.7 + .5 * hash(i, 4.1))]); }
-      if (water) return; const cv = document.createElement('canvas'), n = cv.width = cv.height = 1024, g = cv.getContext('2d'), q = n / 2 / half; g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.globalCompositeOperation = 'lighter';
+      U.pit.value?.dispose(); U.pit.value = null; U.fD.value?.dispose(); U.fD.value = null; U.pH.value = U.fH.value = 0; strewn = []; if (!d.field) return;
+      { const { N, H, D, A } = d.field, h = new Uint16Array(N * N * 2), f = T.DataUtils.toHalfFloat; for (let i = 0; i < N * N; i++) { h[i * 2] = f(Math.min(D[i] / H, 9)); h[i * 2 + 1] = f(Math.min(A[i] / H, 9)); } const t = U.fD.value = new T.DataTexture(h, N, N, T.RGFormat, T.HalfFloatType); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; U.fH.value = H; }
+      // 太小的坑放大到看得見
+      const see = 260 / S, half = Math.min(see, d.field.H); strewn = d.pieces.slice(1).filter(p => Math.max(Math.abs(p.x), Math.abs(p.z)) < half).map(p => [p.x, p.z, Math.max(p.rim, .8 / S), p]);
+      if (water || !strewn.length) return; const cv = document.createElement('canvas'), n = cv.width = cv.height = 2048, g = cv.getContext('2d'), q = n / 2 / half; g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.globalCompositeOperation = 'lighter';
       const blob = (x, y, r, c, k) => { const s = g.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, c); s.addColorStop(k, c); s.addColorStop(1, '#000'); g.fillStyle = s; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
-      for (const [x, z, r] of strewn) { blob(n / 2 + x * q, n / 2 + z * q, Math.max(2, r * q * 2.4), '#0d0', .3); blob(n / 2 + x * q, n / 2 + z * q, Math.max(1, r * q), '#e00', .55); }
+      const [ax, az] = d.dir, turn = Math.atan2(az, ax), long = Math.sqrt(d.asp);
+      for (const [x, z, r] of strewn.slice(0, 1500)) { g.setTransform(1, 0, 0, 1, n / 2 + x * q, n / 2 + z * q); g.rotate(turn); g.scale(long, 1 / long); blob(0, 0, Math.max(2, r * q * 2.4), '#0d0', .3); blob(0, 0, Math.max(1.2, r * q), '#e00', .62); if (r * q > 2.5) { const R = r * q * 1.5, s = g.createRadialGradient(0, 0, 0, 0, 0, R); s.addColorStop(0, '#000'); s.addColorStop(.5, '#000'); s.addColorStop(.68, '#00e'); s.addColorStop(1, '#000'); g.fillStyle = s; g.fillRect(-R, -R, 2 * R, 2 * R); } }
       const t = U.pit.value = new T.CanvasTexture(cv); t.flipY = false; t.anisotropy = 8; U.pH.value = half;
     }
+    // 災害圖上某個程度的邊界(marching squares),線寬以場景單位計
+    function outline(lv) {
+      const { N, H, D, cell } = d.field, p = [], ix = [], w = .42, X = i => ((i + .5) * cell - H) * S, seg = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < 1e-4) return; const nx = -dy / l * w, ny = dx / l * w, ex = dx / l * .15, ey = dy / l * .15, o = p.length / 3; p.push(a[0] + nx - ex, -(a[1] + ny - ey), 0, a[0] - nx - ex, -(a[1] - ny - ey), 0, b[0] + nx + ex, -(b[1] + ny + ey), 0, b[0] - nx + ex, -(b[1] - ny + ey), 0); ix.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); };
+      for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
+        const o = j * N + i, v = [D[o], D[o + 1], D[o + N + 1], D[o + N]], q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], cut = []; for (let k = 0; k < 4; k++) { const a = v[k], b = v[k + 1 & 3]; if (a < lv !== b < lv) { const f = (lv - a) / (b - a), A = q[k], B = q[k + 1 & 3]; cut.push([X(A[0] + (B[0] - A[0]) * f), X(A[1] + (B[1] - A[1]) * f)]); } }
+        if (cut.length > 1) seg(cut[0], cut[1]); if (cut.length > 3) seg(cut[2], cut[3]);
+      }
+      // 格子太粗畫不出來的小圈,每塊各畫一個
+      for (const q of d.pieces.slice(0, 160)) { const r = q.r1 * lv / d.r1; if (r > 3 * cell || r * S < .5) continue; const o = r + 1.5 * cell; if ([[o, 0], [-o, 0], [0, o], [0, -o]].every(([a, b]) => d.at(q.x + a, q.z + b)[0] < lv)) continue; for (let k = 0; k < 24; k++) { const c = t => [(q.x + r * Math.cos(t * Math.PI / 12)) * S, (q.z + r * Math.sin(t * Math.PI / 12)) * S]; seg(c(k), c(k + 1)); } }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g;
+    }
+    // 沿著 a 方向,災害範圍最遠到哪裡(公尺)
+    const rimOf = (lv, a) => { const c = Math.cos(a), z = Math.sin(a), M = 100 / S * 1.2; for (let r = M; r > 0; r -= M / 240) if (d.at(r * c, r * z)[0] < lv) return r; return d.pieces[0].r1 * lv / d.r1; };
     return {
       scene, cam, cur, span, skin, quality(q) {
         fx.level(q); fresh = true; many = Effects.LEVEL[q].p; thin(); const n = Effects.LEVEL[q].shadow; every = q === 'high' ? 2 : 4;
@@ -2407,16 +2511,19 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
           fake = RealMap.extrude(list); raise(fake);
           const roads = []; if (pitch < 60) for (let i = -n; i <= n; i++) { roads.push([[-ext, i * pitch, ext, i * pitch], 7, i % 3 === 0], [[i * pitch, -ext, i * pitch, ext], 7, i % 3 === 0]); } street(RealMap.street(roads, ext * .95));
         } else if (!real) street(null); if ((water || m) && !real && houses) { scene.remove(houses); houses.geometry.dispose(); houses = fake = null; }
-        if (houses) houses.scale.setScalar(S); for (const o of props) { o.scale.setScalar(S); o.visible = S > .075; }
+        if (houses) {
+          houses.scale.setScalar(S); const at = houses.geometry.attributes.aD, b = map ? map.b : fake;
+          for (let i = 0; i < b.homes.length; i++) { const [x, z, r, , w] = b.homes[i], [e, f] = d.home ? d.home(x, z, w) : [r, r]; for (let k = b.start[i]; k < b.start[i + 1]; k++) { at.array[k * 2] = e; at.array[k * 2 + 1] = f; } } at.needsUpdate = true;
+        } for (const o of props) { o.scale.setScalar(S); o.visible = S > .075; }
         rings.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); rings.clear();
         aimArrow();
         // 斜向撞擊時,標籤避開飛來的那一側;al:標籤往左挪自身寬度的幾倍
         const sg = d.right ? 1 : -1, fly = Math.atan2(d.dir[1], d.dir[0]), spots = d.skew ? [[fly + sg * 1.571, .5], [fly - sg * .5, +!d.right], [fly + sg * .35, +!d.right], [fly + sg * 2.3, +d.right]] : [[2.5, 1], [-.95, 0], [-.15, 0], [2.3, 1]];
         labels = ringList.map(([r, c, t], i) => {
-          const q = r * S, m = new T.Mesh(new T.RingGeometry(Math.max(0, q - .8), q, 160), ringMat(c));
+          const lv = i && d.field ? [0, d.r20, d.r5, d.r1][i] : 0, q = r * S, m = new T.Mesh(lv ? outline(lv) : new T.RingGeometry(Math.max(0, q - .8), q, 160), ringMat(c)); m.frustumCulled = false;
           if (!i && d.asp > 1) { const p = m.geometry.attributes.position; for (let j = 0; j < p.count; j++) { const x = p.getX(j), y = p.getY(j), f = x || y ? Physics.rimAt(d, x, -y) : 1; p.setXY(j, x * f, y * f); } }
           m.rotation.x = -Math.PI / 2; m.position.y = .3; m.renderOrder = 2; rings.add(m);
-          const [a, al] = spots[i], q2 = i ? q : q * Physics.rimAt(d, Math.cos(a), Math.sin(a)); return { t, c, al, low: al === .5, p: new T.Vector3(q2 * Math.cos(a), 1, q2 * Math.sin(a)) };
+          const [a, al] = spots[i], q2 = lv ? rimOf(lv, a) * S : i ? q : q * Physics.rimAt(d, Math.cos(a), Math.sin(a)); return { t, c, al, low: al === .5, p: new T.Vector3(q2 * Math.cos(a), 1, q2 * Math.sin(a)) };
         });
       },
       // 災後時間(分鐘),只在動畫結束後有作用
@@ -2429,15 +2536,15 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
         if (t > 0 && fresh) {
           const homes = (map ? map.b : fake)?.homes || []; fresh = false; lit = null;
           // 落地太慢就沒有火球,只有塵土
-          fireK = clamp((d.v - 500) / 1500) * clamp((Math.log10(Math.max(d.tnt, 1e-6)) + 3) / 2); power = clamp((Math.log10(Math.max(d.tnt, 1e-6)) + 4) / 5, .25, 1.3);
+          fireK = clamp((d.v - 500) / 1500) * clamp((Math.log10(Math.max(d.tnt1, 1e-6)) + 3) / 2); power = clamp((Math.log10(Math.max(d.tnt, 1e-6)) + 4) / 5, .25, 1.3);
           slip = map?.hill && fireK + power > .4 ? Nature.slides(map.hill, { X: 100 / S, rim: d.rim, r1: d.r1, wet: (x, z) => map.mask(x, z, 0) > 90, snowy: (x, z) => map.hill.H(x, z) > map.hill.snow + 60 || (map.mask(x, z, 1) > 150 && map.mask(x, z, 2) > 150) }) : null; U.slT.value?.dispose(); U.slT.value = null; U.sl.value.set(0, slip?.half || 0, slip ? slip.deep * .5 : 0);
           if (slip) { const h = Uint16Array.from(slip.data, T.DataUtils.toHalfFloat), x = U.slT.value = new T.DataTexture(h, slip.n, slip.n, T.RGBAFormat, T.HalfFloatType); x.magFilter = x.minFilter = T.LinearFilter; x.needsUpdate = true; }
           // 裂縫與液化;落得太慢的不會震裂地面
-          const cr = !water && d.v > 300 && d.tnt > .02 ? Nature.crust(map, d, S, d.hard) : null; U.gnd.value?.dispose(); U.gnd.value = null; U.gH.value.set(cr?.half || 0, S);
+          const cr = !water && d.v > 300 && d.tnt > .02 ? Nature.crust(map, d.field ? { ...d, tnt: d.shake, r5: d.shake === d.tnt ? d.r5 : d.pieces[0].r1 * d.r5 / d.r1 } : d, S, d.hard) : null; U.gnd.value?.dispose(); U.gnd.value = null; U.gH.value.set(cr?.half || 0, S);
           if (cr) { const x = U.gnd.value = new T.CanvasTexture(cr.cv); x.flipY = false; x.anisotropy = 8; }
           // 高溫燙到的水面:落點附近的河、湖會冒出蒸汽
           const wet = []; if (!water && map) for (let i = 0; i < 900 && wet.length < 40; i++) { const a = i * 2.4, r = Math.min(d.r5 * 1.1, map.inner) * Math.sqrt((i + .5) / 900), x = r * Math.cos(a), z = r * Math.sin(a); if (r > d.rim && map.mask(x, z, 0) > 100) wet.push([x * S, z * S]); }
-          fx.build({ bits: strewn.slice(0, 70).map(([x, z, w], i) => [x * S, z * S, clamp(w * S * 1.6, .7, 5), .05 + .9 * hash(i, 1.9)]), dir: d.dir, skew: d.skew, wet, dry: loss?.dry, slides: (slip?.list || []).map(l => ({ pts: l.pts.map(([x, z]) => [x * S, z * S]), w: l.w * S, t0: l.t0, dur: l.dur, snow: l.snow })), boils: (cr?.boils || []).map(([x, z, w]) => [x * S, z * S, w * S]),  R: water ? clamp(d.rim * S * .5, 4, 12) : Math.max(5, Math.min(24, d.rim * S * 1.3)), fire: fireK, water, unit: S, r20: d.r20 * S, r5: d.r5 * S, ej: d.ejecta * S, ground: land, trees: water || !map ? [] : map.trees.map(([x, z]) => [x * S, z * S, Math.hypot(x, z) * S, 5 * S, 1.2]), homes: water ? [] : homes.filter(b => b[2] < d.r5).map(b => [b[0] * S, b[1] * S, b[2] * S, b[3] * S * U.ex.value, b[4] * S]) });
+          fx.build({ bits: strewn.slice(0, 110).map(([x, z, w, p]) => [x * S, z * S, clamp(w * S * 1.6, .8, 12), p.wait, clamp((p.v - 500) / 1500) * clamp((Math.log10(Math.max(p.E / Physics.TNT, 1e-6)) + 3) / 2)]), dir: d.dir, skew: d.skew, wet, dry: loss?.dry, slides: (slip?.list || []).map(l => ({ pts: l.pts.map(([x, z]) => [x * S, z * S]), w: l.w * S, t0: l.t0, dur: l.dur, snow: l.snow })), boils: (cr?.boils || []).map(([x, z, w]) => [x * S, z * S, w * S]),  R: water ? clamp(d.rim * S * .5, 4, 12) : Math.max(5, Math.min(24, d.rim * S * 1.3)), fire: fireK, water, unit: S, r20: d.r20 * S, r5: d.r5 * S, ej: d.ejecta * S, ground: land, trees: water || !map ? [] : map.trees.map(([x, z]) => { const r = Math.hypot(x, z), [e, f] = d.at ? d.at(x, z) : [r, r]; return [x * S, z * S, e * S, 5 * S, 1.2, f * S]; }), homes: water ? [] : homes.map(b => { const [e, f] = d.home ? d.home(b[0], b[1], b[4]) : [b[2], b[2]]; return [b[0] * S, b[1] * S, e * S, b[3] * S * U.ex.value, b[4] * S, f * S]; }).filter(b => b[2] < d.r5 * S) });
         }
         // 先猛烈再漸弱的地面震動
         const sh = !end && t > 0 && t < 3 ? power * (3.6 * Math.exp(-t * 2.6) + .8 * (1 - t / 3)) : 0, wob = f => Math.sin(t * f) * .6 + Math.sin(t * f * 1.73 + 1) * .4, sx = sh && sh * wob(61), sy = sh && sh * wob(83);
@@ -2457,6 +2564,7 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
         rings.children.forEach((m, i) => { m.material.opacity = pre ? .75 : end ? 1 : clamp((front - labels[i].p.length()) / 10); });
         arrow.material.opacity = pre || end ? .95 : clamp((t - 4.5) / 1.5);
         shock.visible = !end && t > 0 && front < 220; shock.scale.setScalar(Math.max(.01, front)); shock.material.uniforms.a.value = clamp(1.2 - front / 150) * power;
+        domes.forEach((m, i) => { const p = !end && t > 0 && d.pieces?.[i + 1], r = p ? (t - p.wait) * 46 : 0, far = p ? Math.max(6, p.r1 * S * 1.6) : 1; m.visible = r > 0 && r < far && p.v > 340; if (!m.visible) return; m.position.set(p.x * S, land(p.x * S, p.z * S), p.z * S); m.scale.setScalar(r); m.material.uniforms.a.value = (1 - r / far) * power; });
         const live = !end && t > 0; flash.visible = live && t < 1.6 && fireK > 0; flash.position.set(0, 5, 0); flash.scale.setScalar(60 + 300 * clamp(t * 9)); flash.material.opacity = fireK * clamp(1 - t / 1.6) ** 2;
         white.visible = live && t < .8 && fireK > 0; white.material.uniforms.a.value = fireK * (t < .05 ? 1 : Math.exp(-(t - .05) * 6) * clamp((.8 - t) * 4)) * .95;
         const flick = .85 + .15 * Math.sin(now * 13) * Math.sin(now * 7.3); lamp.position.set(0, 14 + Math.min(40, Math.max(0, t) * 12), 0); lamp.intensity = live ? fireK * (water ? .9 : 2.2) * Math.exp(-t / 1.5) : end && !water ? fireK * (.22 + .2 * light.lamps) * flick * Math.exp(-mins / 80) : 0;
@@ -2820,6 +2928,7 @@ const Stats = (() => {
   const area = a => a >= 1e6 ? sig(a / 1e6) + ' km²' : a >= 1e4 ? sig(a / 1e4) + tr(' 公頃') : sig(a) + ' m²';
   const tnt = t => t >= 1e6 ? sig(t / 1e6) + tr(' 百萬噸') : t >= 1e4 ? (I18n.lang === 'en' ? sig(t / 1e3) + ' kt' : sig(t / 1e4) + ' 萬噸') : t >= 1 ? sig(t) + tr(' 噸') : sig(t * 1000) + tr(' 公斤');
   const time = t => t >= 5400 ? sig(t / 3600) + tr(' 小時') : t >= 100 ? tr('{0} 分 {1} 秒', Math.floor(t / 60), Math.floor(t % 60)) : t.toFixed(0) + tr(' 秒');
+  const kg = m => m >= 1000 ? sig(m / 1000) + ' ' + tr('公噸') : m >= 1 ? sig(m) + ' kg' : sig(m * 1000) + ' g', speed = v => v >= 1000 ? spd(v) : sig(v) + ' m/s';
   const spd = v => (v / 1000).toFixed(2) + ' km/s';
 
   // ---------- 載入 ----------
@@ -2889,6 +2998,26 @@ const Stats = (() => {
       <path d="M12 ${h - 24}v5h${nice * k}v-5" fill="none" stroke="#fff" stroke-width="2"/><text x="12" y="${h - 6}" style="fill:#fff">${len(nice)}</text>`;
     });
   }
+  // 碎片落點圖:上方為北,圓點大小依重量,底色為三種災害範圍
+  function drawFrag() {
+    if (!hit?.pieces) return; const ps = hit.pieces, F = hit.field;
+    svg('frag', (w, h) => {
+      // 涵蓋九成以上的碎片與災害範圍;飛得特別遠的用箭頭註明
+      let x0 = 0, x1 = 0, z0 = 0, z1 = 0; const grow = (x, z, r) => { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); z0 = Math.min(z0, z - r); z1 = Math.max(z1, z + r); };
+      const lim = ps.map(p => p.far).sort((a, b) => a - b)[Math.floor((ps.length - 1) * .95)]; for (const p of ps) if (p.far <= lim) grow(p.x, p.z, p.r1); { const c = F.cell; for (let j = 0; j < F.N; j += 2) for (let i = 0; i < F.N; i += 2) if (F.D[j * F.N + i] < hit.r1) grow((i + .5) * c - F.H, (j + .5) * c - F.H, c); }
+      const k = Math.min((w - 36) / (x1 - x0 || 1), (h - 62) / (z1 - z0 || 1)), X = x => w / 2 + (x - (x0 + x1) / 2) * k, Y = z => (h - 22) / 2 + (z - (z0 + z1) / 2) * k; let g = '';
+      // 災害範圍畫成一格一格的底色
+      const px = 4; for (const [lv, c] of [[hit.r1, '#e58a4e66'], [hit.r5, '#d9301a88'], [hit.r20, '#8a1a0b']]) { let d = ''; for (let y = 0; y < h - 24; y += px) { let from = -1; for (let x = 0; x <= w; x += px) { const on = x < w && hit.at((x + px / 2 - w / 2) / k + (x0 + x1) / 2, (y + px / 2 - (h - 22) / 2) / k + (z0 + z1) / 2)[0] < lv; if (on && from < 0) from = x; if (!on && from >= 0) { d += `M${from} ${y}h${x - from}v${px}H${from}z`; from = -1; } } } if (d) g += `<path d="${d}" fill="${c}"/>`; }
+      for (const p of ps.slice(0, 1500).reverse()) if (X(p.x) > 0 && X(p.x) < w && Y(p.z) > 0 && Y(p.z) < h - 24) g += `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.z).toFixed(1)}" r="${(1 + 3.6 * Math.cbrt(p.m / ps[0].m)).toFixed(1)}" fill="${p === ps[0] ? '#fff' : '#15171a'}" stroke="${p === ps[0] ? '#15171a' : '#fff'}" stroke-width="${p === ps[0] ? 2 : .6}"/>`;
+      const nice = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000].filter(q => q * k < w * .35).pop() || .5;
+      g += `<path d="M12 ${h - 22}v5h${nice * k}v-5" fill="none" stroke="#15171a" stroke-width="2"/><text x="${18 + nice * k}" y="${h - 13}">${len(nice)}</text><text x="${w - 12}" y="${h - 8}" text-anchor="end">${tr('上方為北')}</text>`;
+      if (hit.skew) { const [a, b] = hit.dir, x = w - 34, y = 34; g += `<path d="M${x - a * 18} ${y - b * 18}L${x + a * 18} ${y + b * 18}M${x + a * 18 - (a * .8 + b * .6) * 9} ${y + b * 18 - (b * .8 - a * .6) * 9}L${x + a * 18} ${y + b * 18}L${x + a * 18 - (a * .8 - b * .6) * 9} ${y + b * 18 - (b * .8 + a * .6) * 9}" stroke="#15171a" stroke-width="2.5" fill="none"/>`; }
+      return g;
+    });
+    const wide = [Math.max(...ps.map(p => p.al)) - Math.min(...ps.map(p => p.al)), Math.max(...ps.map(p => p.cr)) - Math.min(...ps.map(p => p.cr))].sort((a, b) => b - a), harm = ps.filter(p => p.r1 > 5).length, sp = I18n.lang === 'en' ? ' ' : '';
+    $('fragNote').textContent = [tr('共 {0} 塊,散在長 {1}、寬 {2}的範圍,白點是最重的一塊。', ps.length.toLocaleString(), len(wide[0]), len(wide[1])), !harm ? tr('每塊的震波都很小,主要是直接砸中的危險。') : harm < ps.length ? tr('其中 {0} 塊的震波能震破 5 公尺外的玻璃,其餘主要是直接砸中的危險。', harm.toLocaleString()) : ''].join(sp);
+    const show = ps.slice(0, 6), rest = ps.slice(6); $('pieces').innerHTML = `<tr><th>${tr('重量')}</th><th>${tr('落地速度')}</th><th>${tr(water ? '空腔寬' : '坑寬')}</th><th>${tr('玻璃破裂')}</th></tr>` + show.map(p => `<tr><td>${kg(p.m)}</td><td>${speed(p.v)}</td><td>${len(2 * p.rim)}</td><td>${len(p.r1)}</td></tr>`).join('') + (rest.length ? `<tr><td colspan="4" style="text-align:left">${tr('其餘 {0} 塊合計 {1}', rest.length.toLocaleString(), kg(rest.reduce((a, p) => a + p.m, 0)))}</td></tr>` : '');
+  }
   const LS = { m: [.1, 1e5], h: [100, 40000] };
   const toS = (k, v) => 1000 * Math.log(v / LS[k][0]) / Math.log(LS[k][1] / LS[k][0]), fromS = (k, x) => { const v = LS[k][0] * (LS[k][1] / LS[k][0]) ** (x / 1000), p = 10 ** (Math.floor(Math.log10(v)) - 1); return +(Math.round(v / p) * p).toPrecision(3); };
   const POS = '可以貼上 Google 地圖的座標或 Plus Code,例如 24°47\'15.4"N 120°59\'51.3"E';
@@ -2911,33 +3040,33 @@ const Stats = (() => {
     const land = country(s.lat, s.lon), ci = CITIES.find(c => Math.hypot(c[1] - s.lat, c[2] - s.lon) < .01); water = known && known.lat === s.lat && known.lon === s.lon ? known.water : near ? real.mask(...off, 0) > 200 : !land && !(ci && ci[0] !== '太平洋中央');
     const eta = P.SHAPES[s.shape].eta;
     const drop = metal => { const f = P.fall({ h: s.h * 1000, m: s.m * 1000, shape: s.shape, ld: s.ld, tumble: s.tum, metal, angle: s.ang }); return [f, P.impact(f, water ? 'water' : s.soil, eta)]; };
-    [fall, hit] = drop(s.mat); hit.v = fall.v; hit.right = s.dir <= 180; hit.dir = [Math.sin(s.dir * Math.PI / 180), -Math.cos(s.dir * Math.PI / 180)]; hit.hard = s.soil === 'hard';
-    const mt = P.METALS[s.mat], left = fall.m / (s.m * 1000), note = [tr('密度 {0} g/cm³,約 {1}°C 開始熔化。', sig(mt.rho / 1000, 3), sig(mt.Tm - 273, 3))];
+    [fall, hit] = drop(s.mat); hit.right = s.dir <= 180; hit.dir = [Math.sin(s.dir * Math.PI / 180), -Math.cos(s.dir * Math.PI / 180)]; hit.hard = s.soil === 'hard'; P.strew(hit); const eq = hit.eq || [hit.r20, hit.r5, hit.r1];
+    const mt = P.METALS[s.mat], left = hit.m / (s.m * 1000), note = [tr('密度 {0} g/cm³,約 {1}°C 開始熔化。', sig(mt.rho / 1000, 3), sig(mt.Tm - 273, 3))];
     if (left < .5) note.push(tr('在空中熔掉大半,落地只剩 {0}% 的重量。', sig(left * 100)));
-    if (s.mat !== 'w') { const [f, i] = drop('w'); note.push(tr('落地速度 {0},玻璃破裂半徑 {1}。同重量的鎢合金棒是 {2} 和 {3}。', spd(fall.v), len(hit.r1), spd(f.v), len(i.r1))); }
+    if (s.mat !== 'w') { const [f, i] = drop('w'); if (f.pieces) { i.dir = hit.dir; P.strew(i); } note.push(tr('落地速度 {0},玻璃破裂半徑 {1}。同重量的鎢合金棒是 {2} 和 {3}。', spd(hit.v), len(eq[2]), spd(i.v), len(i.eq ? i.eq[2] : i.r1))); }
     if (fall.broke) note.push(tr('在 {0}高空撐不住而斷裂,碎成約 {1} 塊落地。', len(fall.broke.h), sig(fall.n))); else if (s.shape !== 'sphere' && fall.stress > .6) note.push(tr('受力最大時已達強度的 {0}%,差一點就斷。', Math.round(fall.stress * 100)));
     $('matNote').textContent = note.join(I18n.lang === 'en' ? ' ' : '');
-    rings = [[hit.rim, COL.rim, water ? '水面空腔邊緣' : '撞擊坑邊緣'], [hit.r20, COL.r20, water ? '船體嚴重受損' : '鋼筋混凝土建築嚴重損毀'], [hit.r5, COL.r5, water ? '上層結構損毀' : '一般住宅倒塌'], [hit.r1, COL.r1, '玻璃破裂、輕微受損']];
+    rings = [[hit.rim, COL.rim, water ? '水面空腔邊緣' : '撞擊坑邊緣'], [eq[0], COL.r20, water ? '船體嚴重受損' : '鋼筋混凝土建築嚴重損毀'], [eq[1], COL.r5, water ? '上層結構損毀' : '一般住宅倒塌'], [eq[2], COL.r1, '玻璃破裂、輕微受損']];
     $('place').textContent = tr(ci ? ci[0] : land || (water ? '海洋' : '陸地'));
     coord();
     const z = Math.round(clamp(Math.log2(4e7 * Math.cos(s.lat * Math.PI / 180) / (hit.r1 * 5 + 1)) + 1, 3, 18)); $('osm').href = `https://www.openstreetmap.org/?mlat=${s.lat.toFixed(5)}&mlon=${s.lon.toFixed(5)}#map=${z}/${s.lat.toFixed(5)}/${s.lon.toFixed(5)}`;
     $('soil').disabled = water; $('soilNote').hidden = !water; $('etaT').textContent = Math.round(eta * 100) + '%';
-    $('oV').textContent = spd(fall.v); $('oVs').textContent = tr('落地速度,約 {0} 馬赫', sig(fall.v / 340));
+    $('oV').textContent = spd(hit.v); $('oVs').textContent = tr(hit.pieces ? '最大碎塊的落地速度,約 {0} 馬赫' : '落地速度,約 {0} 馬赫', sig(hit.v / 340));
     $('oE').textContent = tnt(hit.tnt); const hi = hit.tnt / 15000; $('oEs').textContent = hi >= 1 ? tr('TNT 當量,廣島原子彈的 {0} 倍', sig(hi)) : hi > 1e-5 ? tr('TNT 當量,廣島原子彈的 1/{0}', sig(1 / hi)) : tr('TNT 當量,遠小於一般炸彈');
-    $('oC').textContent = len(2 * hit.rim); $('oCs').textContent = tr(fall.n > 1 ? water ? '單一碎塊的水面空腔直徑' : '單一碎塊的撞擊坑直徑' : water ? '水面空腔直徑(隨即回填)' : hit.asp > 1.02 ? '撞擊坑平均直徑' : '撞擊坑直徑'); $('oA').textContent = area(Math.PI * hit.r1 ** 2);
+    $('oC').textContent = len(2 * hit.rim); $('oCs').textContent = tr(fall.n > 1 ? water ? '最大碎塊的水面空腔直徑' : '最大碎塊的撞擊坑直徑' : water ? '水面空腔直徑(隨即回填)' : hit.asp > 1.02 ? '撞擊坑平均直徑' : '撞擊坑直徑'); $('oA').textContent = area(Math.PI * eq[2] ** 2);
     const mx = Math.max(...rings.map(r => r[0]));
     $('bars').innerHTML = rings.map(([r, c, t], i) => `<div><span style="--c:${i ? c : '#8f979b'}">${tr(t)}</span><i style="width:${Math.max(.6, r / mx * 100)}%;background:${i ? c : '#8f979b'}"></i><b>${len(r)}</b></div>`).join('');
-    const rows = [['落下總時間', time(fall.t)], ['最高速度', spd(fall.vmax)], ['大氣奪走的動能', Math.max(0, (1 - hit.E / (.5 * s.m * 1000 * (2 * 9.80665 * s.h * 1000 / (1 + s.h * 1000 / P.RE) + fall.side ** 2))) * 100).toFixed(1) + '%'], ['熔蝕掉的重量', (100 * (1 - fall.m / (s.m * 1000))).toFixed(2) + '%'], ...(fall.broke ? [['斷裂高度', len(fall.broke.h)], ['落地的碎塊數(估計)', sig(fall.n)], ['碎塊散布的半徑(估計)', len(fall.spread)]] : [['最大受力佔強度的比例', fall.stress < .01 ? tr('不到 1%') : Math.round(fall.stress * 100) + '%']]), ['鼻端最大熱通量', sig(fall.qmax / 1e6) + ' MW/m²'], ['落地動能', sig(hit.E / 1e9) + ' GJ'], ['穿入深度', len(hit.pen)], ['相當地震規模', hit.mag < 0 ? tr('小於 0') : hit.mag.toFixed(1)]];
+    const rows = [['落下總時間', time(fall.t)], ['最高速度', spd(fall.vmax)], ['大氣奪走的動能', Math.max(0, (1 - hit.E / (.5 * s.m * 1000 * (2 * 9.80665 * s.h * 1000 / (1 + s.h * 1000 / P.RE) + fall.side ** 2))) * 100).toFixed(1) + '%'], ['熔蝕掉的重量', (100 * (1 - hit.m / (s.m * 1000))).toFixed(2) + '%'], ...(fall.broke ? [['斷裂高度', len(fall.broke.h)], ['落地的碎塊數(估計)', sig(fall.n)], ['最大與最小碎塊', tr('{0}、{1}', kg(hit.pieces[0].m), kg(hit.pieces[hit.n - 1].m))], ['最慢的碎塊落地速度', speed(hit.pieces[hit.n - 1].v)], ['最後一塊晚多久落地', time(Math.max(...hit.pieces.map(p => p.late)))]] : [['最大受力佔強度的比例', fall.stress < .01 ? tr('不到 1%') : Math.round(fall.stress * 100) + '%']]), ['鼻端最大熱通量', sig(fall.qmax / 1e6) + ' MW/m²'], ['落地動能', sig(hit.E / 1e9) + ' GJ'], ['穿入深度', len(hit.pen)], ['相當地震規模', hit.mag < 0 ? tr('小於 0') : hit.mag.toFixed(1)]];
     if (fall.side) { rows.splice(2, 0, ['落地角度', Math.round(hit.deg) + '°'], ['投放時的橫向速度', spd(fall.side)], ['投放點到落點的水平距離', len(fall.range)]); if (hit.asp > 1.02) rows.push(['撞擊坑長 × 寬(示意)', len(2 * hit.rim * Math.sqrt(hit.asp)) + ' × ' + len(2 * hit.rim / Math.sqrt(hit.asp))]); }
-    if (off && Math.hypot(...off) < 1 && real.b.total) { const n = [0, 0, 0], unit = tr(real.b.merged ? ' 處' : ' 棟'); for (const r of real.b.dist) if (r < hit.r20) n[0]++; else if (r < hit.r5) n[1]++; else if (r < hit.r1) n[2]++; rows.push(['嚴重損毀的建築', n[0].toLocaleString() + unit], ['倒塌的建築', n[1].toLocaleString() + unit], ['玻璃破裂的建築', n[2].toLocaleString() + unit]); }
+    if (off && Math.hypot(...off) < 1 && real.b.total) { const n = [0, 0, 0], unit = tr(real.b.merged ? ' 處' : ' 棟'); let struck = 0; real.b.dist.forEach((d, i) => { const h = real.b.homes[i], [r, , hits] = hit.home ? hit.home(h[0], h[1], h[4]) : [d]; if (hits) struck++; if (r < hit.r20) n[0]++; else if (r < hit.r5) n[1]++; else if (r < hit.r1) n[2]++; }); if (hit.home) rows.push(['被碎片直接砸中的建築', struck.toLocaleString() + unit]); rows.push(['嚴重損毀的建築', n[0].toLocaleString() + unit], ['倒塌的建築', n[1].toLocaleString() + unit], ['玻璃破裂的建築', n[2].toLocaleString() + unit]); }
     if (water) {
       const w = Nature.steam(hit.E) / 1000, l = off && Math.hypot(...off) < 1 && real.lake ? Nature.drain(real.lake, hit) : null; rows.push(['最多能煮乾的水', w >= 1 ? sig(w) + ' ' + tr('公噸') : sig(w * 1000) + ' kg']);
       if (l) rows.push(['湖面下降(估計)', l.dry ? tr('整座見底') : l.drop < .01 ? tr('不到 1 公分') : len(l.drop)]);
     }
-    if (!water && !hit.hard && off && Math.hypot(...off) < 1) { const a = Nature.soaked(real, hit); if (a > 100) rows.push(['可能液化的面積(估計)', area(a)]); }
+    if (!water && !hit.hard && off && Math.hypot(...off) < 1) { const a = Nature.soaked(real, hit.field ? { ...hit, tnt: hit.shake } : hit); if (a > 100) rows.push(['可能液化的面積(估計)', area(a)]); }
     if (!water) rows.push(['噴出物覆蓋(厚 1 公分)', len(hit.ejecta)]);
     $('more').innerHTML = rows.map(([a, b]) => `<dt>${tr(a)}</dt><dd>${b}</dd>`).join('');
-    drawRod(); drawChart(); drawCut(); sync(); daylight();
+    drawRod(); drawChart(); drawCut(); $('fragBox').hidden = !hit.pieces; drawFrag(); sync(); daylight();
     globe.setRings(rings.slice(1).map(r => [r[0], r[1]]));
     build(); fetchMap(); forecast();
     try { localStorage.setItem('rod1', JSON.stringify(s)); } catch {}
@@ -2981,7 +3110,7 @@ const Stats = (() => {
   const touch = matchMedia('(pointer:coarse)').matches;
   function view(v) {
     s.view = v; $('vGlobe').setAttribute('aria-pressed', v === 'globe'); $('vSite').setAttribute('aria-pressed', v === 'site'); $('vSite').disabled = $('vGlobe').disabled = $('lang').disabled = !!anim; $('vAim').hidden = !(v === 'site' && s.done); $('vSite').textContent = tr(s.done ? '撞擊現場' : '落點地圖'); $('credit').hidden = !(v === 'site' && real && real !== 'wait');
-    $('hint').textContent = v === 'site' ? site.info + (s.done && fall.n > 1 && fall.spread > 1 ? tr(',碎塊散在半徑約 {0}內', len(fall.spread * 1.5)) : '') + tr(s.done ? hit.skew ? ',箭頭是飛來的方向,拖曳可環顧' : ',拖曳可環顧' : touch ? '。拖曳地圖移動落點,雙指可旋轉' : '。拖曳地圖移動落點,右鍵拖曳可旋轉') : tr(s.done ? '落點上的圓圈為真實比例,放大也很小。移動地球可換落點' : '移動地球,讓紅色標記對準落點');
+    $('hint').textContent = v === 'site' ? site.info + (s.done && hit.pieces ? tr(',共 {0} 塊碎片落地', sig(fall.n)) : '') + tr(s.done ? hit.skew ? ',箭頭是飛來的方向,拖曳可環顧' : ',拖曳可環顧' : touch ? '。拖曳地圖移動落點,雙指可旋轉' : '。拖曳地圖移動落點,右鍵拖曳可旋轉') : tr(s.done ? '落點上的圓圈為真實比例,放大也很小。移動地球可換落點' : '移動地球,讓紅色標記對準落點');
   }
   const wrap = lon => ((lon + 180) % 360 + 360) % 360 - 180;
   const reaim = () => { s.done = false; later = 0; $('laterR').value = 0; $('go').textContent = tr('投放'); };
@@ -3007,7 +3136,7 @@ const Stats = (() => {
   const lock = b => { $('go').textContent = tr(b ? '略過動畫' : '再投放一次'); document.querySelectorAll('#panel input,#panel select,#panel button:not(#go)').forEach(e => e.disabled = b); if (!b) $('soil').disabled = water; $('hud').hidden = !b; $('hint').hidden = b; };
   function finish() { if (!anim?.hit) Sound.stop(); anim = null; s.done = true; globe.setDrop(null); globe.setBlast(null); play(false); site.cur.el = .62; lock(false); build(); setLater(0); view('site'); }
   // 震波以每秒 46 單位擴散,玻璃在它掃過一半範圍時碎裂
-  const boom = () => { const n = real && real !== 'wait' ? real.b.dist.some(r => r > hit.rim && r < hit.r1) : real === null && !water; Sound.impact(hit.tnt, water, n ? 1.1 : null); if (anim) anim.hit = true; };
+  const boom = () => { const n = real && real !== 'wait' ? real.b.homes.some(([x, z, r, , w]) => { const q = hit.home ? hit.home(x, z, w)[0] : r; return r > hit.rim && q < hit.r1; }) : real === null && !water; Sound.impact(hit.tnt, water, n ? 1.1 : null); if (anim) anim.hit = true; };
   $('go').onclick = () => {
     if (anim) return finish();
     settle(); play(false); setLater(0); Stats.drop(s); Sound.release();
@@ -3106,7 +3235,7 @@ const Stats = (() => {
       else if (c < A + B) { const k = (c - A) / B, p = at(clock(k)); hud(p); if (p.n > anim.n) { if (anim.n < 2) Sound.crack(); anim.n = p.n; } Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q, p.g, fall.range - p.a * P.RE, !!hit.skew && right(), p); globe.setDrop(null); }
       else { tS = c - A - B - .45; act = site; if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t, M: fall.m / (s.m * 1000), n: fall.n }); if (tS > 0) $('hud').hidden = true; site.cur.az += dt * (hit.skew ? .02 : .05); lab = tS > 5.2; site.cur.el = mix(.36, .62, ease(clamp((tS - 3.4) / 4))); if (tS > 9.4) {
         // 夠大的撞擊再從太空看一次。真實範圍在這個高度小得看不見,放大多少倍寫在畫面上
-        const ts = tS - 9.4, big = hit.tnt > .05 && fall.v > 900; if (!big || ts > 6.5) { finish(); tS = Infinity; }
+        const ts = tS - 9.4, big = hit.tnt > .05 && hit.v > 900; if (!big || ts > 6.5) { finish(); tS = Infinity; }
         else { const R = clamp(.012 + .0052 * (Math.log10(hit.tnt) + 1), .012, .036); act = globe; lab = false; globe.setBlast({ t: ts, R, water, dir: s.dir, lean: hit.skew }); $('hint').hidden = false; $('hint').textContent = tr('從太空看同一次撞擊,範圍放大約 {0} 倍才看得見', sig(R * P.RE / hit.r1, 1)); }
       } }
     }
@@ -3180,7 +3309,7 @@ const Stats = (() => {
   $('pos').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); };
   $('pos').onchange = e => { const p = Coord.parse(e.target.value, [s.lat, s.lon], CITIES.map(c => [c[0], tr(c[0]), c[1], c[2]])); if (p) { move(...p, true); e.target.value = Coord.format(s.lat, s.lon); } posBad(!p, p?.guess); };
   $('vGlobe').onclick = () => view('globe'); $('vSite').onclick = () => view('site'); $('vAim').onclick = () => { reaim(); calc(); view('site'); };
-  const ro = new ResizeObserver(() => { drawRod(); drawChart(); drawCut(); });
+  const ro = new ResizeObserver(() => { drawRod(); drawChart(); drawCut(); drawFrag(); });
 
   // --cr、--hh:來源標示與提示折成好幾行時,其他東西往上讓
   globe.cur.lat = clamp(s.lat, -89.9, 89.9); globe.cur.lon = s.lon; quality(qual === 'auto' ? level : qual); globe.target(s.lat, s.lon, false); if (wxMode !== 'auto') setWx(Weather.PRESET[wxMode]); calc(); view(s.view); ro.observe($('panel')); new ResizeObserver(() => $('stage').style.setProperty('--cr', Math.max(0, $('credit').offsetHeight - 20) + 'px')).observe($('credit')); new ResizeObserver(() => $('stage').style.setProperty('--hh', Math.max(0, $('hint').offsetHeight - 34) + 'px')).observe($('hint')); $('load').remove();

@@ -66,8 +66,8 @@ select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px
 .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .chk{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:8px}
 .chk input{width:22px;height:22px;accent-color:var(--hot);flex:none}
-#rod,#chart,#cut{display:block;width:100%;background:var(--metal2);border-radius:6px}
-#rod{height:104px;margin-top:10px}#chart{height:180px}#cut{height:210px}
+#rod,#chart,#cut,#frag{display:block;width:100%;background:var(--metal2);border-radius:6px}
+#rod{height:104px;margin-top:10px}#chart{height:180px}#cut{height:210px}#frag{height:250px}#pieces{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px;font-variant-numeric:tabular-nums}#pieces th{font-weight:400;text-align:right;padding:2px 0}#pieces td{text-align:right;padding:2px 0;border-top:1px solid #0002}#pieces :first-child{text-align:left}
 svg text{font:500 13px "Barlow Semi Condensed","Noto Sans TC",sans-serif;fill:var(--ink)}
 dl{margin:0;display:grid;grid-template-columns:auto 1fr;row-gap:0}
 dt,dd{margin:0;padding:7px 0;border-bottom:1px solid var(--line)}
@@ -158,6 +158,12 @@ progress{width:220px;accent-color:var(--hot)}
   <svg id="chart" role="img" aria-labelledby="chartT"></svg>
   <h2 id="cutT">撞擊坑剖面</h2>
   <svg id="cut" role="img" aria-labelledby="cutT"></svg>
+  <div id="fragBox" hidden>
+    <h2 id="fragT">碎片落點圖</h2>
+    <svg id="frag" role="img" aria-labelledby="fragT"></svg>
+    <p id="fragNote" class="lead"></p>
+    <table id="pieces"></table>
+  </div>
   <h2>詳細數據</h2>
   <dl id="more"></dl>
   <details><summary>模型假設與限制</summary>
@@ -167,7 +173,7 @@ progress{width:220px;accent-color:var(--hot)}
     <li>大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。</li>
     <li>各材質的密度、熔點、導熱、熔化所需的熱與強度採概略值,同一種金屬會因合金與加工方式差上好幾倍。熱先把表面加熱到熔點,多出來的才會熔掉金屬,尖頭會越熔越鈍。棒身側面的加熱是粗估。不計算金屬燃燒,所以貧鈾、鈦的損失可能低估。</li>
     <li>迎面的壓力加上飛行時歪斜約 0.6 度造成的彎曲,超過材質受熱後的強度時,棒子就會斷裂。斷開的碎塊翻滾下落,撐不住就再對半分。歪斜的角度、斷成幾塊與散開的範圍都是假設,沒有定論,所以接近臨界值的棒子可能斷也可能不斷。</li>
-    <li>斷裂後,撞擊坑大小以單一碎塊計算,災害範圍把每塊的震波合併估算。碎塊散得很開時,災害範圍是面積相當的一個圓,集中畫在落點上。畫面最多畫 300 個碎片坑,太小的會放大到看得見。</li>
+    <li>斷裂後,每塊碎片各自計算重量、落點、落地速度、撞擊坑與震波。重量採指數分布,多數很小、少數很大,輕的減速快、落得近又晚。落點以最重的一塊為中心,散開的方向由固定的亂數決定。災害範圍把每塊的震波合併,當作同時抵達,所以可能偏大。面板上的半徑是面積相當的圓。現場動畫把落地時間壓縮在幾秒內,太小的坑會放大到看得見。</li>
     <li>撞擊坑採 Holsapple 縮放律,把棒子當成等重的球體。細長棒實際上會挖出更窄更深的坑。</li>
     <li>震波採 Collins 等人 (2005) 的 1 千噸曲線。多少能量會進入空氣並沒有定論,這裡依形狀假設為 <b id="etaT"></b>,災害半徑可能差到兩倍。</li>
     <li>撞擊現場的街道、建築、水域和綠地來自 OpenStreetMap。各地收錄的完整程度不同,沒有高度資料的建築以 5 公尺顯示,樹木位置為示意。</li>

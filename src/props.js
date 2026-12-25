@@ -27,7 +27,7 @@ const Props = (() => {
   const HEAD = terr => `#include <common>
 ${terr}attribute vec4 iP;attribute float tag;uniform float front,uS,ex;uniform vec4 zone;varying vec4 vI;varying vec2 vW2;`;
   const MOVE = car => `
-vec2 g0=iP.xy-off,o=normalize(g0+vec2(1e-3,0.));float r=length(g0),age=(front-r)*uS/46.,sd=iP.w,s2=fract(sd*17.3),lv=r<zone.y*1.15?3.:r<zone.z?2.:r<zone.w*.5?1.:0.;
+vec2 g0=iP.xy-off,o=away(g0),fd=fld(g0);float r=fd.x,age=(front-fd.y)*uS/46.,sd=iP.w,s2=fract(sd*17.3),lv=r<zone.y*1.15?3.:r<zone.z?2.:r<zone.w*.5?1.:0.;
 float c0=cos(iP.z),s0=sin(iP.z);vec3 q=vec3(position.x*c0+position.z*s0,position.y,-position.x*s0+position.z*c0);float th=0.,hop=0.,mv=0.;
 ${car ? `float k=clamp(age/(1.+.6*s2),0.,1.),e=1.-pow(1.-k,1.7);
 if(lv>2.5){th=1.5708*(2.+floor(sd*5.))*e;mv=mix(12.,34.,s2)*e;hop=mix(3.,9.,sd)*4.*k*(1.-k);}else if(lv>1.5){th=(sd<.5?1.5708*(1.+step(.3,sd)):0.)*e;mv=mix(1.5,7.,s2)*e;hop=(sd<.5?1.6:.3)*4.*k*(1.-k);}else if(lv>.5)mv=.5*s2*e;
@@ -61,7 +61,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.385,.34),ashAt(vW2)*.6);`).repla
   function pools(list, U, terr) {
     const q = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), g = new T.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('iP', new T.InstancedBufferAttribute(new Float32Array(list.flat()), 4)); g.instanceCount = list.length;
     const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: U,
-      vertexShader: `${terr}attribute vec4 iP;uniform float front,uS,ex;uniform vec4 zone;varying vec2 vQ;varying float vA;void main(){vec2 g=iP.xy-off+vec2(cos(iP.z),-sin(iP.z))*1.9+position.xz*19.;vQ=position.xz*2.;float r=length(iP.xy-off);vA=buried(iP.xy-off)>.5?0.:front>r&&r<zone.w*1.15?0.:1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(g.x+off.x,terr(g)*ex+.35,g.y+off.y,1.);}`,
+      vertexShader: `${terr}attribute vec4 iP;uniform float front,uS,ex;uniform vec4 zone;varying vec2 vQ;varying float vA;void main(){vec2 g=iP.xy-off+vec2(cos(iP.z),-sin(iP.z))*1.9+position.xz*19.;vQ=position.xz*2.;vec2 fd=fld(iP.xy-off);vA=buried(iP.xy-off)>.5?0.:front>fd.y&&fd.x<zone.w*1.15?0.:1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(g.x+off.x,terr(g)*ex+.35,g.y+off.y,1.);}`,
       fragmentShader: 'uniform float lamps;varying vec2 vQ;varying float vA;void main(){float d=length(vQ);gl_FragColor=vec4(vec3(1.,.7,.36)*lamps*vA*.42*pow(max(0.,1.-d),1.7),1.);}' }));
     m.frustumCulled = false; m.renderOrder = 1; m.userData.total = list.length; return m;
   }

@@ -71,7 +71,7 @@ const Physics = (() => {
     const mean = o => (Math.PI * o.D * o.L + Math.PI * o.D * o.D / 2) / 4, side = sidespeed(h, angle), T0 = 288;
     let t = 0, v = side, vmax = 0, qmax = 0;
     // w:向下的速度;u:橫向的速度;a:飛過的地心角;M:總重;n:塊數;loose:是否翻滾
-    let w = 0, u = side, a = 0, lastA = 0, M = m, n = 1, loose = roll, piece = b, area = roll ? mean(b) : Math.PI * R * R, tip = 0, noseLost = 0, H1 = 0, H2 = 0, thin = 1, stress = 0, broke = null, dist = 0; const splits = [];
+    let w = 0, u = side, a = 0, lastA = 0, M = m, n = 1, loose = roll, piece = b, area = roll ? mean(b) : Math.PI * R * R, tip = 0, noseLost = 0, H1 = 0, H2 = 0, thin = 1, stress = 0, broke = null, end = null, dist = 0; const splits = [];
     const path = [{ t, h, v, q: 0, a, g: side ? 0 : Math.PI / 2, M: 1, n: 1, tip: 0 }];
     let lastH = h, y = h, steps = 0, cds = roll ? [1, 1.4, 1.2] : s.cd;
     const acc = (y, w, u) => {
@@ -104,7 +104,7 @@ const Physics = (() => {
       const load = p * (broke || ball ? 1 : .5 * dragCoef(cds, 9) + .764 * (roll ? TUMBLE : SKEW) * ld * ld); if (!broke) stress = Math.max(stress, load / (Y * Math.max(.05, warm)));
       if (load > hold && n < 4096 && M > m * .002) {
         if (!broke) { broke = { h: y, v, t }; n = ball ? 2 : Math.max(2, Math.round(ld / PIECE)); mark(q); } else n *= 2;
-        splits.push([Math.sqrt(1.5 * d / rho), dist]); chunk(); mark(q);
+        splits.push([Math.sqrt(1.5 * d / rho), dist]); chunk(); mark(q); end = { y, w, u, a, t, M: M / m, H1, dist, spread: splits.slice(0, -1), k: splits[splits.length - 1][0] };
       }
       if (v > vmax) vmax = v;
       if (q > qmax) qmax = q;
@@ -113,7 +113,36 @@ const Physics = (() => {
     const ang = Math.atan2(w, u), last = path[path.length - 1].q; y = 0; mark(last);
     // 碎塊散開:每次斷裂給一點橫向速度,一路飛散到地面
     const spread = Math.hypot(0, ...splits.map(([k, at]) => k * (dist - at)));
-    return { t, v, m: M, n, broke, spread, stress, tip, ang, side, range: a * RE, vmax, qmax, path, body: b, piece, tumble: roll, area, rho };
+    const pieces = end ? shatter({ last: end, n, M: end.M * m, ball, rho, metal }) : null;
+    return { pieces, t, v, m: M, n, broke, spread, stress, tip, ang, side, range: a * RE, vmax, qmax, path, body: b, piece, tumble: roll, area, rho };
+  }
+
+  // ---------- 每塊碎片 ----------
+  const hash = (i, j) => { let h = Math.imul(i + 1, 374761393) ^ Math.imul(j + 1, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); h = Math.imul(h ^ h >>> 15, 2246822519); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+  // 單一碎塊從最後一次斷裂的位置落到地面
+  function tail({ y, w, u, a, H1 }, m, ball, metal) {
+    const { rho, Tm, Q, k, c } = METALS[metal], K = k * rho * c * (Tm - 288) ** 2, cd = [1, 1.4, 1.2], b = ball ? body('sphere', m, 1, rho) : body('flat', m, PIECE, rho), A0 = ball ? Math.PI * b.D * b.D / 4 : (Math.PI * b.D * b.L + Math.PI * b.D * b.D / 2) / 4;
+    let M = m, area = A0, H = H1, t = 0, s = 0, v = Math.hypot(w, u); const a0 = a;
+    for (let i = 0; y > 0 && i < 4000; i++) {
+      const D = .5 * density(y) * v * dragCoef(cd, v / sound(y)) * area / M, dt = Math.min(1, Math.max(y, 30) / 40 / Math.max(20, w), .06 / D), e = Math.exp(-D * dt), g = G0 * (RE / (RE + y)) ** 2 - u * u / (RE + y), f = (1 - e) / D;
+      y -= w * f + g * (dt - f) / D; const ux = u * f; a += ux / (RE + y); w = w * e + g * f; u *= e; v = Math.hypot(w, u); t += dt; s += v * dt;
+      const d = density(Math.max(0, y)), q = 1.7415e-4 * Math.sqrt(d / (b.D / 2)) * v ** 3 * .15;
+      if (q > 1e4 && M > m * .02) { const net = q - 5.67e-8 * Tm ** 4, inward = H ? .6366 * K / H : Infinity; if (net > 0 && 1.273 * q * H > K) { M = Math.max(m * .02, M - Math.max(0, net - inward) * 4 * area / Q * dt); H += Math.min(q, inward) * dt; area = A0 * (M / m) ** (2 / 3); } else H += q * dt; }
+    }
+    return { m: M, v, t, s, x: (a - a0) * RE, ang: Math.atan2(w, u), area };
+  }
+  // 碎塊大小採指數分布(Grady–Kipp):多數很小、少數很大;超過平均 2.5 倍的會再斷,不列入。由重到輕排
+  // 先算幾種重量怎麼落下,其餘用內插。al、cr:沿飛行方向與橫向的落點(公尺),以最重的一塊為原點;late:比第一塊晚多久落地
+  function shatter({ last, n, M, ball, rho, metal }) {
+    let w = Array.from({ length: n }, (_, i) => Math.min(2.5, Math.max(.03, -Math.log((i + .5) / n)))); const sum = w.reduce((a, b) => a + b), mean = M / n; w = w.map(q => q * n / sum);
+    const K = n > 1 ? 9 : 1, lo = Math.log(w[n - 1]), hi = Math.log(w[0]), step = (hi - lo) / (K - 1) || 1, cls = Array.from({ length: K }, (_, i) => tail(last, Math.exp(lo + step * i) * mean, ball, metal));
+    const list = w.map((q, i) => {
+      const f = Math.min(K - 1.0001, Math.max(0, (Math.log(q) - lo) / step)), j = Math.floor(f), k = f - j, A = cls[j], B = cls[j + 1], mid = key => A[key] + (B[key] - A[key]) * k, ang = mid('ang'), s = mid('s');
+      // 每次斷裂都給一點橫向速度,飛得越遠散得越開
+      const kick = Math.hypot(last.k * s, ...last.spread.map(([z, at]) => z * (last.dist - at + s))) * .7, r = Math.sqrt(-2 * Math.log(1 - .97 * hash(i, 2))), c = hash(i, 7) * Math.PI * 2;
+      return { m: q * mean * (A.m / (Math.exp(lo + step * j) * mean) * (1 - k) + B.m / (Math.exp(lo + step * (j + 1)) * mean) * k), v: Math.exp(Math.log(A.v) * (1 - k) + Math.log(B.v) * k), ang, area: Math.exp(Math.log(A.area) * (1 - k) + Math.log(B.area) * k), al: mid('x') + kick * r * Math.cos(c) / Math.max(.25, Math.sin(ang)), cr: kick * r * Math.sin(c), t: mid('t') };
+    });
+    const { al, cr } = list[0], first = Math.min(...list.map(p => p.t)); for (const p of list) { p.al -= al; p.cr -= cr; p.late = p.t - first; } return list;
   }
 
   // Collins 等人 (2005):1 千噸地表爆炸的尖峰過壓
@@ -135,25 +164,58 @@ const Physics = (() => {
   // 噴出物往前方飛得遠,往來向飛得近
   const lobe = (d, x, z) => 1 + (d.skew || 0) * (x * d.dir[0] + z * d.dir[1]) / (Math.hypot(x, z) || 1);
 
-  function impact(f, ground, eta) {
-    // 斷成多塊時,坑由單一碎塊決定;震波介於各炸各的與一起炸之間,看散得多開;散得很開時取面積相當的圓
-    const g = GROUND[ground], E = .5 * f.m * f.v * f.v, one = f.m / f.n, U2 = f.v * f.v, RHO = f.rho;
-    const a = Math.cbrt(3 * one / (4 * Math.PI * RHO)), rr = g.rho / RHO, mu = g.mu, nu = .33;
+  // 一塊(或整根)打進地面的坑
+  function dent({ m, v, ang, area }, ground, RHO) {
+    const g = GROUND[ground], U2 = v * v, a = Math.cbrt(3 * m / (4 * Math.PI * RHO)), rr = g.rho / RHO, mu = g.mu, nu = .33;
     const p2 = G0 * a / U2, p3 = g.Y / (g.rho * U2);
     const piV = g.K1 * (p2 * rr ** ((6 * nu - 2 - mu) / (3 * mu)) + (g.K2 * p3 * rr ** ((6 * nu - 2) / (3 * mu))) ** ((2 + mu) / 2)) ** (-3 * mu / (2 + mu));
     // 斜著撞時,坑徑依 Collins 等人乘上 sin 的立方根,往下穿的深度依 sin
-    const sin = Math.sin(f.ang), deg = f.ang * 180 / Math.PI, c = Math.cbrt(piV * one / g.rho * sin), R = g.Kr * c, rim = 1.3 * R;
+    const sin = Math.sin(ang), c = Math.cbrt(piV * m / g.rho * sin), R = g.Kr * c;
     // 侵徹深度:流體動力極限與剛體減速估計取較小者
-    const Leff = one / RHO / f.area;
-    const pen = Math.min(Leff * Math.sqrt(RHO / g.rho), RHO * Leff * U2 / (2 * g.S)) * sin;
-    const Eair = E * eta, reach = p => { const r = radiusFor(p, Eair / f.n); return f.n > 1 ? Math.min(Math.sqrt(f.n) * r, f.spread + r * Math.cbrt(1 + (f.n - 1) / (1 + (f.spread / r) ** 2))) : r; };
+    const Leff = m / RHO / area;
+    return { R, rim: 1.3 * R, depth: g.Kd * c, pen: Math.min(Leff * Math.sqrt(RHO / g.rho), RHO * Leff * U2 / (2 * g.S)) * sin };
+  }
+  // 斷成多塊時,坑的數字取最重的一塊(main);r20、r5、r1 是全部能量集中一處的半徑,實際範圍由 strew 合併每一塊算出
+  function impact(f, ground, eta) {
+    const ps = f.pieces, main = ps ? ps[0] : f, E = ps ? ps.reduce((s, p) => s + .5 * p.m * p.v * p.v, 0) : .5 * f.m * f.v * f.v, { R, rim, depth, pen } = dent(main, ground, f.rho), deg = main.ang * 180 / Math.PI;
+    const Eair = E * eta, r1 = radiusFor(6.9e3, Eair), one = r1 / Math.cbrt(E);
+    if (ps) for (const p of ps) { p.E = .5 * p.m * p.v * p.v; const q = dent(p, ground, f.rho); p.rim = q.rim; p.r1 = one * Math.cbrt(p.E); }
     return {
-      E, tnt: E / TNT, Eair, n: f.n, spread: f.spread, deg, asp: ground === 'water' ? 1 : oval(deg), skew: deg >= 89.5 ? 0 : .95 * Math.cos(f.ang), dir: [1, 0], rim, depth: g.Kd * c, pen,
-      r20: reach(138e3), r5: reach(34.5e3), r1: reach(6.9e3),
+      E, tnt: E / TNT, tnt1: ps ? ps[0].E / TNT : E / TNT, Eair, n: f.n, pieces: ps, m: ps ? ps.reduce((s, p) => s + p.m, 0) : f.m, v: main.v, deg, asp: ground === 'water' ? 1 : oval(deg), skew: deg >= 89.5 ? 0 : .95 * Math.cos(main.ang), dir: [1, 0], rim, depth, pen,
+      r20: radiusFor(138e3, Eair), r5: radiusFor(34.5e3, Eair), r1,
       ejecta: Math.cbrt((2 * R) ** 4 / (112 * .01)),
       mag: .67 * Math.log10(E) - 5.87
     };
   }
-  return { RE, TNT, SHAPES, GROUND, METALS, body, fall, impact, sidespeed, rimAt, lobe, density, sound, overpressure };
+  // 把每塊碎片放到地圖上(x 向東、z 向南),再合併成一張災害圖
+  // 震波的比例距離為 r / E^(1/3)。多塊同時爆時取 (Σ E / r³) 的 -1/3 次方:離一塊很近時由那塊決定,遠處等於全部能量集中一處
+  // 圖上每格存相當距離 D(換算成全部能量集中一處時的距離,可直接和 r20、r5、r1 比)與震波最早到達的時間 A(公尺,以畫面上的波速換算)
+  function strew(hit) {
+    const ps = hit.pieces; if (!ps) return; const [dx, dz] = hit.dir, cb = Math.cbrt(hit.E); let cx = 0, cz = 0;
+    for (const p of ps) { p.x = p.al * dx - p.cr * dz; p.z = p.al * dz + p.cr * dx; cx += p.x * p.E / hit.E; cz += p.z * p.E / hit.E; p.far = Math.hypot(p.x, p.z); }
+    const reach = ps.map(p => p.far + Math.max(p.r1, 3 * p.rim)).sort((a, b) => a - b), whole = Math.hypot(cx, cz) + hit.r1, most = reach[Math.floor((ps.length - 1) * .93)], N = 256;
+    // 能量夠集中時,遠處的震波會合併,範圍比單塊大
+    // 散得太遠時,現場畫面只取最重一塊的周圍,完整的分布看碎片落點圖
+    joint = most < 1.5 * hit.r1 ? Math.max(most, whole) : most, span = Math.max(ps[0].r1, hit.rim * 2.2, Math.min(joint, Math.max(8 * ps[0].r1, 260))), H = Math.max(whole, reach[reach.length - 1], span * 1.3) * 1.05, cell = 2 * H / N, wave = span * .46;
+    // 落地先後照實際順序,時間壓縮在 3.4 秒內
+    const lag = ps.map(p => p.late).sort((a, b) => a - b)[ps.length >> 1] + .3; for (const p of ps) { p.wait = 3.4 * p.late / (p.late + lag); }
+    const base = Math.min(...ps.map(p => p.wait)); for (const p of ps) p.wait -= base;
+    // 最重的幾十塊逐塊算,其餘先併成一團一團,再補上近處
+    const TOP = 48, G = 8, heap = new Map(); for (const p of ps.slice(TOP)) { const k = Math.floor((p.x / H + 1) / 2 * G) * 99 + Math.floor((p.z / H + 1) / 2 * G), o = heap.get(k) || { x: 0, z: 0, E: 0, wait: 9 }; o.x += p.x * p.E; o.z += p.z * p.E; o.E += p.E; o.wait = Math.min(o.wait, p.wait); heap.set(k, o); }
+    const src = [...ps.slice(0, TOP), ...[...heap.values()].map(o => ({ x: o.x / o.E, z: o.z / o.E, E: o.E, wait: o.wait, soft: H / G * .6 }))], sum = new Float32Array(N * N), D = new Float32Array(N * N), A = new Float32Array(N * N).fill(1e9);
+    const put = (p, i0, i1, j0, j1) => { const soft = Math.max(p.soft || 0, cell * .45) ** 2, w = p.wait * wave; for (let j = j0; j < j1; j++) { const z = (j + .5) * cell - H - p.z; for (let i = i0; i < i1; i++) { const x = (i + .5) * cell - H - p.x, q = x * x + z * z, r = Math.sqrt(q), o = j * N + i, s = Math.max(q, soft); sum[o] += p.E / (s * Math.sqrt(s)); if (r + w < A[o]) A[o] = r + w; } } };
+    for (const p of src) put(p, 0, N, 0, N);
+    for (const p of ps.slice(TOP)) { const i = Math.floor((p.x + H) / cell), j = Math.floor((p.z + H) / cell), k = Math.min(20, Math.ceil(p.r1 * 1.4 / cell)); put(p, Math.max(0, i - k), Math.min(N, i + k + 1), Math.max(0, j - k), Math.min(N, j + k + 1)); }
+    for (let o = 0; o < sum.length; o++) D[o] = cb / Math.cbrt(sum[o]);
+    const field = { N, H, D, A, cell }, read = (a, x, z, out) => { const u = (x + H) / cell - .5, v = (z + H) / cell - .5; if (u < 0 || v < 0 || u >= N - 1 || v >= N - 1) return out; const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, o = j * N + i; return (a[o] * (1 - f) + a[o + 1] * f) * (1 - g) + (a[o + N] * (1 - f) + a[o + N + 1] * f) * g; };
+    // 一棟建築的相當距離:w 為半寬。取中心與最近牆面的平均,和整根落下時的算法相同;hits:直接砸中它的塊數
+    const near = ps.slice(0, 400), at = (x, z) => { const r = Math.hypot(x, z); return [read(D, x, z, r), read(A, x, z, r)]; };
+    const home = (x, z, w) => { let [d, a] = at(x, z), hits = 0; for (const p of near) { const r = Math.hypot(x - p.x, z - p.z); if (r < w) hits++; if (r < p.r1 + w) d = Math.min(d, (Math.max(0, r - w) + r) / 2 * cb / Math.cbrt(p.E)); } return [d, a, hits]; };
+    // 三種程度各自的總面積。格子分不出來的小範圍,把每塊的圓加起來並扣掉重疊
+    const size = lv => { const part = ps[0].r1 * lv / hit.r1; let c = 0; for (const d of D) if (d < lv) c++; c *= cell * cell; if (part > 3 * cell) return c; const all = ps.reduce((s, p) => s + Math.PI * (p.r1 * lv / hit.r1) ** 2, 0), room = Math.PI * Math.max(most, ps[0].r1) ** 2; return Math.max(c, room * (1 - Math.exp(-all / room))); };
+    // 夠集中時,地面的反應以全部能量計算,否則只看最重的一塊
+    Object.assign(hit, { shake: most < hit.r1 ? hit.tnt : hit.tnt1, field, at, home, span, eq: [hit.r20, hit.r5, hit.r1].map(l => Math.sqrt(size(l) / Math.PI)) });
+  }
+  return { RE, TNT, SHAPES, GROUND, METALS, body, fall, impact, strew, sidespeed, rimAt, lobe, density, sound, overpressure };
 })();
 if (typeof module !== 'undefined') module.exports = Physics;
