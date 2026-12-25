@@ -92,7 +92,7 @@ const Scenes = (() => {
         list.forEach(([r, c]) => { const R = r / Physics.RE; rings.add(new T.Mesh(new T.RingGeometry(R * .93, R, 64), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide, depthTest: false, transparent: true }))); rings.children.at(-1).renderOrder = 3; });
       },
       stopFly() { fly = null; },
-      // at(時間比例) 傳回 { alt 高度, a 離落點的地心角 },以地球半徑與弧度為單位;now 為目前的時間比例;dir 為飛行方向;k 為鏡頭進度
+      // at(時間比例) 傳回 { alt 高度, a 離落點的地心角 },以地球半徑與弧度為單位;now 為目前的時間比例;dir 為飛行方向;right 為在畫面上往右飛;k 為鏡頭進度
       // 從太空看的撞擊:{ t 秒數, R 顯示的影響半徑, water };null 為結束
       setBlast(b) { blast = b; if (!b) { earth.hitV.set(0, 0, 0, 0); burst.visible = false; dust.show(false); } pin.visible = pulse.visible = rings.visible = !b; },
       get lens() { return { glow: blast ? .75 : .42, lim: .8 }; },
@@ -106,7 +106,7 @@ const Scenes = (() => {
           seg(lineG, f, 0, 1); seg(trailG, f, 0, now); head.position.copy(p);
           const east = new T.Vector3(0, 1, 0).cross(n); if (east.lengthSq() < 1e-4) east.set(1, 0, 0); east.normalize();
           // 斜向飛行時從軌跡的側面看,距離要容得下目前位置到落點
-          const slant = clamp(here.a / Math.max(alt, .02)), mid = along(T0, here.a * .5, 0), flank = new T.Vector3().crossVectors(T0, n); if (flank.y > 0) flank.negate(); east.lerp(flank, slant).normalize();
+          const slant = clamp(here.a / Math.max(alt, .02)), mid = along(T0, here.a * .5, 0), flank = new T.Vector3().crossVectors(T0, n); if (!drop.right) flank.negate(); east.lerp(flank, slant).normalize();
           const side = east.clone().multiplyScalar(.85).add(mid.clone().multiplyScalar(.6)).normalize(), wide = Math.max(alt, p.distanceTo(n) * .8);
           const look = p.clone().add(n).multiplyScalar(.5), want = mid.clone().multiplyScalar(1 + alt * .5).lerp(look, slant).add(side.multiplyScalar((.5 + wide * 1.55) * s));
           if (want.length() < 1.12) want.setLength(1.12);
@@ -152,7 +152,7 @@ totalEmissiveRadiance+=mix(mix(vec3(.55,.02,0.),vec3(1.5,.24,.015),smoothstep(.2
 
   // ---------- 追蹤鏡頭 ----------
   function Chase() {
-    const scene = new T.Scene(), cam = new T.PerspectiveCamera(42, 1, .1, 400), ROLL = -.32; let cr = Math.cos(ROLL), sr = Math.sin(ROLL), cw = cr, sw = sr; // cr、sr:棒子在畫面上的傾斜;cw、sw:地平線的傾斜
+    const scene = new T.Scene(), cam = new T.PerspectiveCamera(42, 1, .1, 400), ROLL = -.32; let side = 1, cr = Math.cos(ROLL), sr = Math.sin(ROLL), cw = cr, sw = sr; // cr、sr:棒子在畫面上的傾斜;cw、sw:地平線的傾斜
     const amb = new T.AmbientLight(0xbfd4ff, .5); scene.add(amb); const SUN = new T.Vector3(-5, 6, 7).normalize(), sun = new T.DirectionalLight(0xffffff, 2.4); sun.position.set(-5, 6, 7); scene.add(sun);
     const heat = new T.PointLight(0xff5a20, 0, 40); scene.add(heat);
     const tilt = new T.Group(); tilt.rotation.z = ROLL; scene.add(tilt);
@@ -208,10 +208,10 @@ gl_FragColor=vec4(c,1.);}`
     const SMOKE = [.74, .69, .64], WHITE = [.95, .97, 1], WARM = [1, .8, .62], tint = [0, 0, 0];
     // 以棒子的軸為上方的座標,轉成場景座標
     const put = (x, y, z, ...r) => sprites.add(cr * x - sr * y, sr * x + cr * y, z, ...r);
-    // 斜著飛時棒子躺得更平,剩下的角度由地平線的傾斜補足。g 為飛行方向與水平面的夾角
+    // side:1 為往左下飛,-1 為往右下飛。斜著飛時棒子躺得更平,剩下的角度由地平線的傾斜補足。g 為飛行方向與水平面的夾角
     function pose(g) {
-      const d = Math.PI / 2 - g, a = ROLL - .62 * Math.max(0, d + ROLL); cr = Math.cos(a); sr = Math.sin(a); cw = Math.cos(a + d); sw = Math.sin(a + d);
-      tilt.rotation.z = a; B.roll.value.set(cw, sw); down.set(sr, -cr, 0); rod?.material.userData.down.value.copy(down);
+      const d = Math.PI / 2 - g, a = ROLL - .62 * Math.max(0, d + ROLL); cr = Math.cos(a); sr = Math.sin(a) * side; cw = Math.cos(a + d); sw = Math.sin(a + d) * side;
+      tilt.rotation.z = a * side; B.roll.value.set(cw, sw); down.set(sr, -cr, 0); rod?.material.userData.down.value.copy(down);
     }
     return {
       scene, cam, quality(q) { lv = Effects.LEVEL[q]; }, lens: null,
@@ -224,12 +224,12 @@ gl_FragColor=vec4(c,1.);}`
         rod = rodMesh(shape, ld, color); tilt.add(rod); tumble = tb; spin = 0; rod.material.userData.down.value.copy(down); rod.material.userData.even.value = tb ? 1 : 0;
         const ball = shape === 'sphere'; bot = ball ? -1.9 : tumble ? -2.5 : -4.5; top = -bot; rad = ball ? 1.9 : tumble ? 2.2 : Math.max(.1, 4.5 / ld); slim = !ball && !tumble; tail = slim ? 0 : ball ? .6 : 1; B.city.value *= water ? 0 : 1; B.land.value.set(water ? 0x2f6480 : 0x75805f).convertLinearToSRGB();
       },
-      // g:飛行方向與水平面的夾角;left:離落點的水平距離(公尺)
-      update(dt, time, h, v, q, g = Math.PI / 2, left = 0) {
-        pose(g); B.mv.value = left; const sg_ = Math.max(.2, Math.sin(g)), a = clamp(Math.log10(Math.max(q, 1) / 2e5) / 2.2), k = h / 1000, thick = Math.exp(-k / 9);
+      // g:飛行方向與水平面的夾角;left:離落點的水平距離(公尺);right:在畫面上往右飛
+      update(dt, time, h, v, q, g = Math.PI / 2, left = 0, right = false) {
+        side = right ? -1 : 1; pose(g); B.mv.value = left * side; const sg_ = Math.max(.2, Math.sin(g)), a = clamp(Math.log10(Math.max(q, 1) / 2e5) / 2.2), k = h / 1000, thick = Math.exp(-k / 9);
         // 燒起來後鏡頭拉遠,讓尾焰入鏡;空氣越濃晃得越兇
         const s = (cam.aspect < 1 ? 1.35 : 1) * (1 + .42 * smooth(.02, .5, a)), jolt = (.03 + .1 * thick) * a * Math.min(1, v / 2000), sx = jolt * (Math.sin(time * 67) + Math.sin(time * 113 + 1)), sy = jolt * (Math.sin(time * 79 + 2) + Math.sin(time * 131)), rise = 2.4 * smooth(.02, .5, a);
-        cam.position.set(3 * s + sx, -3.5 + sy, 17 * s); cam.lookAt(-sr * (rise * .954 - 1.907) + sx * .5, cr * (rise * 1.053 - 1.686) + sy * .5, 0); cam.updateMatrixWorld();
+        cam.position.set(3 * s * side + sx, -3.5 + sy, 17 * s); cam.lookAt(-sr * (rise * .954 - 1.907) + sx * .5, cr * (rise * 1.053 - 1.686) + sy * .5, 0); cam.updateMatrixWorld();
         B.h.value = Math.max(h, 30); B.inv.value.copy(cam.projectionMatrixInverse); B.wm.value.copy(cam.matrixWorld);
         if (tumble) spin += dt * 5; rod.rotation.z = tumble ? spin : 0; rod.rotation.y += dt;
         rod.material.userData.heat.value = a;
@@ -267,7 +267,7 @@ gl_FragColor=vec4(c,1.);}`
           const y0 = (d.alt - h) * SC / sg_; if (y0 < -34 || y0 > 34) continue; const past = Math.max(0, y0 - bot), force = (.35 + .65 * a) * Math.min(1, v / 1500), push = 13 * force * (1 - Math.exp(-past / 6)), n = Math.round(d.p.length * (.35 + .65 * lv.p)), seen = smooth(34, 24, Math.abs(y0));
           for (let i = 0; i < n; i++) {
             const p = d.p[i], r = Math.sqrt(p[0] ** 2 + push ** 2), x = Math.cos(p[1]) * r, z = Math.sin(p[1]) * r, near = Math.exp(-((r - push) ** 2) / 14) * smooth(0, 4, past), y = y0 + p[2] + near * force * 2.2 - Math.exp(-p[0] / 5) * smooth(-6, 0, y0 - bot) * (past ? 0 : 1);
-            const gone = Math.hypot(-sr * y0 + cw * x - sw * (y - y0) - 3 * s, cr * y0 + sw * x + cw * (y - y0) + 3.5, z - 17 * s), g = a * Math.exp(-r / 9) * .9; for (let c = 0; c < 3; c++) tint[c] = mix(WHITE[c], WARM[c], g);
+            const gone = Math.hypot(-sr * y0 + cw * x - sw * (y - y0) - 3 * s * side, cr * y0 + sw * x + cw * (y - y0) + 3.5, z - 17 * s), g = a * Math.exp(-r / 9) * .9; for (let c = 0; c < 3; c++) tint[c] = mix(WHITE[c], WARM[c], g);
             // 雲在水平面上展開,中心在棒子的航線上
             const cx = -sr * y0 + cw * x - sw * (y - y0), cy = cr * y0 + sw * x + cw * (y - y0);
             sprites.add(cx, cy, z, d.size * p[3] * (1 + .25 * near), p[4], d.al * seen * smooth(4, 11, gone), 0, d.er + .3 * smooth(0, 1, near) * force, tint, p[5]);
@@ -484,6 +484,15 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
     const ringMat = color => { const m = new T.MeshBasicMaterial({ color, side: T.DoubleSide, depthTest: false, transparent: true }); m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${TERR}uniform float uS,ex;`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.z+=terr(vec2(position.x,-position.y)/uS)*ex*uS;'); }; return m; };
     let fake = null, fresh = false, rings = new T.Group(), S = 1, d = null, water = false, labels = [];
     scene.add(rings);
+    // 斜向撞擊時,地面上指出飛來方向的箭頭
+    const arrow = new T.Mesh(new T.BufferGeometry(), ringMat(0xffffff)); arrow.rotation.x = -Math.PI / 2; arrow.position.y = .3; arrow.renderOrder = 3; arrow.frustumCulled = false; scene.add(arrow);
+    function aimArrow() {
+      arrow.visible = d.skew > 0; if (!arrow.visible) return; const [x, z] = d.dir, end = d.rim * S * Physics.rimAt(d, -x, -z) + 2.5, head = 7, long = 46, p = [], ix = [], n = 20;
+      // s:往來向的距離;w:離中線的距離
+      const add = (s, w) => p.push(-x * s - z * w, z * s - x * w, 0); add(end, 0); add(end + head, 4.4); add(end + head, -4.4); ix.push(0, 1, 2);
+      for (let i = 0; i <= n; i++) { const s = end + head + (long - head) * i / n; add(s, 1.4); add(s, -1.4); if (i % 4 < 3 && i < n) { const o = 3 + i * 2; ix.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } }
+      arrow.geometry.dispose(); arrow.geometry = new T.BufferGeometry(); arrow.geometry.setAttribute('position', new T.Float32BufferAttribute(p, 3)); arrow.geometry.setIndex(ix);
+    }
     const shock = new T.Mesh(new T.SphereGeometry(1, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), new T.ShaderMaterial({
       transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { a: { value: 0 } },
       vertexShader: 'varying vec3 n,p;void main(){n=normalize(normalMatrix*normal);vec4 m=modelViewMatrix*vec4(position,1.);p=normalize(-m.xyz);gl_Position=projectionMatrix*m;}',
@@ -569,11 +578,11 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
       shadows(t) { const live = t > 0 && t < 5; if (live && every > 1 && ++this.sk % every) return false; const on = shade || live; shade = false; return on && sun.castShadow; }, sk: 0, lens: null, get labels() { return labels; }, info: '',
       // 選落點時平移地圖,x、z 為落點離地圖原點的公尺數
       slide(x, z) { U.off.value.set(x, z); U.hP.value.z = at0(); houses?.position.set(-x * S, 0, -z * S); trees?.position.set(-x * S, -U.hP.value.z * S, -z * S); for (const o of props) o.position.set(-x * S, 0, -z * S); for (const l of labels) l.p.y = 1 + land(l.p.x, l.p.z); shade = true; },
-      // 找一個不會被高樓擋住落點的觀看方位
-      clearView(from) {
+      // 找一個不會被高樓擋住落點的觀看方位,最多偏離 from 多少由 turn 決定
+      clearView(from, turn = Math.PI) {
         const homes = (map ? map.b : fake)?.homes || [], far = 300; let best = from, low = Infinity;
         for (let i = 0; i < 24; i++) {
-          const az = from + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 12, ux = Math.sin(az), uz = Math.cos(az); let c = i * .15; for (let f = 20; f < far; f += 14) c += Math.max(0, land(ux * f, uz * f) - f * .42) * .5;
+          const off = Math.ceil(i / 2) * Math.PI / 12; if (off > turn) break; const az = from + (i % 2 ? 1 : -1) * off, ux = Math.sin(az), uz = Math.cos(az); let c = i * .15; for (let f = 20; f < far; f += 14) c += Math.max(0, land(ux * f, uz * f) - f * .42) * .5;
           for (const [x, z, r, h, w] of homes) {
             if (r < d.r20 || r * S > far) continue; const f = (x * ux + z * uz) * S, side = Math.abs(x * uz - z * ux) * S - w * S; if (f < 0 || side > 26) continue;
             const over = h * S * U.ex.value + land(x * S, z * S) - f * .42; if (over > 0) c += Math.min(over, 60) * (side > 0 ? .6 * (1 - side / 26) : 1);
@@ -606,11 +615,14 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
         } else if (!real) street(null); if ((water || m) && !real && houses) { scene.remove(houses); houses.geometry.dispose(); houses = fake = null; }
         if (houses) houses.scale.setScalar(S); for (const o of props) { o.scale.setScalar(S); o.visible = S > .075; }
         rings.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); rings.clear();
+        aimArrow();
+        // 斜向撞擊時,標籤避開飛來的那一側;al:標籤往左挪自身寬度的幾倍
+        const sg = d.right ? 1 : -1, fly = Math.atan2(d.dir[1], d.dir[0]), spots = d.skew ? [[fly + sg * 1.571, .5], [fly - sg * .5, +!d.right], [fly + sg * .35, +!d.right], [fly + sg * 2.3, +d.right]] : [[2.5, 1], [-.95, 0], [-.15, 0], [2.3, 1]];
         labels = ringList.map(([r, c, t], i) => {
           const q = r * S, m = new T.Mesh(new T.RingGeometry(Math.max(0, q - .8), q, 160), ringMat(c));
           if (!i && d.asp > 1) { const p = m.geometry.attributes.position; for (let j = 0; j < p.count; j++) { const x = p.getX(j), y = p.getY(j), f = Physics.rimAt(d, x, -y); p.setXY(j, x * f, y * f); } }
           m.rotation.x = -Math.PI / 2; m.position.y = .3; m.renderOrder = 2; rings.add(m);
-          const a = [2.5, -.95, -.15, 2.3][i], q2 = i ? q : q * Physics.rimAt(d, Math.cos(a), Math.sin(a)); return { t, c, p: new T.Vector3(q2 * Math.cos(a), 1, q2 * Math.sin(a)) };
+          const [a, al] = spots[i], q2 = i ? q : q * Physics.rimAt(d, Math.cos(a), Math.sin(a)); return { t, c, al, low: al === .5, p: new T.Vector3(q2 * Math.cos(a), 1, q2 * Math.sin(a)) };
         });
       },
       // 災後時間(分鐘),只在動畫結束後有作用
@@ -649,6 +661,7 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
           U.wv.value.set(a >= 60 ? 0 : (a - (water ? .5 : 0)) * 23, big, water ? clamp(R * .32, 2, 5) : 1.6, a > 0 && a < 60 ? clamp(big * 7, 1.5, 22) : 0); U.cav.value.set(open * deep, Math.exp(-a / 14) * calmed, R);
         }
         rings.children.forEach((m, i) => { m.material.opacity = pre ? .75 : end ? 1 : clamp((front - labels[i].p.length()) / 10); });
+        arrow.material.opacity = pre || end ? .95 : clamp((t - 4.5) / 1.5);
         shock.visible = !end && t > 0 && front < 220; shock.scale.setScalar(Math.max(.01, front)); shock.material.uniforms.a.value = clamp(1.2 - front / 150) * power;
         const live = !end && t > 0; flash.visible = live && t < 1.6 && fireK > 0; flash.position.set(0, 5, 0); flash.scale.setScalar(60 + 300 * clamp(t * 9)); flash.material.opacity = fireK * clamp(1 - t / 1.6) ** 2;
         white.visible = live && t < .8 && fireK > 0; white.material.uniforms.a.value = fireK * (t < .05 ? 1 : Math.exp(-(t - .05) * 6) * clamp((.8 - t) * 4)) * .95;

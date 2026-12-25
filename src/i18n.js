@@ -210,6 +210,7 @@ const I18n = (() => {
     "受損": "Damaged",
     "倒塌": "Collapsed",
     "玻璃": "Windows",
+    ",箭頭是飛來的方向,拖曳可環顧": ". The arrow shows where it came from. Drag to look around",
     ",拖曳可環顧": ". Drag to look around",
     "。拖曳地圖移動落點,右鍵拖曳可旋轉": ". Drag the map to move the target, right-drag to rotate",
     "。拖曳地圖移動落點,雙指可旋轉": ". Drag the map to move the target, twist with two fingers to rotate",

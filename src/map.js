@@ -169,10 +169,12 @@ const RealMap = (() => {
     { at: '法國', box: [[42.3, -5.2, 51.1, 8.3], [41.3, 8.5, 43.1, 9.6]], max: 19, url: (z, x, y) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`, credit: [['IGN BD ORTHO', 'https://geoservices.ign.fr/bdortho']] }
   ];
   const picture = async (url, blank = 0) => { const r = await fetch(url, { signal: AbortSignal.timeout(15000) }); if (!r.ok || !/^image/.test(r.headers.get('content-type') || '')) throw Error(r.status); const b = await r.blob(); if (b.size < blank) throw Error('blank'); return createImageBitmap(b); };
+  // 連線偶爾會斷,重試兩次;伺服器說沒有的就不再問
+  const sure = async (url, blank, left = 2) => { try { return await picture(url, blank); } catch (e) { if (!left || /^(4\d\d|blank)$/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 500)); return sure(url, blank, left - 1); } };
   // 把圖磚拼進畫布;傳回缺了幾塊與共幾塊
   async function mosaic(g, px, half, F, src) {
     const k = px / (2 * half), z = clamp(Math.ceil(Math.log2(F.size(0) * k / 256) - .4), 0, src.max), n = 2 ** z, tiles = F.cover(z, half).filter(t => t.y >= 0 && t.y < n); let lost = 0;
-    const got = await Promise.all(tiles.map(t => picture(src.url(z, ((t.x % n) + n) % n, t.y), src.blank).catch(() => { lost++; return null; })));
+    const got = await Promise.all(tiles.map(t => sure(src.url(z, ((t.x % n) + n) % n, t.y), src.blank).catch(() => { lost++; return null; })));
     return { lost, all: tiles.length, paint() { g.imageSmoothingQuality = 'high'; got.forEach((b, i) => { if (!b) return; const t = tiles[i], x = Math.floor((t.ox + half) * k), y = Math.floor((t.oz + half) * k); g.drawImage(b, x, y, Math.ceil((t.ox + t.w + half) * k) - x, Math.ceil((t.oz + t.w + half) * k) - y); b.close(); }); } };
   }
   // 傳回 { near, far, credit };讀不到就傳回 null,畫面維持地圖樣式。land:落點所在的國家,海上為空
