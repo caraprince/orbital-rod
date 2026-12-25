@@ -2,7 +2,7 @@
 const Props = (() => {
   const T = THREE;
   // 落塵:順風拉長的一片,ash 為 0–1 的累積程度,p 為場景單位
-  const ASH = `uniform float ash;float ashAt(vec2 p){if(ash<=0.)return 0.;vec2 w=vec2(.863,.505),q=p-w*62.*ash,d=vec2(dot(q,w)/1.75,dot(q,vec2(-w.y,w.x)))/(38.+88.*ash);return ash*exp(-dot(d,d))*(.65+.55*vn(p*.09));}`;
+  const ASH = `uniform float ash;uniform vec3 wnd;float ashAt(vec2 p){if(ash<=0.)return 0.;vec2 w=wnd.xy,q=p-w*62.*wnd.z*ash,d=vec2(dot(q,w)/1.75,dot(q,vec2(-w.y,w.x)))/(38.+88.*ash);return ash*exp(-dot(d,d))*(.65+.55*vn(p*.09));}`;
   // 把幾塊幾何合成一個。每塊為 [幾何, 顏色, 種類];種類:0 一般、1 發光、2 車漆
   function merge(parts) {
     const pos = [], col = [], tag = [], c = new T.Color();

@@ -39,6 +39,8 @@ const Sound = (() => {
       air.g.gain.setTargetAtTime(.55 * k ** 2, t, T); air.lp.frequency.setTargetAtTime(180 + 2600 * k ** 2, t, T); air.hg.gain.setTargetAtTime(.4 * k ** 3, t, T); air.bp.frequency.setTargetAtTime(350 + 1500 * k, t, T);
       air.hum.frequency.setTargetAtTime(82 + v / 220, t, .2); air.hum2.frequency.setTargetAtTime(123.6 + v / 140, t, .2); air.ug.gain.setTargetAtTime(.055 * (1 - k), t, .2);
     },
+    // 棒子在空中斷裂
+    crack() { if (!bus) return; const t = ctx.currentTime + .01; burst(t, 'highpass', 1800, 700, .6, .001, .16); tone(t, 'triangle', 260, 60, .6, .002, .5); for (let i = 0; i < 9; i++) { const f = 900 + Math.random() * 2600; tone(t + Math.random() * .35, 'sine', f, f * .8, .09, .001, .25 + Math.random() * .4); } },
     // 撞擊:tnt 為當量(公噸),越大越低沉、越久;glass 為玻璃破裂的秒數,沒有則為 null
     impact(tnt, water, glass) {
       if (!bus) return; const t = ctx.currentTime + .01, z = clamp((Math.log10(Math.max(tnt, .001)) + 2) / 8), L = 3.6 + 5 * z;

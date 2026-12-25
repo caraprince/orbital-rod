@@ -28,15 +28,15 @@ const Sky = (() => {
   }
   // 現場的天空:地平線到天頂的漸層、太陽與星星;murk 為撞擊後的塵霾
   function dome() {
-    const U = { inv: { value: new T.Matrix4() }, wm: { value: new T.Matrix4() }, hor: { value: new T.Vector3() }, zen: { value: new T.Vector3() }, sunD: { value: new T.Vector3(0, 1, 0) }, sunC: { value: new T.Vector3() }, night: { value: 0 }, murk: { value: 0 } };
+    const U = { inv: { value: new T.Matrix4() }, wm: { value: new T.Matrix4() }, hor: { value: new T.Vector3() }, zen: { value: new T.Vector3() }, sunD: { value: new T.Vector3(0, 1, 0) }, sunC: { value: new T.Vector3() }, night: { value: 0 }, murk: { value: 0 }, cover: { value: .25 }, veil: { value: 0 } };
     const m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
       depthTest: false, depthWrite: false, uniforms: U,
       vertexShader: 'uniform mat4 inv,wm;varying vec3 d;void main(){vec4 v=inv*vec4(position.xy,1.,1.);d=mat3(wm)*(v.xyz/v.w);gl_Position=vec4(position.xy,.999,1.);}',
-      fragmentShader: `${Effects.NOISE}uniform vec3 hor,zen,sunD,sunC;uniform float night,murk;varying vec3 d;
+      fragmentShader: `${Effects.NOISE}uniform vec3 hor,zen,sunD,sunC;uniform float night,murk,cover,veil;varying vec3 d;
 void main(){vec3 n=normalize(d);float e=max(n.y,0.),s=max(dot(n,sunD),0.);vec3 c=mix(zen,hor,exp(-e*4.2));
-float cl=smoothstep(.5,.78,fbm(n.xz/(e+.12)*1.6+4.))*smoothstep(.02,.16,e);c=mix(c,mix(hor,vec3(1.),.35*(1.-night)),cl*.45);
-c+=sunC*(pow(s,6.)*.22+pow(s,60.)*.35+smoothstep(.9994,.9998,s)*(1.-murk))*(1.-.7*murk);
-vec2 q=n.xz/(1.+n.y)*150.;c+=step(.992,hs(floor(q)+7.))*smoothstep(.45,.1,length(fract(q)-.5))*night*smoothstep(.03,.2,e)*(1.-cl)*(1.-murk);
+float lo_=.66-.64*cover,cl=smoothstep(lo_,lo_+.28,fbm(n.xz/(e+.12)*1.6+4.))*smoothstep(.02,.16,e);c=mix(c,mix(hor,vec3(1.),.35*(1.-night)*(1.-veil)),cl*.45*(1.-.35*veil));
+c+=sunC*(1.-veil)*(pow(s,6.)*.22+pow(s,60.)*.35+smoothstep(.9994,.9998,s)*(1.-murk))*(1.-.7*murk);
+vec2 q=n.xz/(1.+n.y)*150.;c+=step(.992,hs(floor(q)+7.))*smoothstep(.45,.1,length(fract(q)-.5))*night*smoothstep(.03,.2,e)*(1.-cl)*(1.-murk)*(1.-veil);
 gl_FragColor=vec4(c,1.);}`
     }));
     m.frustumCulled = false; m.renderOrder = -10; return { mesh: m, U };

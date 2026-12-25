@@ -89,7 +89,6 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
     const debris = new T.Mesh(dg, dMat); debris.frustumCulled = false; debris.visible = false; scene.add(debris);
 
     let P = [], fires = [], lv = LEVEL.high, W = null;
-    const WIND = [.86, .5];
     // 固定的亂數,重建後火場位置不會跳動
     let seed = 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 
@@ -114,6 +113,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       // 水面沸騰的蒸汽;陸地撞擊時只有附近的河湖會冒
       if (o.fire > .1) { if (o.water) add('steam', n(170), i => ({ src: null, low: i % 3 === 0 })); else if (o.wet?.length) add('steam', n(70), () => ({ src: o.wet[Math.floor(rnd() * o.wet.length)] })); }
       for (const f of o.slides || []) add('slide', n(f.snow ? 34 : 30), i => ({ f, lead: i % (f.snow ? 2 : 3) === 0 }));
+      if (o.bits?.length) { const k = Math.min(5, Math.max(2, n(260) / o.bits.length)); add('poof', Math.round(o.bits.length * k), i => ({ b: o.bits[i % o.bits.length] })); }
       if (o.boils?.length) add('boil', n(150), () => ({ b: o.boils[Math.floor(rnd() * o.boils.length)] }));
       let c = 0; const put = (x, y, z, t, vx, vy, vz, size, col, hot) => { if (c >= DM) return; dP.set([x, y, z, t], c * 4); dV.set([vx, vy, vz, size], c * 4); dC.set([...col, hot], c * 4); const tl = (vy + Math.sqrt(vy * vy + 52 * y)) / 26; dL[c * 2] = o.ground(x, z); dL[c * 2 + 1] = o.ground(x + vx * tl, z + vz * tl); c++; };
       if (!o.water) {
@@ -151,7 +151,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
     let col = DUST;
     // t:撞擊後秒數;now:持續燃燒用的時鐘;傳回 false 代表看不見
     function place(p, t, now, end) {
-      const R = W.R, F = W.fire, ca = Math.cos(p.a), sa = Math.sin(p.a), fade = 1 - smooth(5, 9.3, t), wx = WIND[0], wz = WIND[1]; const K = W.skew, dx = W.dir[0] * K, dz = W.dir[1] * K, front = 1 + ca * dx + sa * dz; let x, y, z, s, al, h = 0, er = .02, rot = p.s;
+      const R = W.R, F = W.fire, ca = Math.cos(p.a), sa = Math.sin(p.a), fade = 1 - smooth(5, 9.3, t), { x: ux, z: uz, k: gust } = Weather.wind, wx = ux * gust, wz = uz * gust; const K = W.skew, dx = W.dir[0] * K, dz = W.dir[1] * K, front = 1 + ca * dx + sa * dz; let x, y, z, s, al, h = 0, er = .02, rot = p.s;
       const H = Math.min(82, R * 5.4) * mix(.5, 1, F), g = 1 - Math.exp(-t / 2);
       switch (p.type) {
         case 'cap': { // 向外翻捲的環狀雲頂
@@ -195,6 +195,9 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
           const f = p.f, q = p.lead ? t - f.t0 : t - f.t0 - p.u * f.dur; if (end || q < 0) return false; const f2 = (1 - smooth(6.4, 9.2, t)) * (p.lead ? 1 - smooth(f.dur, f.dur + 2, q) : 1 - smooth(2, 4.6, q)); if (f2 <= 0) return false;
           const v = (p.lead ? Math.min(1, q / f.dur) : p.u) * (f.pts.length - 1), i = Math.min(f.pts.length - 2, Math.floor(v)), g2 = 1 - Math.exp(-q * .9); x = mix(f.pts[i][0], f.pts[i + 1][0], v - i) + (p.v - .5) * f.w * 1.6 + wx * q; z = mix(f.pts[i][1], f.pts[i + 1][1], v - i) + (p.w - .5) * f.w * 1.6 + wz * q;
           s = clamp(f.w * .45, 1.3, 7) * (.5 + 1.1 * g2) * (.7 + .6 * p.w); y = s * .4 + q * .9 * p.v; al = .5 * f2 * smooth(0, .25, q); er = .06 + .4 * (1 - f2); col = f.snow ? [.98, .97, .95] : [.6, .51, .4]; if (f.snow) { s *= 1.5; y = s * .5 + q * (1 + 2.5 * p.v); al *= 1.25; } rot += q * .4 * (p.w - .5); break;
+        }
+        case 'poof': { // 碎片各自落地揚起的塵土或水花
+          const [bx, bz, bw, t0] = p.b, q = t - t0; if (end || q < 0 || q > 3.5) return false; const g2 = 1 - Math.exp(-q * 2.2); x = bx + ca * bw * 1.6 * g2 * p.v + wx * q * .7; z = bz + sa * bw * 1.6 * g2 * p.v + wz * q * .7; s = bw * (.5 + 1.3 * g2) * (.7 + .6 * p.w); y = s * .3 + bw * (W.water ? 4 : 2.6) * p.u * g2 * (W.water ? 1.6 - q * .5 : 1); if (y < 0) return false; al = .6 * smooth(0, .1, q) * (1 - smooth(1, 3.5, q)); er = .06 + .4 * smooth(.8, 3.5, q); col = W.water ? FOAM : DUST; rot += q * (p.w - .5); break;
         }
         case 'crater': {
           const a = end ? Math.exp(-mins / 70) : smooth(2.5, 6, t); if (a <= 0) return false; const u = (p.u + now / 9) % 1; x = R * .6 * p.v * ca + wx * u * u * 16; z = R * .6 * p.v * sa + wz * u * u * 16; y = u * R * 2.4; s = R * (.2 + .6 * u); al = a * (end ? .2 : .32) * smooth(0, .15, u) * (1 - smooth(.35, 1, u)); er = .1 + .4 * u; col = F > .15 ? [.4, .37, .35] : DUST; rot += u * 1.5; break;

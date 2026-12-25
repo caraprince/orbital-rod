@@ -73,7 +73,7 @@
       for (let v = 0; v <= vm; v += step) g += `<path d="M${l} ${y(v * 1000)}H${r}" stroke="#aeb2b1"/><text x="${l - 6}" y="${y(v * 1000) + 4}" text-anchor="end">${+v.toFixed(1)}</text>`;
       for (const k of [0, 10, 100, 1000, 10000]) if (k < H * .7) g += `<text x="${x(k * 1000)}" y="${b + 17}" text-anchor="${k ? 'middle' : 'end'}">${k ? k.toLocaleString() : tr('地面')}</text>`;
       const a = x(Math.min(1e5, H * 1000));
-      return `<rect x="${a}" y="${t}" width="${r - a}" height="${b - t}" fill="#b4c6d3"/><text x="${r - 5}" y="${b - 8}" text-anchor="end">${tr('大氣層')}</text>${g}<path d="M${fall.path.map(p => x(p.h).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('L')}" fill="none" stroke="#d9301a" stroke-width="2.5"/><text x="4" y="15">km/s</text><text x="${(l + r) / 2}" y="${h - 7}" text-anchor="middle">${tr('高度(公里,對數刻度)')}</text>`;
+      return `<rect x="${a}" y="${t}" width="${r - a}" height="${b - t}" fill="#b4c6d3"/><text x="${r - 5}" y="${b - 8}" text-anchor="end">${tr('大氣層')}</text>${g}<path d="M${fall.path.map(p => x(p.h).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('L')}" fill="none" stroke="#d9301a" stroke-width="2.5"/>${fall.broke ? `<circle cx="${x(fall.broke.h)}" cy="${y(fall.broke.v)}" r="4.5" fill="#15171a"/><text x="${x(fall.broke.h) + (x(fall.broke.h) > (l + r) / 2 ? -9 : 9)}" y="${Math.min(b - 6, y(fall.broke.v) + 18)}" text-anchor="${x(fall.broke.h) > (l + r) / 2 ? 'end' : 'start'}">${tr('斷裂')}</text>` : ''}<text x="4" y="15">km/s</text><text x="${(l + r) / 2}" y="${h - 7}" text-anchor="middle">${tr('高度(公里,對數刻度)')}</text>`;
     });
   }
   function drawCut() {
@@ -113,6 +113,7 @@
     const mt = P.METALS[s.mat], left = fall.m / (s.m * 1000), note = [tr('密度 {0} g/cm³,約 {1}°C 開始熔化。', sig(mt.rho / 1000, 3), sig(mt.Tm - 273, 3))];
     if (left < .5) note.push(tr('在空中熔掉大半,落地只剩 {0}% 的重量。', sig(left * 100)));
     if (s.mat !== 'w') { const [f, i] = drop('w'); note.push(tr('落地速度 {0},玻璃破裂半徑 {1}。同重量的鎢合金棒是 {2} 和 {3}。', spd(fall.v), len(hit.r1), spd(f.v), len(i.r1))); }
+    if (fall.broke) note.push(tr('在 {0}高空撐不住而斷裂,碎成約 {1} 塊落地。', len(fall.broke.h), sig(fall.n))); else if (s.shape !== 'sphere' && fall.stress > .6) note.push(tr('受力最大時已達強度的 {0}%,差一點就斷。', Math.round(fall.stress * 100)));
     $('matNote').textContent = note.join(I18n.lang === 'en' ? ' ' : '');
     rings = [[hit.rim, COL.rim, water ? '水面空腔邊緣' : '撞擊坑邊緣'], [hit.r20, COL.r20, water ? '船體嚴重受損' : '鋼筋混凝土建築嚴重損毀'], [hit.r5, COL.r5, water ? '上層結構損毀' : '一般住宅倒塌'], [hit.r1, COL.r1, '玻璃破裂、輕微受損']];
     $('place').textContent = tr(ci ? ci[0] : land || (water ? '海洋' : '陸地'));
@@ -121,10 +122,10 @@
     $('soil').disabled = water; $('soilNote').hidden = !water; $('etaT').textContent = Math.round(eta * 100) + '%';
     $('oV').textContent = spd(fall.v); $('oVs').textContent = tr('落地速度,約 {0} 馬赫', sig(fall.v / 340));
     $('oE').textContent = tnt(hit.tnt); const hi = hit.tnt / 15000; $('oEs').textContent = hi >= 1 ? tr('TNT 當量,廣島原子彈的 {0} 倍', sig(hi)) : hi > 1e-5 ? tr('TNT 當量,廣島原子彈的 1/{0}', sig(1 / hi)) : tr('TNT 當量,遠小於一般炸彈');
-    $('oC').textContent = len(2 * hit.rim); $('oCs').textContent = tr(water ? '水面空腔直徑(隨即回填)' : hit.asp > 1.02 ? '撞擊坑平均直徑' : '撞擊坑直徑'); $('oA').textContent = area(Math.PI * hit.r1 ** 2);
+    $('oC').textContent = len(2 * hit.rim); $('oCs').textContent = tr(fall.n > 1 ? water ? '單一碎塊的水面空腔直徑' : '單一碎塊的撞擊坑直徑' : water ? '水面空腔直徑(隨即回填)' : hit.asp > 1.02 ? '撞擊坑平均直徑' : '撞擊坑直徑'); $('oA').textContent = area(Math.PI * hit.r1 ** 2);
     const mx = Math.max(...rings.map(r => r[0]));
     $('bars').innerHTML = rings.map(([r, c, t], i) => `<div><span style="--c:${i ? c : '#8f979b'}">${tr(t)}</span><i style="width:${Math.max(.6, r / mx * 100)}%;background:${i ? c : '#8f979b'}"></i><b>${len(r)}</b></div>`).join('');
-    const rows = [['落下總時間', time(fall.t)], ['最高速度', spd(fall.vmax)], ['大氣奪走的動能', Math.max(0, (1 - hit.E / (.5 * s.m * 1000 * (2 * 9.80665 * s.h * 1000 / (1 + s.h * 1000 / P.RE) + fall.side ** 2))) * 100).toFixed(1) + '%'], ['熔蝕掉的重量', (100 * (1 - fall.m / (s.m * 1000))).toFixed(2) + '%'], ['鼻端最大熱通量', sig(fall.qmax / 1e6) + ' MW/m²'], ['落地動能', sig(hit.E / 1e9) + ' GJ'], ['穿入深度', len(hit.pen)], ['相當地震規模', hit.mag < 0 ? tr('小於 0') : hit.mag.toFixed(1)]];
+    const rows = [['落下總時間', time(fall.t)], ['最高速度', spd(fall.vmax)], ['大氣奪走的動能', Math.max(0, (1 - hit.E / (.5 * s.m * 1000 * (2 * 9.80665 * s.h * 1000 / (1 + s.h * 1000 / P.RE) + fall.side ** 2))) * 100).toFixed(1) + '%'], ['熔蝕掉的重量', (100 * (1 - fall.m / (s.m * 1000))).toFixed(2) + '%'], ...(fall.broke ? [['斷裂高度', len(fall.broke.h)], ['落地的碎塊數(估計)', sig(fall.n)], ['碎塊散布的半徑(估計)', len(fall.spread)]] : [['最大受力佔強度的比例', fall.stress < .01 ? tr('不到 1%') : Math.round(fall.stress * 100) + '%']]), ['鼻端最大熱通量', sig(fall.qmax / 1e6) + ' MW/m²'], ['落地動能', sig(hit.E / 1e9) + ' GJ'], ['穿入深度', len(hit.pen)], ['相當地震規模', hit.mag < 0 ? tr('小於 0') : hit.mag.toFixed(1)]];
     if (fall.side) { rows.splice(2, 0, ['落地角度', Math.round(hit.deg) + '°'], ['投放時的橫向速度', spd(fall.side)], ['投放點到落點的水平距離', len(fall.range)]); if (hit.asp > 1.02) rows.push(['撞擊坑長 × 寬(示意)', len(2 * hit.rim * Math.sqrt(hit.asp)) + ' × ' + len(2 * hit.rim / Math.sqrt(hit.asp))]); }
     if (off && Math.hypot(...off) < 1 && real.b.total) { const n = [0, 0, 0], unit = tr(real.b.merged ? ' 處' : ' 棟'); for (const r of real.b.dist) if (r < hit.r20) n[0]++; else if (r < hit.r5) n[1]++; else if (r < hit.r1) n[2]++; rows.push(['嚴重損毀的建築', n[0].toLocaleString() + unit], ['倒塌的建築', n[1].toLocaleString() + unit], ['玻璃破裂的建築', n[2].toLocaleString() + unit]); }
     if (water) {
@@ -136,7 +137,7 @@
     $('more').innerHTML = rows.map(([a, b]) => `<dt>${tr(a)}</dt><dd>${b}</dd>`).join('');
     drawRod(); drawChart(); drawCut(); sync(); daylight();
     globe.setRings(rings.slice(1).map(r => [r[0], r[1]]));
-    build(); fetchMap();
+    build(); fetchMap(); forecast();
     try { localStorage.setItem('rod1', JSON.stringify(s)); } catch {}
   }
   // ---------- 線上地圖 ----------
@@ -178,7 +179,7 @@
   const touch = matchMedia('(pointer:coarse)').matches;
   function view(v) {
     s.view = v; $('vGlobe').setAttribute('aria-pressed', v === 'globe'); $('vSite').setAttribute('aria-pressed', v === 'site'); $('vSite').disabled = $('vGlobe').disabled = $('lang').disabled = !!anim; $('vAim').hidden = !(v === 'site' && s.done); $('vSite').textContent = tr(s.done ? '撞擊現場' : '落點地圖'); $('credit').hidden = !(v === 'site' && real && real !== 'wait');
-    $('hint').textContent = v === 'site' ? site.info + tr(s.done ? hit.skew ? ',箭頭是飛來的方向,拖曳可環顧' : ',拖曳可環顧' : touch ? '。拖曳地圖移動落點,雙指可旋轉' : '。拖曳地圖移動落點,右鍵拖曳可旋轉') : tr(s.done ? '落點上的圓圈為真實比例,放大也很小。移動地球可換落點' : '移動地球,讓紅色標記對準落點');
+    $('hint').textContent = v === 'site' ? site.info + (s.done && fall.n > 1 && fall.spread > 1 ? tr(',碎塊散在半徑約 {0}內', len(fall.spread * 1.5)) : '') + tr(s.done ? hit.skew ? ',箭頭是飛來的方向,拖曳可環顧' : ',拖曳可環顧' : touch ? '。拖曳地圖移動落點,雙指可旋轉' : '。拖曳地圖移動落點,右鍵拖曳可旋轉') : tr(s.done ? '落點上的圓圈為真實比例,放大也很小。移動地球可換落點' : '移動地球,讓紅色標記對準落點');
   }
   const wrap = lon => ((lon + 180) % 360 + 360) % 360 - 180;
   const reaim = () => { s.done = false; later = 0; $('laterR').value = 0; $('go').textContent = tr('投放'); };
@@ -194,7 +195,13 @@
   let raf = 0; const change = o => { if (anim) return; Object.assign(s, o); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { calc(); view(s.view); }); };
 
   // ---------- 投放 ----------
-  const at = t => { const p = fall.path; let a = 0, b = p.length - 1; while (b - a > 1) { const c = a + b >> 1; p[c].t <= t ? a = c : b = c; } const A = p[a], B = p[b], k = clamp((t - A.t) / (B.t - A.t || 1)); return { t, h: A.h + (B.h - A.h) * k, v: A.v + (B.v - A.v) * k, q: A.q + (B.q - A.q) * k, a: A.a + (B.a - A.a) * k, g: A.g + (B.g - A.g) * k }; };
+  const at = t => { const p = fall.path; let a = 0, b = p.length - 1; while (b - a > 1) { const c = a + b >> 1; p[c].t <= t ? a = c : b = c; } const A = p[a], B = p[b], k = clamp((t - A.t) / (B.t - A.t || 1)); return { t, h: A.h + (B.h - A.h) * k, v: A.v + (B.v - A.v) * k, q: A.q + (B.q - A.q) * k, a: A.a + (B.a - A.a) * k, g: A.g + (B.g - A.g) * k, M: A.M + (B.M - A.M) * k, blunt: (A.tip + (B.tip - A.tip) * k) / (fall.body.D / 2), n: A.n }; };
+  // 追蹤鏡頭的進度換成落下的時間;會斷裂時,留一段時間看它散開
+  const clock = k => {
+    const { t1, tb } = anim, T = fall.t, two = (k, t2, k2, end) => k < k2 ? t1 + (t2 - t1) * k / k2 : t2 + (end - t2) * (k - k2) / (1 - k2); if (!tb) return two(k, anim.t2, anim.k2, T);
+    const cut = 1 - mix(.12, .52, clamp((T - tb) / 3)); if (k > cut) return tb + (T - tb) * ((k - cut) / (1 - cut)) ** 1.7;
+    return tb > anim.t2 ? two(k / cut, anim.t2, anim.k2, tb) : t1 + (tb - t1) * k / cut;
+  };
   const lock = b => { $('go').textContent = tr(b ? '略過動畫' : '再投放一次'); document.querySelectorAll('#panel input,#panel select,#panel button:not(#go)').forEach(e => e.disabled = b); if (!b) $('soil').disabled = water; $('hud').hidden = !b; $('hint').hidden = b; };
   function finish() { if (!anim?.hit) Sound.stop(); anim = null; s.done = true; globe.setDrop(null); globe.setBlast(null); play(false); site.cur.el = .62; lock(false); build(); setLater(0); view('site'); }
   // 震波以每秒 46 單位擴散,玻璃在它掃過一半範圍時碎裂
@@ -209,11 +216,11 @@
     chase.setRod(s.shape, s.ld, fall.tumble, P.METALS[s.mat].color, water); ren.compile(chase.scene, chase.cam); globe.stopFly();
     // 最後 14 公里放慢,看得清楚穿過雲層;本來就慢的棒子照原速度
     const t2 = fall.path.find(p => p.h <= Math.min(14e3, split)).t, k2 = clamp(1 - (fall.t - t2) / (fall.t - t1), .4, .55);
-    anim = { c: 0, t1, t2, k2, A: 4.8, B: 6 }; view('globe'); lock(true);
+    anim = { c: 0, t1, t2, k2, A: 4.8, B: 6, tb: fall.broke?.t, n: 1 }; view('globe'); lock(true);
   };
   // 斜向撞擊從側面看。地球、墜落、現場三個鏡頭都在航線的同一側:往東飛的在畫面上往右,往西飛的往左
   const right = () => hit.right, sideOn = () => { const [x, z] = hit.dir; return right() ? Math.atan2(-z, x) : Math.atan2(z, -x); };
-  const hud = p => { $('hH').textContent = p.h >= 1e6 ? Math.round(p.h / 1000).toLocaleString() + ' km' : (p.h / 1000).toFixed(1) + ' km'; $('hV').textContent = spd(p.v); $('hT').textContent = time(p.t); };
+  const hud = p => { $('hH').textContent = p.h >= 1e6 ? Math.round(p.h / 1000).toLocaleString() + ' km' : (p.h / 1000).toFixed(1) + ' km'; $('hV').textContent = spd(p.v); $('hT').textContent = time(p.t); const m = p.M * 100; $('hM').textContent = (m > 99.95 ? '100' : m >= 10 ? m.toFixed(1) : m.toFixed(2)) + '%'; $('hMt').textContent = tr('剩餘重量') + (p.n > 1 ? ' · ' + tr('{0} 塊', sig(p.n)) : ''); };
 
   // ---------- 瞄準鏡:落點的最大倍率地圖 ----------
   const HALF = 160; let lens = null, lensKey = '', lensAt = '', lensT = 0, lensBad = '';
@@ -246,11 +253,30 @@
   $('laterR').oninput = e => { play(false); setLater(+e.target.value); };
   $('laterP').onclick = () => { if (!playing && +$('laterR').value >= 100) setLater(0); play(!playing); };
 
+  // ---------- 現場天氣 ----------
+  let wx = Weather.PRESET.clear, wxMode = 'auto', wxKey = '', wxWait = 0; try { const m = localStorage.getItem('rodWx'); if (Object.hasOwn(Weather.PRESET, m)) wxMode = m; } catch {}
+  const FROM = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
+  function setWx(w, live) { wx = w; Weather.blow(w); site.weather(w); daylight(); skyNote(live ? w : null, ''); }
+  // live:讀到的即時天氣;其餘情況只顯示說明
+  let wxLive = null, wxMsg = '';
+  function skyNote(live, msg) {
+    wxLive = live; wxMsg = msg; const link = `<a href="https://www.met.no/en" target="_blank" rel="noopener">MET Norway</a>`, lic = `<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>`; $('wxC').innerHTML = live ? tr('天氣') + ' ' + link + ' · ' : '';
+    if (!live) { $('wxT').textContent = msg ? tr(msg) : ''; return; }
+    const sky = live.wet ? live.snow ? '下雪' : live.thunder ? '雷雨' : live.mm > 4 ? '大雨' : live.mm < .5 ? '小雨' : '下雨' : live.fog > .5 ? '有霧' : live.cloud < .25 ? '晴朗' : live.cloud < .75 ? '多雲' : '陰天';
+    $('wxT').innerHTML = tr('落點現在{0},{1}°C,吹{2}風,每秒 {3} 公尺。', tr(sky), Math.round(live.temp), tr(FROM[Math.round(live.from / 45) % 8]), Math.round(live.wind)) + (I18n.lang === 'en' ? ' ' : '') + tr('資料來自 {0}({1}),已換算成畫面效果。查詢時會送出落點的約略位置。', link, lic);
+  }
+  // 換了地點才查詢;停下來一會兒才送出
+  function forecast() {
+    if (wxMode !== 'auto') return; const { lat, lon } = s, k = Weather.key(lat, lon); if (k === wxKey) return; wxKey = k; clearTimeout(wxWait); skyNote(null, '正在讀取天氣');
+    wxWait = setTimeout(async () => { let w = null; try { w = await Weather.load(lat, lon); } catch (e) { console.warn('天氣載入失敗', e); } if (k !== wxKey || wxMode !== 'auto') return; if (w) setWx(w, true); else { setWx(Weather.PRESET.clear); skyNote(null, '現在讀不到這裡的天氣,先用晴天和西北風代替。'); wxKey = ''; } }, 600);
+  }
+  $('wxM').value = wxMode; $('wxM').onchange = e => { wxMode = e.target.value; wxKey = ''; clearTimeout(wxWait); try { localStorage.setItem('rodWx', wxMode); } catch {} if (wxMode === 'auto') forecast(); else setWx(Weather.PRESET[wxMode]); };
+
   // ---------- 現場光線 ----------
   let sunMode = 'auto'; try { const m = localStorage.getItem('rodSun'); if (Sky.PRESET[m]) sunMode = m; } catch {}
   // 快轉災後時間時,現場的太陽也跟著走
   function daylight() {
-    const p = sunMode === 'auto' ? Sky.sun(s.lat, s.lon, Date.now()) : Sky.PRESET[sunMode], L = Sky.at(p); site.light(sunMode === 'auto' && later && s.done ? Sky.at(Sky.sun(s.lat, s.lon, Date.now() + later * 6e4)) : L); chase.light(L); if (sunMode === 'auto') globe.light(p, L, s.lat, s.lon); else globe.light(p, L); $('sunT').hidden = sunMode !== 'auto';
+    const p = sunMode === 'auto' ? Sky.sun(s.lat, s.lon, Date.now()) : Sky.PRESET[sunMode], L = Sky.at(p); site.light(Weather.tone(sunMode === 'auto' && later && s.done ? Sky.at(Sky.sun(s.lat, s.lon, Date.now() + later * 6e4)) : L, wx)); chase.light(L, Weather.tone(L, wx), wx); if (sunMode === 'auto') globe.light(p, L, s.lat, s.lon); else globe.light(p, L); $('sunT').hidden = sunMode !== 'auto';
     if (sunMode === 'auto') { const m = Math.floor(p.time * 60), n = p.el > 8 ? '白天' : p.el < -6 ? '夜晚' : p.time < 12 ? '日出' : '日落', w = tr(n); $('sunT').textContent = tr('落點現在是{0},太陽時約 {1}。', I18n.lang === 'en' ? w.toLowerCase() : w, `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); }
   }
   $('sunM').value = sunMode; $('sunM').onchange = e => { sunMode = e.target.value; try { localStorage.setItem('rodSun', sunMode); } catch {} daylight(); };
@@ -275,8 +301,8 @@
     if (anim) {
       anim.c += dt; const { c, A, B, t1 } = anim; lab = false;
       if (c < A) { const k = c / A, p = at(t1 * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = globe; globe.setDrop({ at: q => { const o = at(q * fall.t); return { alt: o.h / P.RE, a: fall.range / P.RE - o.a }; }, now: p.t / fall.t, dir: s.dir, right: right(), k }); }
-      else if (c < A + B) { const k = (c - A) / B, p = at(k < anim.k2 ? t1 + (anim.t2 - t1) * k / anim.k2 : anim.t2 + (fall.t - anim.t2) * (k - anim.k2) / (1 - anim.k2)); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q, p.g, fall.range - p.a * P.RE, !!hit.skew && right()); globe.setDrop(null); }
-      else { tS = c - A - B - .45; act = site; if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t }); if (tS > 0) $('hud').hidden = true; site.cur.az += dt * (hit.skew ? .02 : .05); lab = tS > 5.2; site.cur.el = mix(.36, .62, ease(clamp((tS - 3.4) / 4))); if (tS > 9.4) {
+      else if (c < A + B) { const k = (c - A) / B, p = at(clock(k)); hud(p); if (p.n > anim.n) { if (anim.n < 2) Sound.crack(); anim.n = p.n; } Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q, p.g, fall.range - p.a * P.RE, !!hit.skew && right(), p); globe.setDrop(null); }
+      else { tS = c - A - B - .45; act = site; if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t, M: fall.m / (s.m * 1000), n: fall.n }); if (tS > 0) $('hud').hidden = true; site.cur.az += dt * (hit.skew ? .02 : .05); lab = tS > 5.2; site.cur.el = mix(.36, .62, ease(clamp((tS - 3.4) / 4))); if (tS > 9.4) {
         // 夠大的撞擊再從太空看一次。真實範圍在這個高度小得看不見,放大多少倍寫在畫面上
         const ts = tS - 9.4, big = hit.tnt > .05 && fall.v > 900; if (!big || ts > 6.5) { finish(); tS = Infinity; }
         else { const R = clamp(.012 + .0052 * (Math.log10(hit.tnt) + 1), .012, .036); act = globe; lab = false; globe.setBlast({ t: ts, R, water, dir: s.dir, lean: hit.skew }); $('hint').hidden = false; $('hint').textContent = tr('從太空看同一次撞擊,範圍放大約 {0} 倍才看得見', sig(R * P.RE / hit.r1, 1)); }
@@ -340,7 +366,7 @@
   $('snd').onclick = () => { Sound.toggle(); mute(); };
   lists(); mute();
   document.addEventListener('visibilitychange', () => Sound.hidden(document.hidden));
-  $('lang').onclick = () => { I18n.set(I18n.lang === 'en' ? 'zh' : 'en'); lists(); mute(); $('go').textContent = tr(s.done ? '再投放一次' : '投放'); calc(); paint(); view(s.view); setLater(+$('laterR').value); };
+  $('lang').onclick = () => { I18n.set(I18n.lang === 'en' ? 'zh' : 'en'); lists(); mute(); $('go').textContent = tr(s.done ? '再投放一次' : '投放'); calc(); paint(); skyNote(wxLive, wxMsg); view(s.view); setLater(+$('laterR').value); };
   $('shapes').onclick = e => { const b = e.target.closest('button'); if (b) change({ shape: b.dataset.k }); };
   $('city').onchange = e => { const c = CITIES[e.target.value]; if (c) move(c[1], c[2], true); };
   for (const k of ['m', 'h']) $(k + 'R').oninput = e => change({ [k]: fromS(k, +e.target.value) });
@@ -355,7 +381,7 @@
   const ro = new ResizeObserver(() => { drawRod(); drawChart(); drawCut(); });
 
   // --cr、--hh:來源標示與提示折成好幾行時,其他東西往上讓
-  globe.cur.lat = clamp(s.lat, -89.9, 89.9); globe.cur.lon = s.lon; quality(qual === 'auto' ? level : qual); globe.target(s.lat, s.lon, false); calc(); view(s.view); ro.observe($('panel')); new ResizeObserver(() => $('stage').style.setProperty('--cr', Math.max(0, $('credit').offsetHeight - 20) + 'px')).observe($('credit')); new ResizeObserver(() => $('stage').style.setProperty('--hh', Math.max(0, $('hint').offsetHeight - 34) + 'px')).observe($('hint')); $('load').remove();
+  globe.cur.lat = clamp(s.lat, -89.9, 89.9); globe.cur.lon = s.lon; quality(qual === 'auto' ? level : qual); globe.target(s.lat, s.lon, false); if (wxMode !== 'auto') setWx(Weather.PRESET[wxMode]); calc(); view(s.view); ro.observe($('panel')); new ResizeObserver(() => $('stage').style.setProperty('--cr', Math.max(0, $('credit').offsetHeight - 20) + 'px')).observe($('credit')); new ResizeObserver(() => $('stage').style.setProperty('--hh', Math.max(0, $('hint').offsetHeight - 34) + 'px')).observe($('hint')); $('load').remove();
   let last = performance.now(), hold = false;
   const loop = n => { if (!hold) frame(Math.min(.05, (n - last) / 1000), n / 1000); last = n; requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   // 除錯用:停住主迴圈並逐格推進

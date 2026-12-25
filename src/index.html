@@ -81,8 +81,8 @@ details li{margin-bottom:8px}ul{padding-left:20px;margin:0;font-size:15px}
 #views{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;pointer-events:auto}
 #views button{white-space:nowrap}
 #snd{padding:6px 10px!important}#snd svg{display:block}#snd[aria-pressed=true]{background:#eceeed;color:var(--ink);border-color:var(--line)}#snd .x,#snd.off .w{display:none}#snd.off .x{display:inline}
-#hud{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:clamp(18px,5vw,56px);color:#fff;pointer-events:none;text-align:center;text-shadow:0 0 8px #000,0 0 3px #000}
-#hud b{display:block;font-size:clamp(20px,3.2vw,40px);line-height:1.1;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+#hud{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:clamp(12px,4vw,52px);color:#fff;pointer-events:none;text-align:center;text-shadow:0 0 8px #000,0 0 3px #000}
+#hud i{font-style:normal;white-space:nowrap}#hud b{display:block;font-size:clamp(17px,2.9vw,38px);line-height:1.1;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
 #hint{position:absolute;left:16px;bottom:calc(26px + var(--cr,0px));max-width:calc(100% - 32px);background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px;font-size:15px;pointer-events:none}
 #scope{position:absolute;right:14px;bottom:calc(30px + var(--cr,0px));width:var(--sc,200px);height:var(--sc,200px);border-radius:50%;overflow:hidden;background:#d5d0c5;box-shadow:0 2px 14px #000a;pointer-events:none}#scope canvas,#scope svg{position:absolute;inset:0;width:100%;height:100%}#lensT{position:absolute;inset:26% 0 auto;text-align:center;font-weight:500}#scope .sb{font-size:12px;font-weight:600;paint-order:stroke;stroke:#fffd;stroke-width:3px}
 #scope:not([hidden])~#hint{max-width:calc(100% - var(--sc,200px) - 46px)}
@@ -125,10 +125,10 @@ progress{width:220px;accent-color:var(--hot)}
   </div>
   <div id="scope" role="img" aria-label="瞄準鏡:落點的最大倍率地圖" hidden><canvas id="lens"></canvas><span id="lensT"></span>
    <svg viewBox="0 0 230 230" aria-hidden="true"><circle cx="115" cy="115" r="110" fill="none" stroke="#15171a" stroke-width="10"/><circle cx="115" cy="115" r="104.5" fill="none" stroke="#c9cccb" stroke-width="1.5"/><path d="M115 8v88M115 134v88M8 115h88M134 115h88" stroke="#d9301a" stroke-width="1.6"/><circle cx="115" cy="115" r="2.6" fill="#d9301a"/><path d="M80 203v5h71.9v-5" fill="none" stroke="#15171a" stroke-width="2"/><text x="116" y="201" text-anchor="middle" class="sb">100 公尺</text></svg></div>
-  <div id="hud" hidden><span>高度<b id="hH"></b></span><span>速度<b id="hV"></b></span><span id="hTl">落下時間<b id="hT"></b></span></div>
+  <div id="hud" hidden><span>高度<b id="hH"></b></span><span>速度<b id="hV"></b></span><span id="hMl"><i id="hMt"></i><b id="hM"></b></span><span id="hTl">落下時間<b id="hT"></b></span></div>
   <p id="hint">移動地球,讓紅色標記對準落點</p>
   <div id="later" hidden><button id="laterP" aria-label="快轉災後變化" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path class="go" d="M4 5l8 7-8 7zM12 5l8 7-8 7z"/><path class="no" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button><input type="range" id="laterR" min="0" max="100" step="any" value="0" aria-label="撞擊後的時間"><output id="laterT">剛撞擊後</output></div>
-  <p id="credit" hidden><span id="shot"></span><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> 資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">地形資料</a></p>
+  <p id="credit" hidden><span id="wxC"></span><span id="shot"></span><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> 資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">地形資料</a></p>
   <div id="load"><p id="loadT">正在載入地球影像</p><progress id="loadP" max="100" value="0"></progress></div>
  </section>
  <section id="panel" aria-label="設定">
@@ -152,6 +152,7 @@ progress{width:220px;accent-color:var(--hot)}
   <div class="f"><label for="soil">地面材質</label><select id="soil"><option value="soft">軟岩、硬土</option><option value="soil">乾土</option><option value="hard">硬岩</option></select><p id="soilNote" class="lead" hidden>落點在海上,自動使用海水。</p></div>
   <div class="f"><label for="gnd">現場地面</label><select id="gnd"><option value="photo">衛星與空拍影像</option><option value="map">地圖</option></select><p id="gndNote" class="lead"></p></div>
   <div class="f"><label for="sunM">現場光線</label><select id="sunM"><option value="auto">依落點當地時間</option><option value="day">白天</option><option value="dusk">黃昏</option><option value="night">夜晚</option></select><p id="sunT" class="lead" style="margin-top:6px"></p></div>
+  <div class="f"><label for="wxM">現場天氣</label><select id="wxM"><option value="auto">落點的即時天氣</option><option value="clear">晴天</option><option value="cloudy">陰天</option><option value="rain">下雨</option><option value="snow">下雪</option><option value="fog">起霧</option></select><p id="wxT" class="lead" style="margin-top:6px"></p></div>
   <div class="f"><label for="qual">特效畫質</label><select id="qual"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select><p class="lead" style="margin-top:6px">畫面不順時請選「低」,會減少煙塵與碎片,並關閉陰影和光暈等後製效果。</p></div>
   <h2 id="chartT">落下過程的速度</h2>
   <svg id="chart" role="img" aria-labelledby="chartT"></svg>
@@ -164,7 +165,9 @@ progress{width:220px;accent-color:var(--hot)}
     <li>入射角 90 度時,金屬棒從靜止開始垂直落下。真正的衛星以每秒約 7.7 公里橫向飛行,單純放手並不會直直掉下來。調小入射角,等於投放時只煞掉一部分的橫向速度。</li>
     <li>斜向的軌跡以重力和空氣阻力計算,不含地球自轉與升力。入射角是指沒有空氣時的角度,很輕或阻力大的棒子落地時會更陡。撞擊坑大小依入射角正弦的立方根縮小,坑的長寬比和碎屑偏向一側的程度是示意。震波仍以圓形計算。</li>
     <li>大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。</li>
-    <li>各材質只差在密度、熔點與熔化所需的熱,採概略值。模型不計算棒子在空中彎曲或碎裂,也不計算金屬燃燒,所以鉛、金這類軟金屬和貧鈾的威力可能高估。</li>
+    <li>各材質的密度、熔點、導熱、熔化所需的熱與強度採概略值,同一種金屬會因合金與加工方式差上好幾倍。熱先把表面加熱到熔點,多出來的才會熔掉金屬,尖頭會越熔越鈍。棒身側面的加熱是粗估。不計算金屬燃燒,所以貧鈾、鈦的損失可能低估。</li>
+    <li>迎面的壓力加上飛行時歪斜約 0.6 度造成的彎曲,超過材質受熱後的強度時,棒子就會斷裂。斷開的碎塊翻滾下落,撐不住就再對半分。歪斜的角度、斷成幾塊與散開的範圍都是假設,沒有定論,所以接近臨界值的棒子可能斷也可能不斷。</li>
+    <li>斷裂後,撞擊坑大小以單一碎塊計算,災害範圍把每塊的震波合併估算。碎塊散得很開時,災害範圍是面積相當的一個圓,集中畫在落點上。畫面最多畫 300 個碎片坑,太小的會放大到看得見。</li>
     <li>撞擊坑採 Holsapple 縮放律,把棒子當成等重的球體。細長棒實際上會挖出更窄更深的坑。</li>
     <li>震波採 Collins 等人 (2005) 的 1 千噸曲線。多少能量會進入空氣並沒有定論,這裡依形狀假設為 <b id="etaT"></b>,災害半徑可能差到兩倍。</li>
     <li>撞擊現場的街道、建築、水域和綠地來自 OpenStreetMap。各地收錄的完整程度不同,沒有高度資料的建築以 5 公尺顯示,樹木位置為示意。</li>
@@ -174,10 +177,11 @@ progress{width:220px;accent-color:var(--hot)}
     <li>積雪依緯度、季節與高度推估,不是當天的實況,雪崩的範圍與速度是示意。地面裂縫的位置與寬度也是示意。</li>
     <li>土壤液化的範圍取爆破試驗的經驗值,也就是距離除以當量(公斤)立方根約等於 5,文獻中依土壤鬆散程度約在 2 到 8 之間。只畫在低平且近水或接近海平面的地方,沒有查各地的地質鑽探資料。地面材質選「硬岩」時不會液化。</li>
     <li>湖水蒸發量以撞擊動能全部用來煮水估算,是上限。湖深依面積推估,水位下降另外加上濺出湖外的水,大湖幾乎看不出變化。河流會有新的水流入,不計算下降。</li>
-    <li>街上的車輛、路燈和電線桿沿著真實道路排列,但數量與位置是示意。災後的塵雲、火勢蔓延與落塵也是示意,固定假設吹西北風,不考慮當地的風向、消防與建材。</li>
+    <li>街上的車輛、路燈和電線桿沿著真實道路排列,但數量與位置是示意。災後的塵雲、火勢蔓延與落塵也是示意,會跟著現場天氣的風向與風速,下雨時火燒得慢一些,不考慮消防與建材。</li>
     <li>水柱、波浪大小和淹上岸的範圍是示意,不是海嘯計算。從太空看撞擊的畫面把影響範圍放大了幾十到上千倍,真實大小在那個高度幾乎看不見。</li>
     <li>建築受損只看離落點的距離,不分構造與遮蔽,大型建築整棟套用同一種程度,也不估算傷亡。地圖無法載入時改用示意街區。</li>
-    <li>日夜依落點的太陽位置計算,不含天氣。地球上的雲是固定的 NASA 衛星雲圖,不是即時天氣。墜落與現場動畫的時間經過調整,雲層與尾焰是示意。火球、煙塵、起火點、碎片和建築殘破的樣子只是視覺效果,不是計算結果。擋住落點的高樓會切開一個圓洞,方便看到現場。</li>
+    <li>即時天氣取自挪威氣象局的全球預報,是電腦推估的現況,不是測站觀測,山區和海邊可能不準。天氣只影響畫面、風向與火勢,不影響落下過程和災害範圍。快轉災後時間時,天氣維持不變。</li>
+    <li>日夜依落點的太陽位置計算。地球上的雲是固定的 NASA 衛星雲圖,不是即時天氣。墜落與現場動畫的時間經過調整,雲層與尾焰是示意。火球、煙塵、起火點、碎片和建築殘破的樣子只是視覺效果,不是計算結果。擋住落點的高樓會切開一個圓洞,方便看到現場。</li>
    </ul>
    <p class="lead" style="margin-top:12px">公式來源:<a href="https://impact.ese.ic.ac.uk/ImpactEarth/ImpactEffects/effects.pdf">Collins 等人 (2005)</a>、<a href="https://arxiv.org/pdf/2203.07476">Holsapple 縮放律與材料常數</a>。地球影像與雲圖:NASA Blue Marble。夜間燈光:NASA Black Marble。國界:Natural Earth。現場地圖:<a href="https://openfreemap.org">OpenFreeMap</a> © OpenMapTiles,資料 © OpenStreetMap 貢獻者。<span>地形:</span><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles 與各國測繪資料</a></p>
    <p class="lead" style="margin-top:12px">本頁使用 Google Analytics 統計使用人數,以及每次投放的高度、重量與形狀,不記錄落點。</p>
@@ -195,6 +199,7 @@ progress{width:220px;accent-color:var(--hot)}
 <script src="coord.js"></script>
 <script src="map.js"></script>
 <script src="nature.js"></script>
+<script src="weather.js"></script>
 <script src="fx.js"></script>
 <script src="sky.js"></script>
 <script src="earth.js"></script>

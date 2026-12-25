@@ -12,6 +12,7 @@
   - 美國：USDA, USGS The National Map: Orthoimagery。
   - 法國：IGN [BD ORTHO](https://geoservices.ign.fr/bdortho)，Licence Ouverte 2.0。
   - 其他地方：[Sentinel-2 cloudless](https://s2maps.eu) by [EOX IT Services GmbH](https://eox.at)（Contains modified Copernicus Sentinel data 2016 & 2017），[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。畫面上會放大並混入地圖。
+- 現場天氣：執行時從挪威氣象局的 [Locationforecast 2.0](https://api.met.no/weatherapi/locationforecast/2.0/documentation) 載入。Data from [MET Norway](https://www.met.no/en)，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。取最接近現在的一筆預報，換算成雲量、雨雪、霧與風的畫面效果。
 - 撞擊現場地形：執行時從 AWS 上的 [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)（Mapzen 彙整）載入，各國資料要求的標示如下。
   - ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736
   - Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017
