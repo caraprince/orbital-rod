@@ -38,7 +38,7 @@ float sk=r>zone.x?soak(g0):0.;${car ? 'q.y-=.7*sk;' : 'if(lv<2.)th+=(.08+.4*sd)*
 vec3 ax=vec3(o.y,0.,-o.x);float ct=cos(th),st=sin(th);q=q*ct+cross(ax,q)*st+ax*dot(ax,q)*(1.-ct);
 ${car ? 'q.y+=mix(.75,.92,abs(st));' : 'q.y+=.12*st;'}
 vec2 gp=g0+o*mv;vec3 transformed=vec3(iP.x+o.x*mv+q.x,q.y+hop+(terr(gp)-8.*buried(gp))*ex,iP.y+o.y*mv+q.z);
-if(r<zone.x*1.1&&front>0.)transformed=vec3(iP.x,-300.,iP.y);vI=vec4(sd,lv,age,tag);vW2=gp*uS;`;
+if(oval(g0)<zone.x*1.1&&front>0.)transformed=vec3(iP.x,-300.,iP.y);vI=vec4(sd,lv,age,tag);vW2=gp*uS;`;
   function patch(mat, U, terr, noise, isCar, shadow) {
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', HEAD(terr)).replace('#include <begin_vertex>', MOVE(isCar)); if (shadow) return;

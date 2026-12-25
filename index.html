@@ -83,10 +83,10 @@ details li{margin-bottom:8px}ul{padding-left:20px;margin:0;font-size:15px}
 #snd{padding:6px 10px!important}#snd svg{display:block}#snd[aria-pressed=true]{background:#eceeed;color:var(--ink);border-color:var(--line)}#snd .x,#snd.off .w{display:none}#snd.off .x{display:inline}
 #hud{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:clamp(18px,5vw,56px);color:#fff;pointer-events:none;text-align:center;text-shadow:0 0 8px #000,0 0 3px #000}
 #hud b{display:block;font-size:clamp(20px,3.2vw,40px);line-height:1.1;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
-#hint{position:absolute;left:16px;bottom:26px;max-width:calc(100% - 32px);background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px;font-size:15px;pointer-events:none}
-#scope{position:absolute;right:14px;bottom:30px;width:var(--sc,200px);height:var(--sc,200px);border-radius:50%;overflow:hidden;background:#d5d0c5;box-shadow:0 2px 14px #000a;pointer-events:none}#scope canvas,#scope svg{position:absolute;inset:0;width:100%;height:100%}#lensT{position:absolute;inset:26% 0 auto;text-align:center;font-weight:500}#scope .sb{font-size:12px;font-weight:600;paint-order:stroke;stroke:#fffd;stroke-width:3px}
+#hint{position:absolute;left:16px;bottom:calc(26px + var(--cr,0px));max-width:calc(100% - 32px);background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px;font-size:15px;pointer-events:none}
+#scope{position:absolute;right:14px;bottom:calc(30px + var(--cr,0px));width:var(--sc,200px);height:var(--sc,200px);border-radius:50%;overflow:hidden;background:#d5d0c5;box-shadow:0 2px 14px #000a;pointer-events:none}#scope canvas,#scope svg{position:absolute;inset:0;width:100%;height:100%}#lensT{position:absolute;inset:26% 0 auto;text-align:center;font-weight:500}#scope .sb{font-size:12px;font-weight:600;paint-order:stroke;stroke:#fffd;stroke-width:3px}
 #scope:not([hidden])~#hint{max-width:calc(100% - var(--sc,200px) - 46px)}
-#later{position:absolute;left:16px;bottom:66px;width:min(440px,calc(100% - 32px));display:flex;align-items:center;gap:10px;background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px 5px 6px}#later[hidden]{display:none}#later button{min-height:36px;padding:5px 9px;color:var(--ink);background:#eceeed;border-color:var(--line)}#later svg{display:block}#later .no,#later [aria-pressed=true] .go{display:none}#later [aria-pressed=true] .no{display:inline}#later input{flex:1;min-width:0}#laterT{white-space:nowrap;font-size:15px;min-width:9.5em;text-align:right;font-variant-numeric:tabular-nums}
+#later{position:absolute;left:16px;bottom:calc(66px + var(--cr,0px));width:min(440px,calc(100% - 32px));display:flex;align-items:center;gap:10px;background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px 5px 6px}#later[hidden]{display:none}#later button{min-height:36px;padding:5px 9px;color:var(--ink);background:#eceeed;border-color:var(--line)}#later svg{display:block}#later .no,#later [aria-pressed=true] .go{display:none}#later [aria-pressed=true] .no{display:inline}#later input{flex:1;min-width:0}#laterT{white-space:nowrap;font-size:15px;min-width:9.5em;text-align:right;font-variant-numeric:tabular-nums}
 #credit{position:absolute;right:0;bottom:0;background:#07090ccc;color:#fff;font-size:12px;padding:1px 8px}#credit a{color:#fff}
 #labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #labels span{position:absolute;left:0;top:0;background:var(--ink);color:#fff;font-size:14px;line-height:1.3;padding:3px 8px;border-radius:4px;white-space:nowrap;will-change:transform}
@@ -107,7 +107,7 @@ progress{width:220px;accent-color:var(--hot)}
  #out{order:1}#panel{order:2;overflow:visible}
  #go{position:fixed;left:16px;right:16px;bottom:12px;width:auto;margin:0;z-index:3}
  #stage{height:58vh;min-height:340px;position:sticky;top:0;z-index:1}
- #out{padding-inline:16px}#hint{left:10px;bottom:26px}#later{left:10px;bottom:62px;width:calc(100% - 20px)}
+ #out{padding-inline:16px}#hint{left:10px}#later{left:10px;bottom:calc(62px + var(--cr,0px));width:calc(100% - 20px)}
  .top{left:10px;right:10px;top:10px}#where{padding:6px 10px;font-size:14px}#where b{font-size:17px}
  #views button{padding:6px 9px;font-size:15px}
  #bars div{grid-template-columns:minmax(0,1fr) 5em}#bars i{display:none}#bars span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;background:var(--c);margin-right:8px}
@@ -128,7 +128,7 @@ progress{width:220px;accent-color:var(--hot)}
   <div id="hud" hidden><span>高度<b id="hH"></b></span><span>速度<b id="hV"></b></span><span id="hTl">落下時間<b id="hT"></b></span></div>
   <p id="hint">移動地球,讓紅色標記對準落點</p>
   <div id="later" hidden><button id="laterP" aria-label="快轉災後變化" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path class="go" d="M4 5l8 7-8 7zM12 5l8 7-8 7z"/><path class="no" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button><input type="range" id="laterR" min="0" max="100" step="any" value="0" aria-label="撞擊後的時間"><output id="laterT">剛撞擊後</output></div>
-  <p id="credit" hidden><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> 資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">地形資料</a></p>
+  <p id="credit" hidden><span id="shot"></span><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> 資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">地形資料</a></p>
   <div id="load"><p id="loadT">正在載入地球影像</p><progress id="loadP" max="100" value="0"></progress></div>
  </section>
  <section id="panel" aria-label="設定">
@@ -145,9 +145,12 @@ progress{width:220px;accent-color:var(--hot)}
   <label class="chk" id="tumBox"><input type="checkbox" id="tum">落下時失控翻滾</label>
   <h2>投放與落點</h2>
   <div class="f"><div><label for="hN">高度</label><span class="u"><input type="number" id="hN" min="100" max="40000" step="any">公里</span></div><input type="range" id="hR" min="0" max="1000" aria-label="高度滑桿"></div>
+  <div class="f"><div><label for="angN">入射角</label><span class="u"><input type="number" id="angN" min="20" max="90" step="any">度</span></div><input type="range" id="angR" min="20" max="90" step="1" aria-label="入射角滑桿" aria-describedby="angNote"><p id="angNote" class="lead" style="margin-top:6px"></p></div>
+  <div class="f" id="dirBox"><label for="dir">飛行方向</label><select id="dir"></select></div>
   <div class="f"><label for="city">前往地點</label><select id="city"></select></div>
   <div class="f"><label for="pos">座標</label><input type="text" id="pos" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="posNote"><p id="posNote" class="lead">可以貼上 Google 地圖的座標或 Plus Code,例如 24°47'15.4"N 120°59'51.3"E</p></div>
   <div class="f"><label for="soil">地面材質</label><select id="soil"><option value="soft">軟岩、硬土</option><option value="soil">乾土</option><option value="hard">硬岩</option></select><p id="soilNote" class="lead" hidden>落點在海上,自動使用海水。</p></div>
+  <div class="f"><label for="gnd">現場地面</label><select id="gnd"><option value="photo">衛星與空拍影像</option><option value="map">地圖</option></select><p id="gndNote" class="lead"></p></div>
   <div class="f"><label for="sunM">現場光線</label><select id="sunM"><option value="auto">依落點當地時間</option><option value="day">白天</option><option value="dusk">黃昏</option><option value="night">夜晚</option></select><p id="sunT" class="lead" style="margin-top:6px"></p></div>
   <div class="f"><label for="qual">特效畫質</label><select id="qual"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select><p class="lead" style="margin-top:6px">畫面不順時請選「低」,會減少煙塵與碎片,並關閉陰影和光暈等後製效果。</p></div>
   <h2 id="chartT">落下過程的速度</h2>
@@ -158,12 +161,14 @@ progress{width:220px;accent-color:var(--hot)}
   <dl id="more"></dl>
   <details><summary>模型假設與限制</summary>
    <ul>
-    <li>金屬棒從靜止開始垂直落下。真正的衛星以每秒約 7.7 公里橫向飛行,單純放手並不會直直掉下來。</li>
+    <li>入射角 90 度時,金屬棒從靜止開始垂直落下。真正的衛星以每秒約 7.7 公里橫向飛行,單純放手並不會直直掉下來。調小入射角,等於投放時只煞掉一部分的橫向速度。</li>
+    <li>斜向的軌跡以重力和空氣阻力計算,不含地球自轉與升力。入射角是指沒有空氣時的角度,很輕或阻力大的棒子落地時會更陡。撞擊坑大小依入射角正弦的立方根縮小,坑的長寬比和碎屑偏向一側的程度是示意。震波仍以圓形計算。</li>
     <li>大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。</li>
     <li>各材質只差在密度、熔點與熔化所需的熱,採概略值。模型不計算棒子在空中彎曲或碎裂,也不計算金屬燃燒,所以鉛、金這類軟金屬和貧鈾的威力可能高估。</li>
     <li>撞擊坑採 Holsapple 縮放律,把棒子當成等重的球體。細長棒實際上會挖出更窄更深的坑。</li>
     <li>震波採 Collins 等人 (2005) 的 1 千噸曲線。多少能量會進入空氣並沒有定論,這裡依形狀假設為 <b id="etaT"></b>,災害半徑可能差到兩倍。</li>
     <li>撞擊現場的街道、建築、水域和綠地來自 OpenStreetMap。各地收錄的完整程度不同,沒有高度資料的建築以 5 公尺顯示,樹木位置為示意。</li>
+    <li>現場地面的影像,台灣、日本、美國本土與夏威夷、法國本土採各國測繪機關的空拍圖,其他地方採 Sentinel-2 衛星影像,約 10 公尺一格,拉近會模糊。影像不是即時的,可能和地圖上的建築對不上。</li>
     <li>現場的地形高低來自公開高程資料,已抹平約 20 公尺內的細節。地形只影響畫面,災害範圍仍以平地計算,不考慮山坡對震波的遮擋。</li>
     <li>崩塌的位置依真實地形的坡度挑選,滑落的範圍、厚度與速度是示意,沒有考慮岩層、地下水與植被。</li>
     <li>積雪依緯度、季節與高度推估,不是當天的實況,雪崩的範圍與速度是示意。地面裂縫的位置與寬度也是示意。</li>
@@ -269,7 +274,37 @@ const I18n = (() => {
     "細長比滑桿": "Slenderness slider",
     "高度滑桿": "Altitude slider",
     "3D 地球儀。落點固定在畫面中央,拖曳或按方向鍵移動。": "3D globe. The target stays at the center. Drag or use arrow keys to move the globe.",
-    "金屬棒從靜止開始垂直落下。真正的衛星以每秒約 7.7 公里橫向飛行,單純放手並不會直直掉下來。": "The rod falls straight down from rest. A real satellite moves sideways at about 7.7 km per second, so something simply released from it would not drop straight down.",
+    "現場地面": "Ground at the site",
+    "衛星與空拍影像": "Satellite and aerial photos",
+    "地圖": "Map",
+    "影像": "Photos:",
+    "內政部國土測繪中心": "NLSC, Taiwan",
+    "地理院タイル": "GSI Tiles, Japan (地理院タイル)",
+    "這裡讀不到衛星影像,先用地圖代替。": "Photos of this place could not be loaded, so the map is shown instead.",
+    "現場地面的影像,台灣、日本、美國本土與夏威夷、法國本土採各國測繪機關的空拍圖,其他地方採 Sentinel-2 衛星影像,約 10 公尺一格,拉近會模糊。影像不是即時的,可能和地圖上的建築對不上。": "Ground photos in Taiwan, Japan, the contiguous US and Hawaii, and mainland France are aerial images from each country's mapping agency. Elsewhere they are Sentinel-2 satellite images at about 10 m per pixel, which look blurry up close. The photos are not live and may not match the buildings on the map.",
+    "入射角": "Entry angle",
+    "入射角滑桿": "Entry angle slider",
+    "度": "°",
+    "飛行方向": "Flight direction",
+    "往北": "North",
+    "往東北": "Northeast",
+    "往東": "East",
+    "往東南": "Southeast",
+    "往南": "South",
+    "往西南": "Southwest",
+    "往西": "West",
+    "往西北": "Northwest",
+    "90 度是垂直落下。調小之後,棒子會帶著橫向速度,斜著切入大氣。": "90 degrees is a straight drop. Lower values give the rod sideways speed, so it cuts into the atmosphere at a slant.",
+    "投放時帶著 {0} 的橫向速度,從 {1}外斜著飛來。": "Released with {0} of sideways speed, it flies in at a slant from {1} away.",
+    "空氣阻力把它拉彎,落地時約 {0} 度。": " Drag bends its path, so it lands at about {0} degrees.",
+    "落地角度": "Landing angle",
+    "投放時的橫向速度": "Sideways speed at release",
+    "投放點到落點的水平距離": "Ground distance flown",
+    "撞擊坑長 × 寬(示意)": "Crater length × width (illustrative)",
+    "撞擊坑平均直徑": "Mean crater diameter",
+    "坑長 {0},深 {1}": "Crater {0} long, {1} deep",
+    "入射角 90 度時,金屬棒從靜止開始垂直落下。真正的衛星以每秒約 7.7 公里橫向飛行,單純放手並不會直直掉下來。調小入射角,等於投放時只煞掉一部分的橫向速度。": "At a 90 degree entry angle the rod falls straight down from rest. A real satellite moves sideways at about 7.7 km per second, so something simply released from it would not drop straight down. A lower entry angle means only part of that sideways speed was cancelled at release.",
+    "斜向的軌跡以重力和空氣阻力計算,不含地球自轉與升力。入射角是指沒有空氣時的角度,很輕或阻力大的棒子落地時會更陡。撞擊坑大小依入射角正弦的立方根縮小,坑的長寬比和碎屑偏向一側的程度是示意。震波仍以圓形計算。": "Slanted paths are computed from gravity and drag, without the Earth's rotation or lift. The entry angle is the one the rod would have without air; light or draggy rods land more steeply. Crater size shrinks with the cube root of the sine of the angle. The crater's length-to-width ratio and how far debris leans to one side are illustrative. The blast is still treated as circular.",
     "大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。": "Air follows the US Standard Atmosphere, drag varies with Mach number, and ablation is estimated from Sutton–Graves heat flux.",
     "撞擊坑採 Holsapple 縮放律,把棒子當成等重的球體。細長棒實際上會挖出更窄更深的坑。": "Craters use Holsapple scaling and treat the rod as a sphere of equal mass. A slender rod would really dig a narrower, deeper hole.",
     "震波採 Collins 等人 (2005) 的 1 千噸曲線。多少能量會進入空氣並沒有定論,這裡依形狀假設為": "Blast uses the 1-kiloton curve from Collins et al. (2005). How much energy goes into the air is not settled. For this shape the model assumes",
@@ -486,24 +521,32 @@ const Physics = (() => {
     return c[2];
   }
 
-  // 從靜止釋放,垂直落下
-  function fall({ h, m, shape, ld, tumble, metal = 'w' }) {
+  // 要在真空中以 angle 度的入射角到達地面,從高度 h 釋放時得留多少橫向速度(公尺/秒);90 度為垂直落下
+  function sidespeed(h, angle) {
+    if (angle >= 90) return 0; const c2 = Math.cos(angle * Math.PI / 180) ** 2, ra = RE + h, W = 2 * G0 * RE * h / ra;
+    return Math.sqrt(c2 * RE * RE * W / (ra * ra - c2 * RE * RE));
+  }
+
+  // 從高度 h 釋放,沒有向下的速度。path 的 a 為飛過的地心角,g 為速度與水平面的夾角(弧度)
+  function fall({ h, m, shape, ld, tumble, metal = 'w', angle = 90 }) {
     const s = SHAPES[shape], { rho, Tm: TM, Q } = METALS[metal], b = body(shape, m, ld, rho), roll = tumble && shape !== 'sphere';
     // 翻滾時取隨機朝向的平均投影面積(表面積的四分之一)
     const A0 = roll ? (Math.PI * b.D * b.L + Math.PI * b.D * b.D / 2) / 4 : Math.PI * b.D * b.D / 4;
     const cds = roll ? [1, 1.4, 1.2] : s.cd, Rn = roll ? b.D / 2 : s.rn * b.D;
-    let t = 0, v = 0, M = m, vmax = 0, qmax = 0, pmax = 0;
-    const path = [{ t, h, v, q: 0 }];
+    const side = sidespeed(h, angle);
+    let t = 0, v = side, M = m, vmax = 0, qmax = 0, pmax = 0;
+    // w:向下的速度;u:橫向的速度;a:飛過的地心角
+    let w = 0, u = side, a = 0, lastA = 0;
+    const path = [{ t, h, v, q: 0, a, g: side ? 0 : Math.PI / 2 }];
     let lastH = h, y = h, n = 0;
-    const acc = (y, v, M) => {
-      const g = G0 * (RE / (RE + y)) ** 2, A = A0 * (M / m) ** (2 / 3);
-      return g - .5 * density(y) * v * v * dragCoef(cds, v / sound(y)) * A / M;
+    const acc = (y, w, u, M) => {
+      const r = RE + y, v = Math.hypot(w, u), A = A0 * (M / m) ** (2 / 3), D = .5 * density(y) * v * dragCoef(cds, v / sound(y)) * A / M;
+      return [G0 * (RE / r) ** 2 - u * u / r - D * w, w * u / r - D * u];
     };
     while (y > 0 && n++ < 200000) {
       const dt = Math.min(y > 2e5 ? 5 : .5, (y > 1.5e5 ? .004 * y : 60) / Math.max(v, 20));
-      const a1 = acc(y, v, M), vm = v + a1 * dt / 2, ym = y - v * dt / 2;
-      const v2 = v + acc(ym, vm, M) * dt;
-      y -= vm * dt; v = v2; t += dt;
+      const k1 = acc(y, w, u, M), wm = w + k1[0] * dt / 2, um = u + k1[1] * dt / 2, ym = y - w * dt / 2, k2 = acc(ym, wm, um, M);
+      y -= wm * dt; a += um / (RE + ym) * dt; w += k2[0] * dt; u += k2[1] * dt; v = Math.hypot(w, u); t += dt;
       // Sutton–Graves 駐點熱通量,扣掉表面再輻射後用來熔蝕
       const q = 1.7415e-4 * Math.sqrt(density(y) / Rn) * v ** 3;
       const net = q - .5 * 5.67e-8 * TM ** 4;
@@ -511,10 +554,10 @@ const Physics = (() => {
       if (v > vmax) vmax = v;
       if (q > qmax) qmax = q;
       pmax = Math.max(pmax, density(y) * v * v);
-      if (Math.abs(lastH - y) > Math.max(400, lastH * .012)) { path.push({ t, h: Math.max(0, y), v, q }); lastH = y; }
+      if (Math.abs(lastH - y) > Math.max(400, lastH * .012) || a - lastA > .01) { path.push({ t, h: Math.max(0, y), v, q, a, g: Math.atan2(w, u) }); lastH = y; lastA = a; }
     }
-    path.push({ t, h: 0, v, q: path[path.length - 1].q });
-    return { t, v, m: M, vmax, qmax, pmax, path, body: b, tumble: roll, area: A0, rho };
+    const ang = Math.atan2(w, u); path.push({ t, h: 0, v, q: path[path.length - 1].q, a, g: ang });
+    return { t, v, m: M, ang, side, range: a * RE, vmax, qmax, pmax, path, body: b, tumble: roll, area: A0, rho };
   }
 
   // Collins 等人 (2005):1 千噸地表爆炸的尖峰過壓
@@ -526,24 +569,35 @@ const Physics = (() => {
     return a * Math.cbrt(Eair / (TNT * 1000));
   }
 
+  // 斜向撞擊的坑形,長寬比與偏斜程度為示意值:[角度, 長 ÷ 寬]
+  const OVAL = [[20, 1.8], [30, 1.4], [45, 1.15], [60, 1.05], [90, 1]];
+  function oval(deg) { if (deg <= 20) return 1.8; if (deg >= 89.5) return 1; let i = 1; while (OVAL[i][0] < deg) i++; const [a, p] = OVAL[i - 1], [b, q] = OVAL[i]; return p + (q - p) * (deg - a) / (b - a); }
+  // 從坑心往 (x, z) 方向看,坑緣離平均半徑的倍數;d 帶有 asp(長寬比)與 dir(飛行方向的單位向量)
+  function rimAt(d, x, z) {
+    if (!(d.asp > 1)) return 1; const l = Math.hypot(x, z) || 1, u = (x * d.dir[0] + z * d.dir[1]) / l, v = (x * d.dir[1] - z * d.dir[0]) / l; return 1 / Math.hypot(u / Math.sqrt(d.asp), v * Math.sqrt(d.asp));
+  }
+  // 噴出物往前方飛得遠,往來向飛得近
+  const lobe = (d, x, z) => 1 + (d.skew || 0) * (x * d.dir[0] + z * d.dir[1]) / (Math.hypot(x, z) || 1);
+
   function impact(f, ground, eta) {
     const g = GROUND[ground], E = .5 * f.m * f.v * f.v, U2 = f.v * f.v, RHO = f.rho;
     const a = Math.cbrt(3 * f.m / (4 * Math.PI * RHO)), rr = g.rho / RHO, mu = g.mu, nu = .33;
     const p2 = G0 * a / U2, p3 = g.Y / (g.rho * U2);
     const piV = g.K1 * (p2 * rr ** ((6 * nu - 2 - mu) / (3 * mu)) + (g.K2 * p3 * rr ** ((6 * nu - 2) / (3 * mu))) ** ((2 + mu) / 2)) ** (-3 * mu / (2 + mu));
-    const c = Math.cbrt(piV * f.m / g.rho), R = g.Kr * c, rim = 1.3 * R;
+    // 斜著撞時,坑徑依 Collins 等人乘上 sin 的立方根,往下穿的深度依 sin
+    const sin = Math.sin(f.ang), deg = f.ang * 180 / Math.PI, c = Math.cbrt(piV * f.m / g.rho * sin), R = g.Kr * c, rim = 1.3 * R;
     // 侵徹深度:流體動力極限與剛體減速估計取較小者
     const Leff = f.body.V / f.area * (f.m / (f.body.V * RHO));
-    const pen = Math.min(Leff * Math.sqrt(RHO / g.rho), RHO * Leff * U2 / (2 * g.S));
+    const pen = Math.min(Leff * Math.sqrt(RHO / g.rho), RHO * Leff * U2 / (2 * g.S)) * sin;
     const Eair = E * eta;
     return {
-      E, tnt: E / TNT, Eair, rim, depth: g.Kd * c, pen,
+      E, tnt: E / TNT, Eair, deg, asp: ground === 'water' ? 1 : oval(deg), skew: deg >= 89.5 ? 0 : .95 * Math.cos(f.ang), dir: [1, 0], rim, depth: g.Kd * c, pen,
       r20: radiusFor(138e3, Eair), r5: radiusFor(34.5e3, Eair), r1: radiusFor(6.9e3, Eair),
       ejecta: Math.cbrt((2 * R) ** 4 / (112 * .01)),
       mag: .67 * Math.log10(E) - 5.87
     };
   }
-  return { RE, TNT, SHAPES, GROUND, METALS, body, fall, impact, density, sound, overpressure };
+  return { RE, TNT, SHAPES, GROUND, METALS, body, fall, impact, sidespeed, rimAt, lobe, density, sound, overpressure };
 })();
 if (typeof module !== 'undefined') module.exports = Physics;
 
@@ -699,7 +753,7 @@ const RealMap = (() => {
   function canvas(px) { const c = document.createElement('canvas'); c.width = c.height = px; return c; }
   // paint(g, polygons, lines):逐圖磚套用相同的座標轉換
   function draw(px, half, tiles, bg, steps) {
-    const c = canvas(px), g = c.getContext('2d', { willReadFrequently: px < 1024 }), k = px / (2 * half); g.fillStyle = bg; g.fillRect(0, 0, px, px); g.lineCap = g.lineJoin = 'round';
+    const c = canvas(px), g = c.getContext('2d', { willReadFrequently: px < 1024 }), k = px / (2 * half); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, px, px); } g.lineCap = g.lineJoin = 'round';
     for (const [layer, style] of steps) for (const { t, d } of tiles) {
       const L = d[layer]; if (!L) continue; const s = t.w / L.extent * k, ox = (t.ox + half) * k, oy = (t.oz + half) * k;
       for (const f of L.f) {
@@ -763,6 +817,37 @@ const RealMap = (() => {
   function shore(mk, n) {
     const a = reach(n, i => mk[i * 4] > 70), b = reach(n, i => mk[i * 4] <= 70), out = new Uint8Array(n * n * 4);
     for (let i = 0; i < n * n; i++) { out[i * 4] = mk[i * 4]; out[i * 4 + 1] = Math.min(255, a[i] * 4); out[i * 4 + 2] = Math.min(255, b[i] * 4); } return out;
+  }
+
+  // ---------- 衛星與空拍影像 ----------
+  // 有高解析空拍的地區用當地測繪機關的圖磚,其餘用全球的 Sentinel-2(約 10 公尺一格)。瀏覽器直接向來源讀取,不另外存放。
+  // blank:小於這個位元組數的圖磚是單色的空白;at:國名;box:海岸外也算在內的範圍 [南, 西, 北, 東];max:最大的圖磚層級
+  const WORLD = { max: 14, url: (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/${z}/${y}/${x}.jpg`, credit: [['Sentinel-2 cloudless', 'https://s2maps.eu'], ['EOX IT Services GmbH', 'https://eox.at']], note: '(Contains modified Copernicus Sentinel data 2016 & 2017)' };
+  const PHOTO = [
+    { at: '台灣', box: [[21.7, 119.2, 25.5, 122.2], [24.3, 118.1, 24.6, 118.5], [25.8, 119.8, 26.5, 120.6]], max: 18, blank: 1800, url: (z, x, y) => `https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/${z}/${y}/${x}`, credit: [['內政部國土測繪中心', 'https://maps.nlsc.gov.tw/']] },
+    { at: '日本', box: [[24, 122.9, 46, 146]], max: 18, url: (z, x, y) => `https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/${z}/${x}/${y}.jpg`, credit: [['地理院タイル', 'https://maps.gsi.go.jp/development/ichiran.html']] },
+    { at: '美國', box: [[24.3, -125, 49.4, -66.8], [18.8, -160.4, 22.4, -154.7]], max: 16, url: (z, x, y) => `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`, credit: [['USDA, USGS The National Map: Orthoimagery', 'https://www.usgs.gov/programs/national-geospatial-program/national-map']] },
+    { at: '法國', box: [[42.3, -5.2, 51.1, 8.3], [41.3, 8.5, 43.1, 9.6]], max: 19, url: (z, x, y) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`, credit: [['IGN BD ORTHO', 'https://geoservices.ign.fr/bdortho']] }
+  ];
+  const picture = async (url, blank = 0) => { const r = await fetch(url, { signal: AbortSignal.timeout(15000) }); if (!r.ok || !/^image/.test(r.headers.get('content-type') || '')) throw Error(r.status); const b = await r.blob(); if (b.size < blank) throw Error('blank'); return createImageBitmap(b); };
+  // 把圖磚拼進畫布;傳回缺了幾塊與共幾塊
+  async function mosaic(g, px, half, F, src) {
+    const k = px / (2 * half), z = clamp(Math.ceil(Math.log2(F.size(0) * k / 256) - .4), 0, src.max), n = 2 ** z, tiles = F.cover(z, half).filter(t => t.y >= 0 && t.y < n); let lost = 0;
+    const got = await Promise.all(tiles.map(t => picture(src.url(z, ((t.x % n) + n) % n, t.y), src.blank).catch(() => { lost++; return null; })));
+    return { lost, all: tiles.length, paint() { g.imageSmoothingQuality = 'high'; got.forEach((b, i) => { if (!b) return; const t = tiles[i], x = Math.floor((t.ox + half) * k), y = Math.floor((t.oz + half) * k); g.drawImage(b, x, y, Math.ceil((t.ox + t.w + half) * k) - x, Math.ceil((t.oz + t.w + half) * k) - y); b.close(); }); } };
+  }
+  // 傳回 { near, far, credit };讀不到就傳回 null,畫面維持地圖樣式。land:落點所在的國家,海上為空
+  async function photo(m, land) {
+    const F = frame(m.lat, m.lon), local = PHOTO.find(p => land ? p.at === land : p.box.some(b => m.lat > b[0] && m.lon > b[1] && m.lat < b[2] && m.lon < b[3])), used = new Set();
+    const one = async (px, half) => {
+      const c = canvas(px), g = c.getContext('2d'), a = local && await mosaic(g, px, half, F, local); let b = null;
+      if (!a || a.lost) { b = await mosaic(g, px, half, F, WORLD); if (b.lost === b.all && (!a || a.lost === a.all)) return null; if (b.lost && (!a || a.lost)) g.drawImage(half === m.inner ? m.near : m.far, 0, 0, px, px); b.paint(); if (b.lost < b.all) used.add(WORLD); }
+      if (a) { a.paint(); if (a.lost < a.all) used.add(local); } const rough = !a || a.lost > a.all / 2;
+      // 10 公尺一格的影像拉近後很模糊:範圍越小,混入越多地圖,再疊上淡淡的道路幫助辨認
+      if (rough) { g.globalAlpha = clamp(.72 - half / 4000, 0, .62); g.drawImage(half === m.inner ? m.near : m.far, 0, 0, px, px); g.globalAlpha = 1; }
+      if (rough && half < 6000) { g.globalAlpha = .5; g.drawImage(draw(px, half, m.tiles[half === m.inner ? 0 : 1], null, [STEPS.at(-1)]), 0, 0); g.globalAlpha = 1; } return c;
+    };
+    const [near, far] = await Promise.all([one(2048, m.inner), one(1024, m.outer)]); return near && far ? { near, far, credit: [...used].reverse() } : null;
   }
 
   // ---------- 建築 ----------
@@ -893,7 +978,6 @@ const RealMap = (() => {
     let zb = 14, B = Math.max(3.4 * X, 350); if (2 * B > 3 * F.size(14)) { B = 2 * X; if (2 * B > 4 * F.size(14)) { zb = 13; B = Math.min(B, 2.2 * F.size(13)); } }
     const fetchAll = (z, R) => Promise.all(F.cover(z, R).map(async t => ({ t, d: await tile(z, t.x, t.y) })));
     const [ti, to, tb] = await Promise.all([fetchAll(zi, inner), fetchAll(zo, outer), fetchAll(zb, B)]);
-    if (!ti.some(o => Object.keys(o.d).length)) return null;
     const pause = () => new Promise(r => setTimeout(r));
     const near = draw(2048, inner, ti, BASE, STEPS); await pause();
     const far = draw(1024, outer, to, BASE, STEPS); await pause();
@@ -913,9 +997,9 @@ const RealMap = (() => {
     }
     const w = mask(0, 0, 0);
     const sea = [seaNear, seaFar], lake = Nature.basin({ sea, inner, outer });
-    return { lat, lon, X, near, far, inner, outer, b, B, trees, props: X < 1100 ? street(roadLines(tb), Math.min(B, 2.2 * X)) : null, mask, hill, sea, lake, water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
+    return { lat, lon, X, tiles: [ti, to], near, far, inner, outer, b, B, trees, props: X < 1100 ? street(roadLines(tb), Math.min(B, 2.2 * X)) : null, mask, hill, sea, lake, water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
   }
-  return { load, decode, frame, scope, drawScope, extrude, street };
+  return { load, photo, decode, frame, scope, drawScope, extrude, street };
 })();
 
 </script>
@@ -1009,7 +1093,7 @@ const Nature = (() => {
       const n = Math.max(5, Math.round(L * S / 1.3)), p = [[x, z]]; let b = a; for (let i = 0; i < n; i++) { b += (rnd() - .5) * 1.1; b += (a - b) * .45; a += turn / n; x += Math.cos(b) * L / n; z += Math.sin(b) * L / n; p.push([x, z]); if (forks && rnd() < 2.2 / n) line(x, z, b + (rnd() < .5 ? -1 : 1) * (.5 + .5 * rnd()), L * (.2 + .25 * rnd()), w * .6, 0, 0); }
       for (const [style, m2, add] of [['#480000', 2.4, 2], ['#ff0000', 1, 0]]) for (let i = 0; i < n; i++) { g.strokeStyle = style; g.globalCompositeOperation = 'lighten'; g.lineWidth = Math.max(1.2, w * u * m2 * (1 - .8 * i / n)) + add; g.beginPath(); g.moveTo(at(p[i][0]), at(p[i][1])); g.lineTo(at(p[i + 1][0]), at(p[i + 1][1])); g.stroke(); }
     };
-    const rays = 15; for (let i = 0; i < rays; i++) { const a = (i + .7 * rnd()) / rays * 6.283, r0 = hit.rim * (1.02 + .3 * rnd()); line(Math.cos(a) * r0, Math.sin(a) * r0, a, Math.max(hit.r5 * (.45 + .8 * rnd()), hit.rim * .8), wide * (.7 + .5 * rnd()), 0, 1); }
+    const rays = 15; for (let i = 0; i < rays; i++) { const a = (i + .7 * rnd()) / rays * 6.283, r0 = hit.rim * (1.02 + .3 * rnd()) * Physics.rimAt(hit, Math.cos(a), Math.sin(a)); line(Math.cos(a) * r0, Math.sin(a) * r0, a, Math.max(hit.r5 * (.45 + .8 * rnd()), hit.rim * .8), wide * (.7 + .5 * rnd()), 0, 1); }
     for (let i = 0; i < 9; i++) { const a = rnd() * 6.283, r = hit.rim * (1.25 + 1.5 * rnd()), s = .5 + .9 * rnd(); line(Math.cos(a) * r, Math.sin(a) * r, a + 1.571 + s / 2 - .2, r * s, wide * .7, s, 0); }
     // 液化的岸邊往水的方向滑動,拉出與岸平行的裂縫
     if (f) { const px = m.sea[0], cell = 2 * m.inner / N, D = (x, z) => px[(clamp(Math.floor((z + m.inner) / cell), 0, N - 1) * N + clamp(Math.floor((x + m.inner) / cell), 0, N - 1)) * 4 + 1]; let n = 0;
@@ -1147,8 +1231,10 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
     // o:{ R 坑緣尺度, fire 0–1, water, soil, homes:[x, z, r, 高, 半寬], r20, r5, ej, unit 一公尺的長度, ground(x, z) 地面高度 }(場景單位)
     function build(o) {
       W = o; seed = 20261224; P = []; fires = []; const n = k => Math.round(k * lv.p), add = (type, count, f) => { for (let i = 0; i < count && P.length < 2600; i++) P.push({ type, a: rnd() * TAU, u: rnd(), v: rnd(), w: rnd(), k: Math.floor(rnd() * 4), s: rnd() * TAU, ...f?.(i) }); };
+      // 斜向撞擊時,飛濺多半朝飛行方向
+      const turn = a => { for (let i = 0; o.skew && i < 3 && rnd() > (1 + o.skew * (Math.cos(a) * o.dir[0] + Math.sin(a) * o.dir[1])) / (1 + o.skew); i++) a = rnd() * TAU; return a; }, aimed = type => { for (const p of P) if (p.type === type) p.a = turn(p.a); };
       const hurt = o.homes.filter(b => b[2] > o.R * .8 && b[2] < o.r5), fuel = hurt.length ? hurt : o.trees.filter(b => b[2] > o.R * .8 && b[2] < o.r5);
-      if (o.water) { add('jet', n(330)); add('surge', n(170)); }
+      if (o.water) { add('jet', n(330)); add('surge', n(170)); if (o.skew) aimed('jet'); }
       else {
         add('cap', n(250)); add('stem', n(110)); add('surge', n(150)); add('crater', n(26));
         if (hurt.length) add('fall', n(Math.min(220, 40 + hurt.length * 4)), () => { const b = hurt[Math.floor(rnd() * hurt.length)]; return { b, dx: (rnd() - .5) * 2 * b[4], dz: (rnd() - .5) * 2 * b[4] }; });
@@ -1168,7 +1254,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       if (!o.water) {
         const G = 26, unit = clamp(o.unit * 1.5, .3, 1.5), reach = clamp(o.ej * 1.4, o.R * 1.8, 95);
         for (let i = 0; i < 520 * lv.d; i++) {
-          const a = rnd() * TAU, el = .7 + rnd() * .6, D = o.R * .8 + (reach - o.R * .8) * rnd() ** 1.8, v = Math.sqrt(D * G / Math.sin(2 * el)), q = .55 + .6 * rnd(), r0 = o.R * .4 * rnd();
+          const a = turn(rnd() * TAU), fwd = o.skew * (Math.cos(a) * o.dir[0] + Math.sin(a) * o.dir[1]), el = .7 + rnd() * .6 - .25 * Math.max(0, fwd), D = (o.R * .8 + (reach - o.R * .8) * rnd() ** 1.8) * (1 + .8 * fwd), v = Math.sqrt(D * G / Math.sin(2 * el)), q = .55 + .6 * rnd(), r0 = o.R * .4 * rnd();
           put(Math.cos(a) * r0, .2, Math.sin(a) * r0, rnd() * .25, Math.cos(a) * v * Math.cos(el), v * Math.sin(el), Math.sin(a) * v * Math.cos(el), unit * (.35 + 1.1 * rnd() ** 3), [.2 * q, .155 * q, .115 * q], rnd() < .5 ? o.fire * (.4 + rnd()) : 0);
         }
         rocks(put, unit); const near = hurt.slice().sort((a, b) => a[2] - b[2]).slice(0, 260), per = near.length ? Math.min(14, 980 * lv.d / near.length) : 0;
@@ -1200,25 +1286,25 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
     let col = DUST;
     // t:撞擊後秒數;now:持續燃燒用的時鐘;傳回 false 代表看不見
     function place(p, t, now, end) {
-      const R = W.R, F = W.fire, ca = Math.cos(p.a), sa = Math.sin(p.a), fade = 1 - smooth(5, 9.3, t), wx = WIND[0], wz = WIND[1]; let x, y, z, s, al, h = 0, er = .02, rot = p.s;
+      const R = W.R, F = W.fire, ca = Math.cos(p.a), sa = Math.sin(p.a), fade = 1 - smooth(5, 9.3, t), wx = WIND[0], wz = WIND[1]; const K = W.skew, dx = W.dir[0] * K, dz = W.dir[1] * K, front = 1 + ca * dx + sa * dz; let x, y, z, s, al, h = 0, er = .02, rot = p.s;
       const H = Math.min(82, R * 5.4) * mix(.5, 1, F), g = 1 - Math.exp(-t / 2);
       switch (p.type) {
         case 'cap': { // 向外翻捲的環狀雲頂
           if (end || fade <= 0) return false;
           const th = p.v * TAU - 9 * (1 - Math.exp(-t / 4)), q = Math.sqrt(p.u), a = R * .3 + H * .21 * g, b = R * .55 * smooth(0, .25, t) + H * .15 * g, r = a + b * q * Math.cos(th), dr = .7 * Math.max(0, t - 2.5) ** 1.3;
-          x = r * ca + wx * dr; z = r * sa + wz * dr; y = R * .35 + H * g + b * q * Math.sin(th) * .85; s = (b * .62 + R * .1) * (.7 + .6 * p.w); rot += (p.w - .5) * t * .5;
+          const f = R * 2.6 * g + .5 * dr; x = r * ca + wx * dr + dx * f; z = r * sa + wz * dr + dz * f; y = R * .35 + H * g + b * q * Math.sin(th) * .85; s = (b * .62 + R * .1) * (.7 + .6 * p.w); rot += (p.w - .5) * t * .5;
           h = F * (1.7 * Math.exp(-t / .55) + (1 - .55 * q) * 1.25 * Math.exp(-(((t - .3) / 2.5) ** 2)) * (.6 + .7 * p.w)); al = .85 * fade * smooth(0, .06, t); er = .05 + .5 * (1 - fade); col = F > .3 ? (p.w < .5 ? EARTH : [.45, .4, .37]) : DUST; break;
         }
         case 'stem': {
           if (end || fade <= 0) return false; const up = (p.u + t * .16) % 1, top = R * .3 + H * g; y = up * top; const r = R * (.55 * (1 - up) ** 2 + .22 + .1 * p.v) * (.5 + p.w), dr = .7 * Math.max(0, t - 2.5) ** 1.3 * up; rot += t * .4 * (p.v - .5);
-          x = r * ca + wx * dr; z = r * sa + wz * dr; s = R * (.42 + .3 * p.v); al = .75 * fade * smooth(.15, .7, t) * smooth(0, .08, up) * smooth(1, .9, up); h = F * 1.1 * Math.exp(-t / 1.1) * (1 - up * .3); er = .05 + .5 * (1 - fade); col = EARTH; break;
+          const f = (R * 2.6 * g + .5 * dr) * up; x = r * ca + wx * dr + dx * f; z = r * sa + wz * dr + dz * f; s = R * (.42 + .3 * p.v); al = .75 * fade * smooth(.15, .7, t) * smooth(0, .08, up) * smooth(1, .9, up); h = F * 1.1 * Math.exp(-t / 1.1) * (1 - up * .3); er = .05 + .5 * (1 - fade); col = EARTH; break;
         }
         case 'surge': { // 貼地向外湧的塵浪
-          const q = 1 - Math.exp(-t * (.5 + .5 * p.u)), f2 = 1 - (W.water ? smooth(1.6, 5, t) : smooth(3.2, 8, t)); if (end || f2 <= 0) return false; const r = R * (.8 + (1.2 + 3 * p.v) * q); x = r * ca + wx * t * .4; z = r * sa + wz * t * .4; s = R * (.22 + (.5 + .4 * p.w) * q); y = s * .45 + R * .5 * p.w * q * (1 - p.v);
+          const q = 1 - Math.exp(-t * (.5 + .5 * p.u)), f2 = 1 - (W.water ? smooth(1.6, 5, t) : smooth(3.2, 8, t)); if (end || f2 <= 0) return false; const r = R * (.8 + (1.2 + 3 * p.v) * q * (.25 + .75 * front)); x = r * ca + wx * t * .4; z = r * sa + wz * t * .4; s = R * (.22 + (.5 + .4 * p.w) * q); y = s * .45 + R * .5 * p.w * q * (1 - p.v);
           al = .62 * f2 * smooth(0, .2, t); er = .45 * (1 - f2); h = W.water ? 0 : F * .7 * Math.exp(-t / .35); col = W.water ? FOAM : DUST; rot += t * .25 * (p.w - .5); break;
         }
         case 'jet': { // 水柱
-          const v = R * (1 + 3.1 * p.u), f2 = 1 - smooth(3, 6, t); y = v * t * 1.5 - R * .62 * t * t * (.8 + .4 * p.v); if (end || y < 0 || f2 <= 0) return false; const r = R * (.25 + .5 * p.v + (.12 + .3 * (1 - p.u)) * t * (1 + p.w)); x = r * ca + wx * t * .5; z = r * sa + wz * t * .5;
+          const v = R * (1 + 3.1 * p.u), f2 = 1 - smooth(3, 6, t); y = v * t * 1.5 - R * .62 * t * t * (.8 + .4 * p.v); if (end || y < 0 || f2 <= 0) return false; const r = R * (.25 + .5 * p.v + (.12 + .3 * (1 - p.u)) * t * (1 + p.w)); const f = R * 1.1 * t; x = r * ca + wx * t * .5 + dx * f; z = r * sa + wz * t * .5 + dz * f;
           s = R * (.25 + .16 * t) * (.6 + .7 * p.w); al = .7 * f2 * smooth(0, .15, t); er = clamp(.06 * t + .4 * (1 - f2)); h = F * .8 * Math.exp(-t / .16); col = FOAM; break;
         }
         case 'ring': { // 震波掃過地面揚起的塵
@@ -1436,7 +1522,7 @@ float sk=r>zone.x?soak(g0):0.;${car ? 'q.y-=.7*sk;' : 'if(lv<2.)th+=(.08+.4*sd)*
 vec3 ax=vec3(o.y,0.,-o.x);float ct=cos(th),st=sin(th);q=q*ct+cross(ax,q)*st+ax*dot(ax,q)*(1.-ct);
 ${car ? 'q.y+=mix(.75,.92,abs(st));' : 'q.y+=.12*st;'}
 vec2 gp=g0+o*mv;vec3 transformed=vec3(iP.x+o.x*mv+q.x,q.y+hop+(terr(gp)-8.*buried(gp))*ex,iP.y+o.y*mv+q.z);
-if(r<zone.x*1.1&&front>0.)transformed=vec3(iP.x,-300.,iP.y);vI=vec4(sd,lv,age,tag);vW2=gp*uS;`;
+if(oval(g0)<zone.x*1.1&&front>0.)transformed=vec3(iP.x,-300.,iP.y);vI=vec4(sd,lv,age,tag);vW2=gp*uS;`;
   function patch(mat, U, terr, noise, isCar, shadow) {
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', HEAD(terr)).replace('#include <begin_vertex>', MOVE(isCar)); if (shadow) return;
@@ -1584,7 +1670,7 @@ const Scenes = (() => {
     const pulse = new T.Mesh(new T.RingGeometry(.9, 1, 64), new T.MeshBasicMaterial({ color: 0xff3b1f, side: T.DoubleSide, transparent: true })); scene.add(pulse);
     const rings = new T.Group(); scene.add(rings); pin.children.forEach(o => { o.renderOrder = 4; }); pulse.renderOrder = 4;
     // 墜落路徑
-    const lineG = new T.BufferGeometry(); lineG.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(6), 3));
+    const SEG = 96, lineG = new T.BufferGeometry(); lineG.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(SEG * 3 + 3), 3));
     const line = new T.Line(lineG, new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .45 }));
     const trailG = lineG.clone(), trail = new T.Line(trailG, new T.LineBasicMaterial({ color: 0xff6a3c }));
     const head = new T.Sprite(new T.SpriteMaterial({ map: glow, sizeAttenuation: false, blending: T.AdditiveBlending, depthWrite: false })); head.scale.setScalar(.05);
@@ -1594,7 +1680,7 @@ const Scenes = (() => {
     const dust = Effects.Sprites(scene, 300, new T.Vector3(0, 1, 0), -1e6), puff = Array.from({ length: 300 }, (_, i) => ({ a: Math.random() * Math.PI * 2, u: Math.random(), v: Math.random(), w: Math.random(), s: Math.random() * 6, k: i & 3, cap: i % 5 < 3 })); let blast = null, tone = null;
     const smooth = Effects.smooth;
     function showBlast(t) {
-      const { R, water } = blast, q = 1 - Math.exp(-t * .75), front = R * 1.6 * q, H = R * .6 * (1 - Math.exp(-t * .55)), flash = t < .06 ? t / .06 : Math.exp(-(t - .06) * 1.7);
+      const { R, water, lean = 0 } = blast, T1 = heading(blast.dir || 0), q = 1 - Math.exp(-t * .75), front = R * 1.6 * q, H = R * .6 * (1 - Math.exp(-t * .55)), flash = t < .06 ? t / .06 : Math.exp(-(t - .06) * 1.7);
       earth.hitD.copy(n); earth.hitV.set(front, R, flash, 1);
       burst.visible = true; burst.position.copy(n).multiplyScalar(1 + R * .1 + H * .4); burst.scale.setScalar(.05 + .75 * flash); burst.material.opacity = Math.min(1, flash * 1.4);
       const e = new T.Vector3(0, 1, 0).cross(n); if (e.lengthSq() < 1e-4) e.set(1, 0, 0); e.normalize(); const f = new T.Vector3().crossVectors(n, e);
@@ -1603,13 +1689,17 @@ const Scenes = (() => {
         // 雲頂向外翻捲、攤平,雲柱往上收細
         let r, y, s; if (o.cap) { const b = o.v * Math.PI * 2 - t * 1.1, m = R * (.05 + .16 * q), k = Math.sqrt(o.u) * R * (.03 + .1 * q); r = m + k * Math.cos(b); y = H + k * Math.sin(b) * .55; s = R * (.05 + .1 * q) * (.7 + .6 * o.w); }
         else { const h = (o.u + t * .12) % 1; y = h * H; r = R * (.035 + .13 * (1 - h) ** 3 * q) * (.4 + o.w); s = R * (.03 + .035 * o.v + .03 * q); }
-        p.copy(n).multiplyScalar(1 + y + s * .3).addScaledVector(e, r * Math.cos(o.a) + H * .12 * q).addScaledVector(f, r * Math.sin(o.a));
+        p.copy(n).multiplyScalar(1 + y + s * .3).addScaledVector(T1, R * .3 * lean * q * (o.cap ? 1 : .6)).addScaledVector(e, r * Math.cos(o.a) + H * .12 * q).addScaledVector(f, r * Math.sin(o.a));
         dust.add(p.x, p.y, p.z, s, o.s + t * (o.w - .5) * .5, .6 * smooth(.05, .5, t), (water ? .35 : 1.5) * Math.exp(-t / (o.cap ? 1.3 : .8)) * (.6 + .6 * o.w), .04 + .3 * smooth(1.5, 6.5, t), col, o.k);
       }
       dust.end();
     }
     let n = vec(23.7, 121), drop = null, fly = null;
-    const seg = (g, a, b) => { const p = g.attributes.position; p.setXYZ(0, a.x, a.y, a.z); p.setXYZ(1, b.x, b.y, b.z); p.needsUpdate = true; };
+    // 飛行方向 bearing(從北順時針的角度)在落點處的單位向量
+    const heading = b => { const east = new T.Vector3(0, 1, 0).cross(n); if (east.lengthSq() < 1e-4) east.set(1, 0, 0); east.normalize(); const north = new T.Vector3().crossVectors(n, east), r = b * Math.PI / 180; return east.multiplyScalar(Math.sin(r)).addScaledVector(north, Math.cos(r)); };
+    // 離落點還有地心角 a、高度 alt(地球半徑)的位置
+    const along = (T0, a, alt, v = new T.Vector3()) => v.copy(n).multiplyScalar(Math.cos(a)).addScaledVector(T0, -Math.sin(a)).multiplyScalar(1 + alt);
+    const seg = (g, f, k0, k1) => { const p = g.attributes.position, v = new T.Vector3(); for (let i = 0; i <= SEG; i++) { f(mix(k0, k1, i / SEG), v); p.setXYZ(i, v.x, v.y, v.z); } p.needsUpdate = true; };
     return {
       scene, cam, cur,
       // 真實時間的太陽只算一次方向;固定光線則一直保持在畫面中央落點的同一個角度
@@ -1623,7 +1713,7 @@ const Scenes = (() => {
         list.forEach(([r, c]) => { const R = r / Physics.RE; rings.add(new T.Mesh(new T.RingGeometry(R * .93, R, 64), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide, depthTest: false, transparent: true }))); rings.children.at(-1).renderOrder = 3; });
       },
       stopFly() { fly = null; },
-      // alt、h0 以地球半徑為單位;k 為鏡頭進度
+      // at(時間比例) 傳回 { alt 高度, a 離落點的地心角 },以地球半徑與弧度為單位;now 為目前的時間比例;dir 為飛行方向;k 為鏡頭進度
       // 從太空看的撞擊:{ t 秒數, R 顯示的影響半徑, water };null 為結束
       setBlast(b) { blast = b; if (!b) { earth.hitV.set(0, 0, 0, 0); burst.visible = false; dust.show(false); } pin.visible = pulse.visible = rings.visible = !b; },
       get lens() { return { glow: blast ? .75 : .42, lim: .8 }; },
@@ -1633,15 +1723,17 @@ const Scenes = (() => {
         if (fly) { fly.k = Math.min(1, fly.k + dt / .9); const e = ease(fly.k); for (const q in fly.b) cur[q] = mix(fly.a[q], fly.b[q], e); if (fly.k >= 1) fly = null; }
         const s = cam.aspect < 1 ? 1 / Math.sqrt(cam.aspect) : 1;
         if (drop) {
-          const { alt, h0, k } = drop, p = n.clone().multiplyScalar(1 + alt);
-          seg(lineG, n, n.clone().multiplyScalar(1 + h0)); seg(trailG, p, n.clone().multiplyScalar(1 + h0)); head.position.copy(p);
+          const { at, now, k } = drop, T0 = heading(drop.dir), here = at(now), { alt } = here, p = along(T0, here.a, alt), f = (q, v) => { const o = at(q); along(T0, o.a, o.alt, v); };
+          seg(lineG, f, 0, 1); seg(trailG, f, 0, now); head.position.copy(p);
           const east = new T.Vector3(0, 1, 0).cross(n); if (east.lengthSq() < 1e-4) east.set(1, 0, 0); east.normalize();
-          const side = east.clone().multiplyScalar(.85).add(n.clone().multiplyScalar(.6)).normalize();
-          const want = n.clone().multiplyScalar(1 + alt * .5).add(side.multiplyScalar((.5 + alt * 1.55) * s));
+          // 斜向飛行時從軌跡的側面看,距離要容得下目前位置到落點
+          const slant = clamp(here.a / Math.max(alt, .02)), mid = along(T0, here.a * .5, 0), flank = new T.Vector3().crossVectors(T0, n); if (flank.y > 0) flank.negate(); east.lerp(flank, slant).normalize();
+          const side = east.clone().multiplyScalar(.85).add(mid.clone().multiplyScalar(.6)).normalize(), wide = Math.max(alt, p.distanceTo(n) * .8);
+          const look = p.clone().add(n).multiplyScalar(.5), want = mid.clone().multiplyScalar(1 + alt * .5).lerp(look, slant).add(side.multiplyScalar((.5 + wide * 1.55) * s));
           if (want.length() < 1.12) want.setLength(1.12);
           const from = vec(cur.lat, cur.lon, cur.dist * s), e = ease(clamp(k * 3));
           cam.position.lerpVectors(from, want, e); cam.up.set(0, 1, 0);
-          cam.lookAt(n.clone().multiplyScalar((1 + alt * .45) * e));
+          cam.lookAt(mid.multiplyScalar(1 + alt * .45).lerp(look, slant).multiplyScalar(e));
         } else if (blast) {
           // 低軌道的高度斜看,上方留一點地平線
           const east = new T.Vector3(0, 1, 0).cross(n); if (east.lengthSq() < 1e-4) east.set(1, 0, 0); east.normalize(); const south = new T.Vector3().crossVectors(east, n);
@@ -1681,7 +1773,7 @@ totalEmissiveRadiance+=mix(mix(vec3(.55,.02,0.),vec3(1.5,.24,.015),smoothstep(.2
 
   // ---------- 追蹤鏡頭 ----------
   function Chase() {
-    const scene = new T.Scene(), cam = new T.PerspectiveCamera(42, 1, .1, 400), ROLL = -.32, cr = Math.cos(ROLL), sr = Math.sin(ROLL);
+    const scene = new T.Scene(), cam = new T.PerspectiveCamera(42, 1, .1, 400), ROLL = -.32; let cr = Math.cos(ROLL), sr = Math.sin(ROLL), cw = cr, sw = sr; // cr、sr:棒子在畫面上的傾斜;cw、sw:地平線的傾斜
     const amb = new T.AmbientLight(0xbfd4ff, .5); scene.add(amb); const SUN = new T.Vector3(-5, 6, 7).normalize(), sun = new T.DirectionalLight(0xffffff, 2.4); sun.position.set(-5, 6, 7); scene.add(sun);
     const heat = new T.PointLight(0xff5a20, 0, 40); scene.add(heat);
     const tilt = new T.Group(); tilt.rotation.z = ROLL; scene.add(tilt);
@@ -1689,16 +1781,16 @@ totalEmissiveRadiance+=mix(mix(vec3(.55,.02,0.),vec3(1.5,.24,.015),smoothstep(.2
     let rod = null, spin = 0, tumble = false, slim = true, tail = 0, bot = -4.5, top = 4.5, rad = .3, lv = Effects.LEVEL.high, day = 1;
 
     // 天空、地平線與下方的地表,依高度計算
-    const B = { h: { value: 1e5 }, inv: { value: new T.Matrix4() }, wm: { value: new T.Matrix4() }, land: { value: new T.Color() }, roll: { value: new T.Vector2(cr, sr) }, horD: { value: new T.Vector3() }, zenD: { value: new T.Vector3() }, lum: { value: new T.Vector3(1, 1, 1) }, city: { value: 0 } };
+    const B = { h: { value: 1e5 }, inv: { value: new T.Matrix4() }, wm: { value: new T.Matrix4() }, land: { value: new T.Color() }, roll: { value: new T.Vector2(cr, sr) }, horD: { value: new T.Vector3() }, zenD: { value: new T.Vector3() }, lum: { value: new T.Vector3(1, 1, 1) }, city: { value: 0 }, mv: { value: 0 } };
     const back = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
       depthTest: false, depthWrite: false, uniforms: B,
       vertexShader: 'uniform mat4 inv,wm;uniform vec2 roll;varying vec3 d;void main(){vec4 v=inv*vec4(position.xy,1.,1.);vec3 w=mat3(wm)*(v.xyz/v.w);d=vec3(roll.x*w.x+roll.y*w.y,-roll.y*w.x+roll.x*w.y,w.z);gl_Position=vec4(position.xy,.999,1.);}',
-      fragmentShader: `${Effects.NOISE}uniform float h,city;uniform vec3 land,horD,zenD,lum;varying vec3 d;
+      fragmentShader: `${Effects.NOISE}uniform float h,city,mv;uniform vec3 land,horD,zenD,lum;varying vec3 d;
 void main(){vec3 n=normalize(d);float km=h/1000.,dip=sqrt(2.*h/6.371e6),e=asin(clamp(n.y,-1.,1.))+dip,air=exp(-km/16.);
 vec3 zen=mix(vec3(.012,.016,.03),mix(vec3(.05,.13,.33)*lum,zenD,smoothstep(.25,1.,air)),smoothstep(0.,.35,air)),hor=mix(vec3(.3,.55,.85)*lum,horD,air);
 vec3 c=mix(zen,hor,exp(-max(e,0.)*mix(26.,3.2,air)));
 vec2 s=floor(n.xy*170.);float star=step(.9965,hs(s+floor(n.z*9.)*31.))*smoothstep(.45,.1,length(fract(n.xy*170.)-.5));c+=star*(1.-smoothstep(0.,.25,air))*smoothstep(.05,.2,e);
-if(e<0.){float dist=h/max(-n.y,.02);vec2 p=n.xz/max(-n.y,.02)*h;float cl=fbm(p/26000.+3.)*.65+fbm(p/7000.)*.35,fade=smoothstep(0.,-.12,e);
+if(e<0.){float dist=h/max(-n.y,.02);vec2 p=n.xz/max(-n.y,.02)*h+vec2(mv,0.);float cl=fbm(p/26000.+3.)*.65+fbm(p/7000.)*.35,fade=smoothstep(0.,-.12,e);
 vec3 g=land*(.75+.5*fbm(p/3500.+9.));g=mix(g,vec3(.93,.95,.97),smoothstep(.47,.68,cl)*.85*smoothstep(2000.,16000.,h));g*=lum;g+=vec3(1.,.68,.32)*city*smoothstep(.55,.75,fbm(p/9000.+2.))*(.25+.75*vn(p/700.))*(1.-smoothstep(.47,.68,cl))*.55;c=mix(hor,mix(g,vec3(.5,.66,.82)*lum,clamp(dist/4.5e5,.12,.8)),fade);}
 gl_FragColor=vec4(c,1.);}`
     }));
@@ -1737,6 +1829,11 @@ gl_FragColor=vec4(c,1.);}`
     const SMOKE = [.74, .69, .64], WHITE = [.95, .97, 1], WARM = [1, .8, .62], tint = [0, 0, 0];
     // 以棒子的軸為上方的座標,轉成場景座標
     const put = (x, y, z, ...r) => sprites.add(cr * x - sr * y, sr * x + cr * y, z, ...r);
+    // 斜著飛時棒子躺得更平,剩下的角度由地平線的傾斜補足。g 為飛行方向與水平面的夾角
+    function pose(g) {
+      const d = Math.PI / 2 - g, a = ROLL - .62 * Math.max(0, d + ROLL); cr = Math.cos(a); sr = Math.sin(a); cw = Math.cos(a + d); sw = Math.sin(a + d);
+      tilt.rotation.z = a; B.roll.value.set(cw, sw); down.set(sr, -cr, 0); rod?.material.userData.down.value.copy(down);
+    }
     return {
       scene, cam, quality(q) { lv = Effects.LEVEL[q]; }, lens: null,
       light(L) {
@@ -1748,11 +1845,12 @@ gl_FragColor=vec4(c,1.);}`
         rod = rodMesh(shape, ld, color); tilt.add(rod); tumble = tb; spin = 0; rod.material.userData.down.value.copy(down); rod.material.userData.even.value = tb ? 1 : 0;
         const ball = shape === 'sphere'; bot = ball ? -1.9 : tumble ? -2.5 : -4.5; top = -bot; rad = ball ? 1.9 : tumble ? 2.2 : Math.max(.1, 4.5 / ld); slim = !ball && !tumble; tail = slim ? 0 : ball ? .6 : 1; B.city.value *= water ? 0 : 1; B.land.value.set(water ? 0x2f6480 : 0x75805f).convertLinearToSRGB();
       },
-      update(dt, time, h, v, q) {
-        const a = clamp(Math.log10(Math.max(q, 1) / 2e5) / 2.2), k = h / 1000, thick = Math.exp(-k / 9);
+      // g:飛行方向與水平面的夾角;left:離落點的水平距離(公尺)
+      update(dt, time, h, v, q, g = Math.PI / 2, left = 0) {
+        pose(g); B.mv.value = left; const sg_ = Math.max(.2, Math.sin(g)), a = clamp(Math.log10(Math.max(q, 1) / 2e5) / 2.2), k = h / 1000, thick = Math.exp(-k / 9);
         // 燒起來後鏡頭拉遠,讓尾焰入鏡;空氣越濃晃得越兇
         const s = (cam.aspect < 1 ? 1.35 : 1) * (1 + .42 * smooth(.02, .5, a)), jolt = (.03 + .1 * thick) * a * Math.min(1, v / 2000), sx = jolt * (Math.sin(time * 67) + Math.sin(time * 113 + 1)), sy = jolt * (Math.sin(time * 79 + 2) + Math.sin(time * 131)), rise = 2.4 * smooth(.02, .5, a);
-        cam.position.set(3 * s + sx, -3.5 + sy, 17 * s); cam.lookAt(-.6 + rise * .3 + sx * .5, -1.6 + rise + sy * .5, 0); cam.updateMatrixWorld();
+        cam.position.set(3 * s + sx, -3.5 + sy, 17 * s); cam.lookAt(-sr * (rise * .954 - 1.907) + sx * .5, cr * (rise * 1.053 - 1.686) + sy * .5, 0); cam.updateMatrixWorld();
         B.h.value = Math.max(h, 30); B.inv.value.copy(cam.projectionMatrixInverse); B.wm.value.copy(cam.matrixWorld);
         if (tumble) spin += dt * 5; rod.rotation.z = tumble ? spin : 0; rod.rotation.y += dt;
         rod.material.userData.heat.value = a;
@@ -1787,11 +1885,13 @@ gl_FragColor=vec4(c,1.);}`
         }
         // 雲層由下往上掠過;棒子穿過後,震波把附近的雲往外推開
         for (const d of decks) {
-          const y0 = (d.alt - h) * SC; if (y0 < -34 || y0 > 34) continue; const past = Math.max(0, y0 - bot), force = (.35 + .65 * a) * Math.min(1, v / 1500), push = 13 * force * (1 - Math.exp(-past / 6)), n = Math.round(d.p.length * (.35 + .65 * lv.p)), seen = smooth(34, 24, Math.abs(y0));
+          const y0 = (d.alt - h) * SC / sg_; if (y0 < -34 || y0 > 34) continue; const past = Math.max(0, y0 - bot), force = (.35 + .65 * a) * Math.min(1, v / 1500), push = 13 * force * (1 - Math.exp(-past / 6)), n = Math.round(d.p.length * (.35 + .65 * lv.p)), seen = smooth(34, 24, Math.abs(y0));
           for (let i = 0; i < n; i++) {
             const p = d.p[i], r = Math.sqrt(p[0] ** 2 + push ** 2), x = Math.cos(p[1]) * r, z = Math.sin(p[1]) * r, near = Math.exp(-((r - push) ** 2) / 14) * smooth(0, 4, past), y = y0 + p[2] + near * force * 2.2 - Math.exp(-p[0] / 5) * smooth(-6, 0, y0 - bot) * (past ? 0 : 1);
-            const gone = Math.hypot(x - 3 * s, y + 3.5, z - 17 * s), g = a * Math.exp(-r / 9) * .9; for (let c = 0; c < 3; c++) tint[c] = mix(WHITE[c], WARM[c], g);
-            put(x, y, z, d.size * p[3] * (1 + .25 * near), p[4], d.al * seen * smooth(4, 11, gone), 0, d.er + .3 * smooth(0, 1, near) * force, tint, p[5]);
+            const gone = Math.hypot(-sr * y0 + cw * x - sw * (y - y0) - 3 * s, cr * y0 + sw * x + cw * (y - y0) + 3.5, z - 17 * s), g = a * Math.exp(-r / 9) * .9; for (let c = 0; c < 3; c++) tint[c] = mix(WHITE[c], WARM[c], g);
+            // 雲在水平面上展開,中心在棒子的航線上
+            const cx = -sr * y0 + cw * x - sw * (y - y0), cy = cr * y0 + sw * x + cw * (y - y0);
+            sprites.add(cx, cy, z, d.size * p[3] * (1 + .25 * near), p[4], d.al * seen * smooth(4, 11, gone), 0, d.er + .3 * smooth(0, 1, near) * force, tint, p[5]);
           }
         }
         sprites.end();
@@ -1810,12 +1910,15 @@ gl_FragColor=vec4(c,1.);}`
     for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     gg.setIndex(idx); gg.setAttribute('position', new T.BufferAttribute(pos, 3)); gg.setAttribute('color', new T.BufferAttribute(col, 3));
     const N = Effects.NOISE, U = { hot: { value: 0 }, wave: { value: 0 }, mapOn: { value: 0 }, near: { value: null }, far: { value: null }, half: { value: new T.Vector2(1, 1) }, zone: { value: new T.Vector4() }, ej: { value: 1 }, kk: { value: 0 }, front: { value: 0 }, uS: { value: 1 }, ex: { value: 1 }, fireK: { value: 0 }, lamps: { value: 0 }, eye: { value: new T.Vector3() }, wet: { value: 0 }, off: { value: new T.Vector2() },
-      hgt: { value: null }, hP: { value: new T.Vector4(0, 1, 0, 1) }, seaN: { value: null }, seaF: { value: null }, wv: { value: new T.Vector4(0, 0, 4, 0) }, cav: { value: new T.Vector3(0, 1, 1) }, tm: { value: 0 }, ash: { value: 0 }, mins: { value: 0 }, slT: { value: null }, sl: { value: new T.Vector3() }, low: { value: 0 }, snow: { value: 1e6 }, gnd: { value: null }, gH: { value: new T.Vector2() }, skyH: { value: new T.Vector3() }, skyZ: { value: new T.Vector3() } };
+      hgt: { value: null }, hP: { value: new T.Vector4(0, 1, 0, 1) }, seaN: { value: null }, seaF: { value: null }, wv: { value: new T.Vector4(0, 0, 4, 0) }, cav: { value: new T.Vector3(0, 1, 1) }, tm: { value: 0 }, ash: { value: 0 }, mins: { value: 0 }, slT: { value: null }, sl: { value: new T.Vector3() }, low: { value: 0 }, snow: { value: 1e6 }, ob: { value: new T.Vector4(1, 0, 1, 0) }, photo: { value: 0 }, gnd: { value: null }, gH: { value: new T.Vector2() }, skyH: { value: new T.Vector3() }, skyZ: { value: new T.Vector3() } };
     // 地形高度(公尺,相對於落點)與水面波浪;座標 g 為離落點的公尺數,r 為場景單位
     // hP:有無地形、格網半寬、落點高度、抵銷建築高度放大的比例;wv:波前半徑、振幅、波長、湧上岸的距離;cav:水面空腔深度、消退、半徑
     // slT:走山的高度變化、範圍、滑到的秒數(雪崩另加 100)、離中線的距離;sl:撞擊後秒數、涵蓋的半寬(0 為沒有)、土石流的厚度
     // gnd:紅為裂縫、綠為液化程度、藍為噴砂;gH:涵蓋的半寬、一公尺的場景長度
-    const TERR = `uniform sampler2D gnd;uniform vec2 gH;uniform highp sampler2D hgt,slT;uniform vec4 hP;uniform vec2 off;uniform vec3 sl;
+    const TERR = `uniform sampler2D gnd;uniform vec2 gH;uniform highp sampler2D hgt,slT;uniform vec4 hP;uniform vec2 off;uniform vec3 sl;uniform vec4 ob;
+// 斜向撞擊,ob:飛行方向、長寬比的平方根、偏斜程度。oval 把橢圓坑換算成圓坑的半徑,lobe 為噴出物在各方向的遠近
+float oval(vec2 g){return length(vec2(dot(g,ob.xy)/ob.z,(g.x*ob.y-g.y*ob.x)*ob.z));}
+float lobe(vec2 g){return 1.+ob.w*dot(g,ob.xy)/max(length(g),.001);}
 float terr0(vec2 g){return hP.x>.5?(texture2D(hgt,(g+off)/hP.y*.5+.5).r-hP.z)*hP.w:0.;}
 vec4 slide(vec2 g){vec2 q=(g+off)/max(sl.y,1.);return sl.y>0.&&max(abs(q.x),abs(q.y))<.99?texture2D(slT,q*.5+.5):vec4(0.);}
 float since(vec4 m){return sl.x-m.b+100.*step(90.,m.b);}
@@ -1837,15 +1940,15 @@ return h+cav.x*(q<1.?-(1.-q*q)+.25*pow(q,6.):.25*exp(-(q-1.)*2.5));}`;
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${TERR}${WAVE}varying vec2 vG;varying float vH;uniform float uS,ex;`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;vH=position.y;float se_=seaAt(vG/uS),sd_=slid(vG/uS);transformed.y+=(terr0(vG/uS)+(sd_<0.?sd_*(1.-se_):sd_))*ex*uS+wave(length(vG))*se_;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 ${N}${Props.ASH}${TERR}${WAVE}float lump(vec2 p){return fbm(p*.62)*1.7+vn(p*2.6)*.3;}
-varying vec2 vG;varying float vH;uniform float ej,kk,front,uS,ex,hot,flare,tm,mins,snow;uniform sampler2D near,far;uniform vec4 zone;uniform vec3 skyH,skyZ;`).replace('#include <color_fragment>', `vec2 g=vG/uS;float r=length(g),a=atan(g.y,g.x),sea=seaAt(g),flood=0.,foam=0.;vec2 e_=vec2(hP.y/200.,0.);
+varying vec2 vG;varying float vH;uniform float ej,kk,front,uS,ex,hot,flare,tm,mins,snow,photo;uniform sampler2D near,far;uniform vec4 zone;uniform vec3 skyH,skyZ;`).replace('#include <color_fragment>', `vec2 g=vG/uS;float r=length(g),rc=oval(g),lb=lobe(g),a=atan(g.y,g.x),sea=seaAt(g),flood=0.,foam=0.;vec2 e_=vec2(hP.y/200.,0.);
 vec2 slope=hP.x>.5?vec2(terr0(g+e_)-terr0(g-e_),terr0(g+e_.yx)-terr0(g-e_.yx))/(2.*e_.x)*ex*(1.-sea):vec2(0.),dig=vec2(0.);float slk=0.,lq=0.,ck=0.,mud=bare(g);vec3 cu=vec3(0.);vec4 sm=slide(g);
-if(sm.g>0.){vec2 h_=vec2(sl.y/200.,0.);dig=vec2(slid(g+h_)-slid(g-h_),slid(g+h_.yx)-slid(g-h_.yx))/(2.*h_.x)*ex;slk=smoothstep(.1,.4,sm.g+(vn(vG*.7)-.5)*.35)*smoothstep(-.05,.35,since(sm));if(sm.r>0.)sea*=1.-slk;}if(wet<.5)sea*=1.-kk*(1.-smoothstep(zone.x*1.02,zone.x*1.3,r));
+if(sm.g>0.){vec2 h_=vec2(sl.y/200.,0.);dig=vec2(slid(g+h_)-slid(g-h_),slid(g+h_.yx)-slid(g-h_.yx))/(2.*h_.x)*ex;slk=smoothstep(.1,.4,sm.g+(vn(vG*.7)-.5)*.35)*smoothstep(-.05,.35,since(sm));if(sm.r>0.)sea*=1.-slk;}if(wet<.5)sea*=1.-kk*(1.-smoothstep(zone.x*1.02,zone.x*1.3,rc));
 if(mapOn>.5){
 vec2 n=(g+off)/halfs.x,f=(g+off)/halfs.y;float en=max(abs(n.x),abs(n.y)),ef=max(abs(f.x),abs(f.y));
 vec3 c=texture2D(far,vec2(.5+.5*f.x,.5-.5*f.y)).rgb;vec3 cn=texture2D(near,vec2(.5+.5*n.x,.5-.5*n.y)).rgb;
 c=mix(cn,c,smoothstep(.94,1.,en));c=mix(c,vec3(.52,.57,.6),smoothstep(.8,1.,ef));
 // 陡坡露出岩土
-c=mix(c,vec3(.3,.27,.23)*(.7+.6*vn(g*.05)),smoothstep(.55,1.3,length(slope))*.6);
+c=mix(c,vec3(.3,.27,.23)*(.7+.6*vn(g*.05)),smoothstep(.55,1.3,length(slope))*.6*(1.-.8*photo));
 // 雪線以上積雪,太陡的地方留不住
 if(hP.x>.5&&snow<9e5){float alt=terr0(g)/hP.w+hP.z;c=mix(c,vec3(.76,.8,.84),smoothstep(-60.,110.,alt-snow+(vn(g*.011)*.7+vn(g*.047)*.3-.5)*240.)*(1.-.8*smoothstep(.8,1.4,length(slope)+(vn(g*.06)-.5)*.5))*(1.-sea));}
 diffuseColor.rgb=c;}else{
@@ -1855,10 +1958,10 @@ float fine=fbm(vG*.55),rough=fbm(vG*.13+3.);
 vec3 dry=diffuseColor.rgb;if(wet<.5){vec3 c=dry;float hit=clamp((front-r)*uS/12.,0.,1.),q=r*(.6+.8*rough);
 c=mix(c,vec3(.25,.205,.16)*(.7+.6*fine),hit*.55*(1.-smoothstep(zone.z*.55,zone.z*1.35,q)));
 float ray=.45+.75*vn(vec2(a*7.,1.5))*(.6+.8*vn(vec2(a*23.,4.)));
-c=mix(c,vec3(.27,.2,.14)*(.5+.95*fine),kk*pow(clamp(1.-(r-zone.x)/max(ej*1.4*ray-zone.x,.01),0.,1.),.6)*.92);
-c=mix(c,vec3(.05,.041,.036)*(.6+.9*fine),hit*.78*(1.-smoothstep(zone.y*.35,zone.y*1.3,q))*smoothstep(zone.x*1.05,zone.x*1.6,r));
+c=mix(c,vec3(.27,.2,.14)*(.5+.95*fine),kk*pow(clamp(1.-(rc-zone.x)/max(max(ej*1.4*lb,zone.x*(1.+.5*lb))*ray-zone.x,.01),0.,1.),.6)*.92);
+c=mix(c,vec3(.05,.041,.036)*(.6+.9*fine),hit*.78*(1.-smoothstep(zone.y*.35,zone.y*1.3,q))*smoothstep(zone.x*1.05,zone.x*1.6,rc));
 // 坑壁露出一層層的土石
-float bed=vn(vec2(vH*1.7+rough*1.5,a*1.2));if(r<zone.x*1.08)c=mix(c,mix(vec3(.13,.09,.062),vec3(.25,.19,.135),bed)*(.5+.9*fine)*(.55+.45*smoothstep(.1,.95,r/zone.x)),kk*.95*(1.-smoothstep(zone.x*.98,zone.x*1.08,r)));
+float bed=vn(vec2(vH*1.7+rough*1.5,a*1.2));if(rc<zone.x*1.08)c=mix(c,mix(vec3(.13,.09,.062),vec3(.25,.19,.135),bed)*(.5+.9*fine)*(.55+.45*smoothstep(.1,.95,rc/zone.x)),kk*.95*(1.-smoothstep(zone.x*.98,zone.x*1.08,rc)));
 c+=vec3(.5,.46,.4)*flare*exp(-pow((front-r)*uS/4.,2.));dry=c;}
 // 露出的湖底:濕泥與裂紋,越靠近水邊越暗
 if(mud>0.){float cr=min(abs(vn(vG*1.1+rough*3.)-.5),abs(vn(vG*1.7+9.)-.5));dry=mix(dry,vec3(.25,.205,.15)*(.55+.75*fine)*(.55+.45*smoothstep(.0,.05,cr)),mud);}
@@ -1868,7 +1971,7 @@ vec3 c=mix(vec3(.4,.315,.225)*(.5+.5*st+.35*fine),vec3(.29,.235,.18)*(.45+.7*fin
 if(sm.b>90.)c=mix(vec3(.56,.63,.7)*(.82+.25*st+.1*fine),vec3(.84,.87,.9)*(.6+.35*fine+.22*rk),smoothstep(-.03,.03,sm.r/sl.z));dry=mix(dry,c,slk*.95);}
 if(ash>0.)dry=mix(dry,vec3(.37,.335,.29)*(.65+.55*fine),ashAt(vG)*.8);
 // 液化的泥水與噴出的砂堆,幾小時後慢慢乾掉;裂縫
-cu=crust(g);lq=soak(g+(vec2(fine,rough)-.5)*9./uS)*(1.-sea)*(1.-slk);ck=wet<.5?cu.r*smoothstep(.02,.7,(front-r)*uS/46.)*(1.-sea)*(1.-slk)*smoothstep(zone.x*.98,zone.x*1.1,r):0.;
+cu=crust(g);lq=soak(g+(vec2(fine,rough)-.5)*9./uS)*(1.-sea)*(1.-slk);ck=wet<.5?cu.r*smoothstep(.02,.7,(front-r)*uS/46.)*(1.-sea)*(1.-slk)*smoothstep(zone.x*.98,zone.x*1.1,rc):0.;
 if(lq>0.){float d_=1.-exp(-mins/70.);dry=mix(dry,mix(vec3(.15,.132,.11),vec3(.4,.36,.3),d_)*(.65+.6*fine),lq*(.68+.28*smoothstep(.35,.6,rough))*(1.-.35*d_));
 float b=cu.b*smoothstep(.1,.5,lq);dry=mix(dry,vec3(.47,.43,.36)*(.75+.4*fine),smoothstep(.04,.3,b));dry=mix(dry,vec3(.07,.065,.06),smoothstep(.8,.93,b));}
 if(ck>0.){dry=mix(dry,vec3(.3,.25,.19)*(.5+.8*fine),smoothstep(.08,.26,ck)*.75);dry=mix(dry,vec3(.022,.018,.015),smoothstep(.4,.7,ck));}
@@ -1883,7 +1986,7 @@ dry=mix(dry,mix(c,vec3(.72,.8,.84),clamp(foam,0.,.92)),w);}sea=w;diffuseColor.rg
 normal=normalize(normal-mat3(viewMatrix)*vec3(slope.x+dig.x*.8,0.,slope.y+dig.y*.8));
 if(slk>.01&&wet>.5||slk>.01&&r>zone.y){float amp=slk*.8*(1.-smoothstep(.25,.7,fwidth(vG.x)+fwidth(vG.y)));vec2 ex_=vec2(.12,0.);float b0=lump(vG);normal=normalize(normal-mat3(viewMatrix)*vec3(lump(vG+ex_)-b0,0.,lump(vG+ex_.yx)-b0)/.12*amp);}
 // 翻起的土石在光線下的凹凸
-if(wet<.5){float rough_=kk*(1.-smoothstep(zone.x*.9,max(ej*1.25,zone.x*1.6),r))+.25*clamp((front-r)*uS/12.,0.,1.)*(1.-smoothstep(zone.y*.6,zone.y*1.3,r));
+if(wet<.5){float rough_=kk*(1.-smoothstep(zone.x*.9,max(ej*1.25*lb,zone.x*1.6),rc))+.25*clamp((front-r)*uS/12.,0.,1.)*(1.-smoothstep(zone.y*.6,zone.y*1.3,r));
 if(rough_>.01){float amp=rough_*(1.-smoothstep(.25,.7,fwidth(vG.x)+fwidth(vG.y)));vec2 ex_=vec2(.12,0.);float b0=lump(vG);
 normal=normalize(normal-mat3(viewMatrix)*vec3(lump(vG+ex_)-b0,0.,lump(vG+ex_.yx)-b0)/.12*amp*faceDirection);}}
 if(ck>.02||cu.b*lq>.02){vec2 h_=vec2(gH.x/512.,0.);vec3 a_=crust(g+h_)-crust(g-h_),b_=crust(g+h_.yx)-crust(g-h_.yx);normal=normalize(normal+mat3(viewMatrix)*(vec3(a_.r,0.,b_.r)*step(.001,ck)*.9-vec3(a_.b,0.,b_.b)*lq*1.6));}
@@ -1892,8 +1995,8 @@ if(sea>0.){float R=length(vG),px=fwidth(vG.x)+fwidth(vG.y);vec2 q=vG*.55,d1=vec2
 #define RIP(p) (vn((p)+t1)+.6*vn((p)*2.3+t2)+.35*vn((p)*5.1-t1))
 float h0=RIP(q);vec2 gr=vec2(RIP(q+d1)-h0,RIP(q+d1.yx)-h0)/.13*.16*(1.-smoothstep(.25,1.6,px)*.85);
 gr+=vG/max(R,.01)*(wave(R+.4)-wave(R-.4))/.8;vec3 wn=normalize(mat3(viewMatrix)*vec3(-gr.x,1.,-gr.y));normal=normalize(mix(normal,wn,sea));}`).replace('#include <emissivemap_fragment>',`
-if(wet<.5&&r<zone.x*1.6){float em=smoothstep(.42,.72,fbm(vG*.8+11.))*(1.-smoothstep(zone.x*.3,zone.x*1.5,r))*hot;totalEmissiveRadiance+=vec3(2.2,.42,.05)*em*(1.-sea);}
-if(ck>.5)totalEmissiveRadiance+=vec3(2.,.38,.05)*hot*smoothstep(.6,.95,ck)*(1.-smoothstep(zone.x*1.1,zone.x*2.4,r));
+if(wet<.5&&rc<zone.x*1.6){float em=smoothstep(.42,.72,fbm(vG*.8+11.))*(1.-smoothstep(zone.x*.3,zone.x*1.5,rc))*hot;totalEmissiveRadiance+=vec3(2.2,.42,.05)*em*(1.-sea);}
+if(ck>.5)totalEmissiveRadiance+=vec3(2.,.38,.05)*hot*smoothstep(.6,.95,ck)*(1.-smoothstep(zone.x*1.1,zone.x*2.4,rc));
 // 倒映的天空:越斜著看越亮
 if(sea>0.){vec3 v=normalize(vViewPosition),up=mat3(viewMatrix)*vec3(0.,1.,0.);float f=.03+.97*pow(1.-clamp(dot(normal,v),0.,1.),4.);vec3 rf=reflect(-v,normal);
 totalEmissiveRadiance+=mix(skyH,skyZ,pow(clamp(dot(rf,up),0.,1.),.55))*f*.75*sea*(1.-clamp(foam,0.,1.));}`);
@@ -1910,7 +2013,7 @@ float r=cen.w,age=(front-r)*uS/46.,k=smoothstep(0.,1.5,age);vec3 transformed=pos
 // 斜坡上的房子把地基往下延伸,不會懸空
 if(position.y<.01)transformed.y-=hP.x*(3.+.02*r)*ex;vP=vec4(transformed,top*ex);vC=vec4(cen.zw,age,aB);
 vec2 o=length(cen.xy)>.01?normalize(cen.xy):vec2(1.,0.);float h=transformed.y;
-if(r<zone.x*1.05){if(front>0.)transformed=vec3(cen.x,-1.,cen.y);}
+if(r*oval(cen.xy-off)<zone.x*1.05*max(length(cen.xy-off),.001)){if(front>0.)transformed=vec3(cen.x,-1.,cen.y);}
 else if(r<zone.y){transformed.y*=mix(1.,.8,k);transformed.xz+=o*k*h*.16;}
 else if(r<zone.z){transformed.y*=mix(1.,.93,k);transformed.xz+=o*k*min(h*(.04+.12*cen.z),5.);}
 else if(r<zone.w&&age>0.)transformed.xz+=o*h*.035*sin(age*13.)*exp(-age*2.6);
@@ -1927,7 +2030,7 @@ if(vP.y>cut)discard;
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', HEAD).replace('#include <begin_vertex>', BEND);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-${N}varying vec4 vC;varying vec4 vP;varying vec3 vW;uniform float front,uS,ex,fireK,lamps,mins,tm;uniform vec3 eye;uniform vec4 zone;${Props.ASH}`).replace('#include <color_fragment>', `
+${N}varying vec4 vC;varying vec4 vP;varying vec3 vW;uniform float front,uS,ex,fireK,lamps,mins,tm;uniform vec3 eye;uniform vec4 zone;uniform float photo;uniform vec2 halfs;uniform sampler2D near;${Props.ASH}`).replace('#include <color_fragment>', `
 // 撞擊後,擋在鏡頭與落點之間的高樓切開一個洞
 if(front>0.&&vC.y>zone.z&&vP.w*uS>12.){vec3 w=vW*uS-vec3(0.,2.,0.),ray=normalize(eye);float al=dot(w,ray),off=length(w-ray*al);
 vec2 px=mod(floor(gl_FragCoord.xy),2.);float see=(1.-smoothstep(20.+al*.05,22.+al*.05,off))*smoothstep(3.,5.,al);if(see>(px.x*2.+px.y*3.-4.*px.x*px.y+.5)/4.)discard;}
@@ -1940,6 +2043,8 @@ vec2 wm=smoothstep(vec2(.2,.26),vec2(.2,.26)+fw+.02,cf)*(1.-smoothstep(vec2(.8,.
 vec3 tint=mix(vec3(.86,.83,.77),mix(vec3(.72,.62,.54),vec3(.74,.77,.79),step(.5,fract(vC.x*7.3))),.55*fract(vC.x*3.7))*(.84+.16*vC.x);
 vec3 col=tint*mix(1.,.9,wall*(1.-sharp));vec3 glass=mix(vec3(.2,.27,.33),vec3(.42,.52,.58),id);
 float broken=lv>.5?hitK*step(id,lv>1.5?.95:.72):0.;glass=mix(glass,vec3(.02,.02,.022),broken);col=mix(col,glass,win*sharp);
+// 屋頂用影像上的樣子
+if(photo>.5){vec2 n=vP.xz/halfs.x;if(max(abs(n.x),abs(n.y))<1.)col=mix(col*.86,texture2D(near,vec2(.5+.5*n.x,.5-.5*n.y)).rgb,1.-wall);}
 if(lv>1.5){${CUT}float soot=fbm(vP.xz/(4.*q)+vP.y/(5.*q)),edge=1.-smoothstep(0.,1.6*q,cut-vP.y);
 vec3 dirty=lv>2.5?vec3(.085,.07,.062)*(.6+1.1*soot):mix(vec3(.36,.29,.24),vec3(.09,.075,.07),smoothstep(.42,.66,soot)*(.4+.6*fireK));
 col=mix(col,mix(dirty,col*dirty*2.2,.35),hitK*.93);col=mix(col,vec3(.42,.38,.33)*(.5+small),edge*hitK*.55);
@@ -1951,8 +2056,8 @@ float on=lamps*(1.-(r<zone.w*1.15?smoothstep(0.,.5,(front-r)*uS/46.):0.)),char_=
 // 災後:蔓延的火燒黑建築,落塵蓋住屋頂
 float patchy=fbm(vP.xz/(5.*q)+vP.y/(4.*q)+3.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.05,.045)*(.6+patchy),char_*smoothstep(.12,.5,patchy+.25*char_)*.93);
 if(ash>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.385,.34)*(.8+.3*patchy),ashAt(vW.xz*uS)*mix(.8,.25,wall));
-float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)*.12+smoothstep(.62,.75,patchy)*.25);`).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vec3(1.,.66,.3)*litW+vec3(1.9,.52,.07)*ember;');
-          };
+float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)*.12+smoothstep(.62,.75,patchy)*.25);`).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vec3(1.,.66,.3)*litW+vec3(1.9,.52,.07)*ember;'); s.uniforms.halfs = U.half;
+    };
     // 影子用同樣的變形,倒塌後的影子才會對
     const hDepth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide });
     hDepth.onBeforeCompile = s => {
@@ -1971,7 +2076,7 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
     function paintTrees(front) {
       if (!trees) return; const count = [0, 0], ash = U.ash.value;
       map.trees.forEach(([x, z, s], i) => {
-        const r = Math.hypot(x, z), k = clamp((front - r * S) / 12), down = r < d.r5, gone = r < Math.max(d.rim * 1.05, d.r20 * .7) && front > 0;
+        const r = Math.hypot(x, z), k = clamp((front - r * S) / 12), down = r < d.r5, gone = r < Math.max(d.rim * 1.05 * Physics.rimAt(d, x, z), d.r20 * .7) && front > 0;
         // 被震波推倒的樹朝外倒下;kind:針葉或闊葉
         const kind = map.kinds[i], m = trees.children[kind], n = count[kind]++, sm = slip?.at(x, z), go = sm ? clamp((front / 46 - sm[2] % 100) / 1.6) : 0; let lay = down ? k * 1.45 : 0, ox = x / (r || 1), oz = z / (r || 1), px = x, pz = z, size = gone ? 0 : s * S;
         // 走山上的樹跟著土石往下滑,大半被掩埋
@@ -2015,22 +2120,23 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
     const m4 = new T.Matrix4(), hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
     const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
     // 坑緣高低不齊,坑壁有崩落的階地,坑外的噴出物堆成一道道土丘
+    // r 為換算成圓坑後的半徑
     const height = (r, k, a = 0) => {
       const R = d.rim * S, D = d.depth * S;
       if (water && !loss?.dry) return 0; // 水面的空腔與波浪在著色器裡計算
       const q = r / R, x = Math.cos(a), z = Math.sin(a), edge = vn(x * 3.2 + 9, z * 3.2 + 9), lip = D * (.17 + .22 * edge);
-      if (q < 1) return k * (-D + (D + lip) * q ** 2.3 + D * (.09 * Math.sin(q * 17 + edge * 5) * q * q * (1 - q) * 2 + .16 * (vn(x * q * 5 + 3, z * q * 5 + 3) - .5) * (1 - q * .6)));
-      const E = Math.max(d.ejecta * S * 1.2, R * 1.6), out = clamp(1 - (r - R) / (E - R)), ray = vn(x * 6 + 20, z * 6 + 20);
-      return k * (lip * q ** -3 + D * .13 * out * out * (vn(x * r * .34 + 40, z * r * .34 + 40) - .32) * (.5 + ray) * clamp((q - 1) * 5));
+      if (q < 1) return k * (lip * .6 * (Physics.lobe(d, x, z) - 1) * q ** 6 + -D + (D + lip) * q ** 2.3 + D * (.09 * Math.sin(q * 17 + edge * 5) * q * q * (1 - q) * 2 + .16 * (vn(x * q * 5 + 3, z * q * 5 + 3) - .5) * (1 - q * .6)));
+      const lb = Physics.lobe(d, x, z), E = Math.max(d.ejecta * S * 1.2 * lb, R * (1.2 + .4 * lb)), out = clamp(1 - (r - R) / (E - R)), ray = vn(x * 6 + 20, z * 6 + 20);
+      return k * (lip * (.4 + .6 * lb) * q ** -3 + D * .13 * out * out * (vn(x * r * .34 + 40, z * r * .34 + 40) - .32) * (.5 + ray) * clamp((q - 1) * 5));
     };
     function shapeGround(k) {
       const base = new T.Color(water ? 0x2f6d86 : 0xb3ab9d), pit = new T.Color(water ? 0x174458 : 0x5c4a3c), ej = new T.Color(0x9a8871), c = new T.Color(), R = d.rim * S, E = d.ejecta * S;
       for (let i = 0; i <= NR; i++) for (let j = 0; j <= NA; j++) {
-        const o = (i * (NA + 1) + j) * 3, a = j / NA * Math.PI * 2, r = rr[i];
-        pos[o] = r * Math.cos(a); pos[o + 2] = r * Math.sin(a); pos[o + 1] = height(r, k, a);
+        const o = (i * (NA + 1) + j) * 3, a = j / NA * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), m = Physics.rimAt(d, x, z), l = rr[i] * mix(m, 1, ease(clamp((rr[i] / R - 1.5) / 6))), r = l / m, lb = Physics.lobe(d, x, z);
+        pos[o] = l * x; pos[o + 2] = l * z; pos[o + 1] = height(r, k, a);
         c.copy(base);
         if (r < R && !water) c.lerp(pit, k * (.55 + .45 * (1 - r / R)));
-        else if (!water && r < E * 1.3) { const ray = .6 + .4 * Math.sin(a * 11 + Math.sin(a * 5) * 3); c.lerp(ej, k * clamp(1 - (r - R) / (E * 1.3 * ray - R)) ** .7 || 0); }
+        else if (!water && r < E * 1.3) { const ray = .6 + .4 * Math.sin(a * 11 + Math.sin(a * 5) * 3); c.lerp(ej, k * clamp(1 - (r - R) / (E * 1.3 * ray * lb - R)) ** .7 || 0); }
         col[o] = c.r; col[o + 1] = c.g; col[o + 2] = c.b;
       }
       gg.attributes.position.needsUpdate = gg.attributes.color.needsUpdate = true; gg.computeVertexNormals();
@@ -2051,12 +2157,14 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
       if (p.lamps.length) { const o = Props.pools(p.lamps, U, TERR); props.push(o); scene.add(o); } thin();
     }
     const thin = () => props.forEach(o => { o.geometry.instanceCount = Math.ceil(o.userData.total * many); });
+    // 地面的樣子:手繪風格的地圖或衛星影像
+    const tx = c => { const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; };
+    function skin(near, far, photo) { U.near.value?.dispose(); U.far.value?.dispose(); U.near.value = tx(near); U.far.value = tx(far); U.photo.value = photo ? 1 : 0; }
     // 換上新的地圖資料;null 代表沒有地圖,改用示意街區
     function setMap(m) {
       if (houses) { scene.remove(houses); houses.geometry.dispose(); houses = null; } fake = null; each(trees, m => { m.dispose(); m.material.dispose(); }); if (trees) scene.remove(trees); trees = null; street(null);
       slip = pond = loss = null; U.sl.value.y = 0; U.snow.value = m?.hill?.snow ?? 1e6; for (const k of ['near', 'far', 'hgt', 'seaN', 'seaF', 'slT']) { U[k].value?.dispose(); U[k].value = null; } U.hP.value.set(0, 1, 0, 1); map = m; U.mapOn.value = m ? 1 : 0; if (!m) return;
-      const tx = c => { const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; };
-      U.near.value = tx(m.near); U.far.value = tx(m.far); U.half.value.set(m.inner, m.outer);
+      skin(m.near, m.far, false); U.half.value.set(m.inner, m.outer);
       pond = m.lake; const sea = d => { const t = new T.DataTexture(new Uint8Array(d.buffer), 512, 512); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t; }; U.seaN.value = sea(m.sea[0]); U.seaF.value = sea(m.sea[1]);
       if (m.hill && !window.WebGL2RenderingContext) m.hill = null; // 舊瀏覽器無法在頂點著色器讀高度圖,改用平地
       if (m.hill) { const { data, n, R } = m.hill, h = new Uint16Array(n * n); for (let i = 0; i < h.length; i++) h[i] = T.DataUtils.toHalfFloat(T.MathUtils.clamp(data[i], -6e4, 6e4)); const t = new T.DataTexture(h, n, n, T.RedFormat, T.HalfFloatType); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; U.hgt.value = t; U.hP.value.set(1, R, 0, 1); }
@@ -2070,7 +2178,7 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
     }
     const span = q => Math.max(q.r1, q.rim * 2.2);
     return {
-      scene, cam, cur, span, quality(q) {
+      scene, cam, cur, span, skin, quality(q) {
         fx.level(q); fresh = true; many = Effects.LEVEL[q].p; thin(); const n = Effects.LEVEL[q].shadow; every = q === 'high' ? 2 : 4;
         sun.castShadow = n > 0; if (n && sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null; } shade = true;
       },
@@ -2100,7 +2208,7 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
       build(data, isWater, ringList, m) {
         const real = m && m !== 'wait' ? m : null; if (real !== map) setMap(real);
         lit = null; d = data; water = isWater; S = 100 / span(d); U.off.value.set(0, 0); U.hP.value.z = at0(); this.lb = null; this.ld = null;
-        U.zone.value.set(d.rim, d.r20, d.r5, d.r1); U.ej.value = d.ejecta; U.uS.value = S; loss = water && real ? Nature.drain(pond, d) : null; U.wet.value = water && !loss?.dry ? 1 : 0; slip = null; U.sl.value.y = U.gH.value.x = 0; // 湖水全乾時,照陸地的撞擊坑畫
+        U.zone.value.set(d.rim, d.r20, d.r5, d.r1); U.ej.value = d.ejecta; U.uS.value = S; U.ob.value.set(...d.dir, Math.sqrt(d.asp), d.skew); loss = water && real ? Nature.drain(pond, d) : null; U.wet.value = water && !loss?.dry ? 1 : 0; slip = null; U.sl.value.y = U.gH.value.x = 0; // 湖水全乾時,照陸地的撞擊坑畫
         const ex = U.ex.value = clamp(.1 / S, 1, 3); U.hP.value.w = 1 / ex; fresh = shade = true;
         rr.length = 0; const R = d.rim * S;
         for (let i = 0; i <= NR; i++) rr.push(i <= 60 ? i / 60 * R * 1.5 : R * 1.5 * Math.pow(1400 / (R * 1.5), (i - 60) / (NR - 60)));
@@ -2121,12 +2229,13 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
         rings.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); rings.clear();
         labels = ringList.map(([r, c, t], i) => {
           const q = r * S, m = new T.Mesh(new T.RingGeometry(Math.max(0, q - .8), q, 160), ringMat(c));
+          if (!i && d.asp > 1) { const p = m.geometry.attributes.position; for (let j = 0; j < p.count; j++) { const x = p.getX(j), y = p.getY(j), f = Physics.rimAt(d, x, -y); p.setXY(j, x * f, y * f); } }
           m.rotation.x = -Math.PI / 2; m.position.y = .3; m.renderOrder = 2; rings.add(m);
-          const a = [2.5, -.95, -.15, 2.3][i]; return { t, c, p: new T.Vector3(q * Math.cos(a), 1, q * Math.sin(a)) };
+          const a = [2.5, -.95, -.15, 2.3][i], q2 = i ? q : q * Physics.rimAt(d, Math.cos(a), Math.sin(a)); return { t, c, p: new T.Vector3(q2 * Math.cos(a), 1, q2 * Math.sin(a)) };
         });
       },
       // 災後時間(分鐘),只在動畫結束後有作用
-      after(m) { mins = m; this.lf = null; shade = true; }, get pond() { return pond; }, get loss() { return loss; }, get slip() { return slip; },
+      after(m) { mins = m; this.lf = null; shade = true; }, get map() { return map; }, get pond() { return pond; }, get loss() { return loss; }, get slip() { return slip; },
       // t:撞擊後秒數(動畫時間);負值為撞擊前;Infinity 為最終狀態
       update(t, now = 0) {
         const end = t === Infinity, pre = t === -Infinity, sc = cam.aspect < 1 ? 1.35 : 1, D = cur.dist * sc; let e = cur.el;
@@ -2143,7 +2252,7 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
           if (cr) { const x = U.gnd.value = new T.CanvasTexture(cr.cv); x.flipY = false; x.anisotropy = 8; }
           // 高溫燙到的水面:落點附近的河、湖會冒出蒸汽
           const wet = []; if (!water && map) for (let i = 0; i < 900 && wet.length < 40; i++) { const a = i * 2.4, r = Math.min(d.r5 * 1.1, map.inner) * Math.sqrt((i + .5) / 900), x = r * Math.cos(a), z = r * Math.sin(a); if (r > d.rim && map.mask(x, z, 0) > 100) wet.push([x * S, z * S]); }
-          fx.build({ wet, dry: loss?.dry, slides: (slip?.list || []).map(l => ({ pts: l.pts.map(([x, z]) => [x * S, z * S]), w: l.w * S, t0: l.t0, dur: l.dur, snow: l.snow })), boils: (cr?.boils || []).map(([x, z, w]) => [x * S, z * S, w * S]),  R: water ? clamp(d.rim * S * .5, 4, 12) : Math.max(5, Math.min(24, d.rim * S * 1.3)), fire: fireK, water, unit: S, r20: d.r20 * S, r5: d.r5 * S, ej: d.ejecta * S, ground: land, trees: water || !map ? [] : map.trees.map(([x, z]) => [x * S, z * S, Math.hypot(x, z) * S, 5 * S, 1.2]), homes: water ? [] : homes.filter(b => b[2] < d.r5).map(b => [b[0] * S, b[1] * S, b[2] * S, b[3] * S * U.ex.value, b[4] * S]) });
+          fx.build({ dir: d.dir, skew: d.skew, wet, dry: loss?.dry, slides: (slip?.list || []).map(l => ({ pts: l.pts.map(([x, z]) => [x * S, z * S]), w: l.w * S, t0: l.t0, dur: l.dur, snow: l.snow })), boils: (cr?.boils || []).map(([x, z, w]) => [x * S, z * S, w * S]),  R: water ? clamp(d.rim * S * .5, 4, 12) : Math.max(5, Math.min(24, d.rim * S * 1.3)), fire: fireK, water, unit: S, r20: d.r20 * S, r5: d.r5 * S, ej: d.ejecta * S, ground: land, trees: water || !map ? [] : map.trees.map(([x, z]) => [x * S, z * S, Math.hypot(x, z) * S, 5 * S, 1.2]), homes: water ? [] : homes.filter(b => b[2] < d.r5).map(b => [b[0] * S, b[1] * S, b[2] * S, b[3] * S * U.ex.value, b[4] * S]) });
         }
         // 先猛烈再漸弱的地面震動
         const sh = !end && t > 0 && t < 3 ? power * (3.6 * Math.exp(-t * 2.6) + .8 * (1 - t / 3)) : 0, wob = f => Math.sin(t * f) * .6 + Math.sin(t * f * 1.73 + 1) * .4, sx = sh && sh * wob(61), sy = sh && sh * wob(83);
@@ -2176,7 +2285,7 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
           const arrive = D / 46, spray = live ? clamp((t - arrive * .55) / 1.2) : 0; if (live) grit = spray * clamp(power) * (d.v > 300 ? 1 : 0); else if (pre) grit = 0; else grit = Math.max(0, grit - clamp(now - was, 0, .1) / 14); was = now;
           this.lens = t > 0 || light.lamps > .3 ? { glow: (.35 + .45 * light.lamps) + (live ? .5 * fireK * Math.exp(-t / 3) : 0), lim: mix(.9, .74, light.lamps), warm: (1 - light.lamps) * (live ? clamp((t - .25) / .6) : 1), motion: sh ? [sx * .011, sy * .016] : [0, 0], heat, mud: grit * (water ? .55 : .9) * Math.exp(-mins / 4), haze: water ? [1.25 * light.shade[0], 1.5 * light.shade[1], 1.8 * light.shade[2]] : light.shade } : null;
         }
-        streak.visible = !pre && t < .06; const y = Math.max(0, -t / .45) * 420; streak.position.set(0, y, 0); streak.scale.set(1, 160, 1);
+        streak.visible = !pre && t < .06; const y = Math.max(0, -t / .45) * 420; const el = d.deg * Math.PI / 180; tv.set(-d.dir[0] * Math.cos(el), Math.sin(el), -d.dir[1] * Math.cos(el)); streak.quaternion.setFromUnitVectors(ts.set(0, 1, 0), tv); streak.position.copy(tv).multiplyScalar(y); streak.scale.set(1, 160, 1);
       }
     };
   }
@@ -2510,8 +2619,9 @@ const Stats = (() => {
   const CITIES = [['台北', 25.034, 121.565], ['高雄', 22.627, 120.301], ['東京', 35.677, 139.65], ['香港', 22.302, 114.177], ['新加坡', 1.29, 103.852], ['雪梨', -33.869, 151.209], ['倫敦', 51.507, -.128], ['巴黎', 48.857, 2.352], ['開羅', 30.044, 31.236], ['紐約', 40.713, -74.006], ['舊金山', 37.775, -122.419], ['里約熱內盧', -22.907, -43.173], ['撒哈拉沙漠', 23.4, 12], ['內華達沙漠', 38.2, -116.5], ['南極點', -90, 0], ['太平洋中央', 5, -160]];
   const PRE = [['索爾計畫長棒', { h: 1000, m: 9, mat: 'w', shape: 'cone', ld: 20, tum: false }], ['太空邊緣小棒', { h: 100, m: .1, mat: 'w', shape: 'cone', ld: 15, tum: false }], ['翻滾的平頭棒', { h: 1000, m: 9, mat: 'w', shape: 'flat', ld: 12, tum: true }], ['十萬噸巨棒', { h: 36000, m: 100000, mat: 'w', shape: 'round', ld: 20, tum: false }]];
   const COL = { rim: '#15171a', r20: '#8a1a0b', r5: '#d9301a', r1: '#e58a4e' };
-  let s = { h: 1000, m: 9, mat: 'w', shape: 'cone', ld: 20, tum: false, soil: 'soft', lat: 25.034, lon: 121.565, view: 'globe', done: false };
-  const ok = o => o && ['h', 'm', 'ld', 'lat', 'lon'].every(k => Number.isFinite(o[k])) && P.SHAPES[o.shape] && P.GROUND[o.soil] && (o.mat === undefined || Object.hasOwn(P.METALS, o.mat));
+  const DIRS = [[0, '往北'], [45, '往東北'], [90, '往東'], [135, '往東南'], [180, '往南'], [225, '往西南'], [270, '往西'], [315, '往西北']];
+  let s = { h: 1000, m: 9, mat: 'w', shape: 'cone', ld: 20, tum: false, ang: 90, dir: 90, soil: 'soft', lat: 25.034, lon: 121.565, view: 'globe', done: false };
+  const ok = o => o && ['h', 'm', 'ld', 'lat', 'lon'].every(k => Number.isFinite(o[k])) && P.SHAPES[o.shape] && P.GROUND[o.soil] && (o.ang === undefined || o.ang >= 20 && o.ang <= 90) && (o.dir === undefined || DIRS.some(d => d[0] === o.dir)) && (o.mat === undefined || Object.hasOwn(P.METALS, o.mat));
   try { const o = JSON.parse(localStorage.getItem('rod1')); if (ok(o)) s = { ...s, ...o, view: 'globe', done: false }; } catch {}
   await new Promise(r => { const f = d => { if (ok(d)) s = { ...s, ...d }; r(); }; window.claude?.hot?.ready ? window.claude.hot.ready(f) : f(window.claude?.hot?.data); setTimeout(r, 1500); });
   window.claude?.hot?.snapshot(() => s);
@@ -2582,12 +2692,12 @@ const Stats = (() => {
   }
   function drawCut() {
     svg('cut', (w, h) => {
-      const R = hit.rim, D = hit.depth, pen = Math.max(hit.pen, D), g = 72, k = Math.min((w * .56) / (2 * R), (h - g - 34) / pen, 40 / (D * .22)), c = w * .5, rx = R * k, dp = D * k, lip = D * .22 * k;
+      const R = hit.rim * Math.sqrt(hit.asp), D = hit.depth, slant = hit.skew ? 1 / Math.tan(Math.max(.3, fall.ang)) : 0, pen = Math.max(hit.pen, D), g = 72, k = Math.min((w * .56) / (2 * R), (h - g - 34) / pen, 40 / (D * .22)), c = w * .5, rx = R * k, dp = D * k, lip = D * .22 * k;
       const nice = [1, 2, 5, 10, 20, 50, 100, 200, 500].filter(q => q * k < w * .3).pop() || .5, bk = 30 * k, house = bk < 58 && bk > 3;
       return `<path d="M0 ${g}H${c - rx * 1.7}Q${c - rx * 1.1} ${g} ${c - rx} ${g - lip}Q${c} ${g + 2 * dp + lip} ${c + rx} ${g - lip}Q${c + rx * 1.1} ${g} ${c + rx * 1.7} ${g}H${w}V${h}H0Z" fill="${water ? '#3d7d96' : '#85705c'}"/>
       ${house ? `<rect x="10" y="${g - bk}" width="${bk * .5}" height="${bk}" fill="#f5f3ee" stroke="#555"/><text x="10" y="${g - bk - 6}">${tr('10 層樓')}</text>` : ''}
-      <path d="M${c} ${g + dp}V${g + pen * k}" stroke="#15171a" stroke-width="3"/><text x="${c + 8}" y="${Math.min(h - 8, g + pen * k + 4)}" style="fill:#fff">${tr('穿入 {0}', len(hit.pen))}</text>
-      <text x="${c}" y="16" text-anchor="middle">${tr('坑寬 {0},深 {1}', len(2 * R), len(D))}</text>
+      <path d="M${c} ${g + dp}l${(pen - D) * k * slant} ${(pen - D) * k}" stroke="#15171a" stroke-width="3"/>${slant ? `<path d="M${c - 46 * slant / Math.hypot(1, slant)} ${g + dp - 46 / Math.hypot(1, slant)}L${c} ${g + dp}" stroke="#d9301a" stroke-width="2" stroke-dasharray="5 4"/>` : ''}<text x="${Math.min(w - 110, c + 8 + (pen - D) * k * slant)}" y="${Math.min(h - 8, g + pen * k + 4)}" style="fill:#fff">${tr('穿入 {0}', len(hit.pen))}</text>
+      <text x="${c}" y="16" text-anchor="middle">${tr(hit.asp > 1.02 ? '坑長 {0},深 {1}' : '坑寬 {0},深 {1}', len(2 * R), len(D))}</text>
       <path d="M12 ${h - 24}v5h${nice * k}v-5" fill="none" stroke="#fff" stroke-width="2"/><text x="12" y="${h - 6}" style="fill:#fff">${len(nice)}</text>`;
     });
   }
@@ -2598,7 +2708,8 @@ const Stats = (() => {
   const posBad = (bad, guess) => { guessed = !!guess; $('pos').setAttribute('aria-invalid', bad); $('posNote').classList.toggle('bad', bad); $('posNote').textContent = tr(guess ? '這是短的 Plus Code,已取最靠近原本落點的位置。地點不對時,請先把落點移到那附近,再貼一次' : bad ? '看不懂這個座標。請先寫緯度再寫經度,例如 24.78761, 120.99758,或貼上 Plus Code' : POS); };
   function sync() {
     for (const k of ['m', 'h']) { if (document.activeElement !== $(k + 'N')) $(k + 'N').value = s[k]; $(k + 'R').value = toS(k, s[k]); }
-    if (document.activeElement !== $('ldN')) $('ldN').value = s.ld; $('ldR').value = s.ld; $('tum').checked = s.tum; $('soil').value = s.soil; $('mat').value = s.mat;
+    if (document.activeElement !== $('ldN')) $('ldN').value = s.ld; $('ldR').value = s.ld; $('tum').checked = s.tum; if (document.activeElement !== $('angN')) $('angN').value = s.ang; $('angR').value = s.ang; $('dir').value = s.dir; $('dirBox').hidden = s.ang >= 90;
+    $('angNote').textContent = s.ang >= 90 ? tr('90 度是垂直落下。調小之後,棒子會帶著橫向速度,斜著切入大氣。') : tr('投放時帶著 {0} 的橫向速度,從 {1}外斜著飛來。', spd(fall.side), len(fall.range)) + (Math.abs(hit.deg - s.ang) > 2 ? tr('空氣阻力把它拉彎,落地時約 {0} 度。', Math.round(hit.deg)) : ''); $('soil').value = s.soil; $('mat').value = s.mat;
     if (document.activeElement !== $('pos')) { const v = Coord.format(s.lat, s.lon), same = $('pos').value === v; $('pos').value = v; posBad(false, same && guessed); }
     document.querySelectorAll('#shapes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === s.shape));
     $('ldBox').hidden = $('tumBox').hidden = s.shape === 'sphere';
@@ -2611,8 +2722,8 @@ const Stats = (() => {
     const off = real && real !== 'wait' ? real.toXZ(s.lat, s.lon) : null, near = off && Math.max(Math.abs(off[0]), Math.abs(off[1])) < real.inner;
     const land = country(s.lat, s.lon), ci = CITIES.find(c => Math.hypot(c[1] - s.lat, c[2] - s.lon) < .01); water = known && known.lat === s.lat && known.lon === s.lon ? known.water : near ? real.mask(...off, 0) > 200 : !land && !(ci && ci[0] !== '太平洋中央');
     const eta = P.SHAPES[s.shape].eta;
-    const drop = metal => { const f = P.fall({ h: s.h * 1000, m: s.m * 1000, shape: s.shape, ld: s.ld, tumble: s.tum, metal }); return [f, P.impact(f, water ? 'water' : s.soil, eta)]; };
-    [fall, hit] = drop(s.mat); hit.v = fall.v; hit.hard = s.soil === 'hard';
+    const drop = metal => { const f = P.fall({ h: s.h * 1000, m: s.m * 1000, shape: s.shape, ld: s.ld, tumble: s.tum, metal, angle: s.ang }); return [f, P.impact(f, water ? 'water' : s.soil, eta)]; };
+    [fall, hit] = drop(s.mat); hit.v = fall.v; hit.dir = [Math.sin(s.dir * Math.PI / 180), -Math.cos(s.dir * Math.PI / 180)]; hit.hard = s.soil === 'hard';
     const mt = P.METALS[s.mat], left = fall.m / (s.m * 1000), note = [tr('密度 {0} g/cm³,約 {1}°C 開始熔化。', sig(mt.rho / 1000, 3), sig(mt.Tm - 273, 3))];
     if (left < .5) note.push(tr('在空中熔掉大半,落地只剩 {0}% 的重量。', sig(left * 100)));
     if (s.mat !== 'w') { const [f, i] = drop('w'); note.push(tr('落地速度 {0},玻璃破裂半徑 {1}。同重量的鎢合金棒是 {2} 和 {3}。', spd(fall.v), len(hit.r1), spd(f.v), len(i.r1))); }
@@ -2624,10 +2735,11 @@ const Stats = (() => {
     $('soil').disabled = water; $('soilNote').hidden = !water; $('etaT').textContent = Math.round(eta * 100) + '%';
     $('oV').textContent = spd(fall.v); $('oVs').textContent = tr('落地速度,約 {0} 馬赫', sig(fall.v / 340));
     $('oE').textContent = tnt(hit.tnt); const hi = hit.tnt / 15000; $('oEs').textContent = hi >= 1 ? tr('TNT 當量,廣島原子彈的 {0} 倍', sig(hi)) : hi > 1e-5 ? tr('TNT 當量,廣島原子彈的 1/{0}', sig(1 / hi)) : tr('TNT 當量,遠小於一般炸彈');
-    $('oC').textContent = len(2 * hit.rim); $('oCs').textContent = tr(water ? '水面空腔直徑(隨即回填)' : '撞擊坑直徑'); $('oA').textContent = area(Math.PI * hit.r1 ** 2);
+    $('oC').textContent = len(2 * hit.rim); $('oCs').textContent = tr(water ? '水面空腔直徑(隨即回填)' : hit.asp > 1.02 ? '撞擊坑平均直徑' : '撞擊坑直徑'); $('oA').textContent = area(Math.PI * hit.r1 ** 2);
     const mx = Math.max(...rings.map(r => r[0]));
     $('bars').innerHTML = rings.map(([r, c, t], i) => `<div><span style="--c:${i ? c : '#8f979b'}">${tr(t)}</span><i style="width:${Math.max(.6, r / mx * 100)}%;background:${i ? c : '#8f979b'}"></i><b>${len(r)}</b></div>`).join('');
-    const rows = [['落下總時間', time(fall.t)], ['最高速度', spd(fall.vmax)], ['大氣奪走的動能', Math.max(0, (1 - hit.E / (.5 * s.m * 1000 * 2 * 9.80665 * s.h * 1000 / (1 + s.h * 1000 / P.RE))) * 100).toFixed(1) + '%'], ['熔蝕掉的重量', (100 * (1 - fall.m / (s.m * 1000))).toFixed(2) + '%'], ['鼻端最大熱通量', sig(fall.qmax / 1e6) + ' MW/m²'], ['落地動能', sig(hit.E / 1e9) + ' GJ'], ['穿入深度', len(hit.pen)], ['相當地震規模', hit.mag < 0 ? tr('小於 0') : hit.mag.toFixed(1)]];
+    const rows = [['落下總時間', time(fall.t)], ['最高速度', spd(fall.vmax)], ['大氣奪走的動能', Math.max(0, (1 - hit.E / (.5 * s.m * 1000 * (2 * 9.80665 * s.h * 1000 / (1 + s.h * 1000 / P.RE) + fall.side ** 2))) * 100).toFixed(1) + '%'], ['熔蝕掉的重量', (100 * (1 - fall.m / (s.m * 1000))).toFixed(2) + '%'], ['鼻端最大熱通量', sig(fall.qmax / 1e6) + ' MW/m²'], ['落地動能', sig(hit.E / 1e9) + ' GJ'], ['穿入深度', len(hit.pen)], ['相當地震規模', hit.mag < 0 ? tr('小於 0') : hit.mag.toFixed(1)]];
+    if (fall.side) { rows.splice(2, 0, ['落地角度', Math.round(hit.deg) + '°'], ['投放時的橫向速度', spd(fall.side)], ['投放點到落點的水平距離', len(fall.range)]); if (hit.asp > 1.02) rows.push(['撞擊坑長 × 寬(示意)', len(2 * hit.rim * Math.sqrt(hit.asp)) + ' × ' + len(2 * hit.rim / Math.sqrt(hit.asp))]); }
     if (off && Math.hypot(...off) < 1 && real.b.total) { const n = [0, 0, 0], unit = tr(real.b.merged ? ' 處' : ' 棟'); for (const r of real.b.dist) if (r < hit.r20) n[0]++; else if (r < hit.r5) n[1]++; else if (r < hit.r1) n[2]++; rows.push(['嚴重損毀的建築', n[0].toLocaleString() + unit], ['倒塌的建築', n[1].toLocaleString() + unit], ['玻璃破裂的建築', n[2].toLocaleString() + unit]); }
     if (water) {
       const w = Nature.steam(hit.E) / 1000, l = off && Math.hypot(...off) < 1 && real.lake ? Nature.drain(real.lake, hit) : null; rows.push(['最多能煮乾的水', w >= 1 ? sig(w) + ' ' + tr('公噸') : sig(w * 1000) + ' kg']);
@@ -2653,9 +2765,24 @@ const Stats = (() => {
       real = m; const old = water;
       // 粗略國界判斷海陸會有誤差,以地圖為準;動畫進行中不改數據
       known = { lat, lon, water: m && !anim && !m.river ? m.water : water };
-      if (anim) build(); else { calc(); if (known.water !== old) sync(); view(s.view); }
+      paint(); if (anim) build(); else { calc(); if (known.water !== old) sync(); view(s.view); }
     }, 350);
   }
+  // ---------- 地面樣式:衛星影像或地圖 ----------
+  // 先用地圖畫出現場,影像到齊後再換上
+  let look = 'photo'; try { if (localStorage.getItem('rodGnd') === 'map') look = 'map'; } catch {}
+  function paint() {
+    const m = real; if (!m || m === 'wait') { $('gndNote').textContent = ''; return; } const show = p => { if (m === real) dress(m, p); };
+    if (look === 'map') return show(null);
+    if (!m.shot) $('gndNote').textContent = '';
+    (m.shot ||= RealMap.photo(m, country(m.lat, m.lon)).catch(e => { console.warn('衛星影像載入失敗', e); return null; })).then(p => { if (look === 'photo') show(p); });
+  }
+  function dress(m, p) {
+    if (site.map === m) site.skin((p || m).near, (p || m).far, !!p);
+    $('shot').innerHTML = p ? tr('影像') + ' ' + p.credit.map(c => c.credit.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${tr(t)}</a>`).join(' by ') + (c.note ? ' ' + c.note : '')).join('、') + ' · ' : '';
+    $('gndNote').textContent = look === 'photo' && !p ? tr('這裡讀不到衛星影像,先用地圖代替。') : '';
+  }
+  $('gnd').value = look; $('gnd').onchange = e => { look = e.target.value; try { localStorage.setItem('rodGnd', look); } catch {} paint(); };
   function build() {
     const off = real && real !== 'wait' ? real.toXZ(s.lat, s.lon) : [0, 0];
     // 還沒換上新落點的地圖就撞擊時,先不畫舊地圖
@@ -2681,7 +2808,7 @@ const Stats = (() => {
   let raf = 0; const change = o => { if (anim) return; Object.assign(s, o); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { calc(); view(s.view); }); };
 
   // ---------- 投放 ----------
-  const at = t => { const p = fall.path; let a = 0, b = p.length - 1; while (b - a > 1) { const c = a + b >> 1; p[c].t <= t ? a = c : b = c; } const A = p[a], B = p[b], k = clamp((t - A.t) / (B.t - A.t || 1)); return { t, h: A.h + (B.h - A.h) * k, v: A.v + (B.v - A.v) * k, q: A.q + (B.q - A.q) * k }; };
+  const at = t => { const p = fall.path; let a = 0, b = p.length - 1; while (b - a > 1) { const c = a + b >> 1; p[c].t <= t ? a = c : b = c; } const A = p[a], B = p[b], k = clamp((t - A.t) / (B.t - A.t || 1)); return { t, h: A.h + (B.h - A.h) * k, v: A.v + (B.v - A.v) * k, q: A.q + (B.q - A.q) * k, a: A.a + (B.a - A.a) * k, g: A.g + (B.g - A.g) * k }; };
   const lock = b => { $('go').textContent = tr(b ? '略過動畫' : '再投放一次'); document.querySelectorAll('#panel input,#panel select,#panel button:not(#go)').forEach(e => e.disabled = b); if (!b) $('soil').disabled = water; $('hud').hidden = !b; $('hint').hidden = b; };
   function finish() { if (!anim?.hit) Sound.stop(); anim = null; s.done = true; globe.setDrop(null); globe.setBlast(null); play(false); site.cur.el = .62; lock(false); build(); setLater(0); view('site'); }
   // 震波以每秒 46 單位擴散,玻璃在它掃過一半範圍時碎裂
@@ -2690,7 +2817,7 @@ const Stats = (() => {
     if (anim) return finish();
     settle(); play(false); setLater(0); Stats.drop(s); Sound.release();
     if (innerWidth <= 640) scrollTo({ top: 0 });
-    s.done = false; build(); ren.compile(site.scene, site.cam); site.cur.az = site.clearView(.6) - (calm ? 0 : .2); site.cur.el = calm ? .62 : .36; site.cur.dist = 270;
+    s.done = false; build(); ren.compile(site.scene, site.cam); site.cur.az = site.clearView(sideOn()) - (calm ? 0 : .2); site.cur.el = calm ? .62 : .36; site.cur.dist = 270;
     if (calm) { boom(); return finish(); }
     const split = Math.min(120e3, s.h * 600), t1 = fall.path.find(p => p.h <= split).t;
     chase.setRod(s.shape, s.ld, fall.tumble, P.METALS[s.mat].color, water); ren.compile(chase.scene, chase.cam); globe.stopFly();
@@ -2698,6 +2825,8 @@ const Stats = (() => {
     const t2 = fall.path.find(p => p.h <= Math.min(14e3, split)).t, k2 = clamp(1 - (fall.t - t2) / (fall.t - t1), .4, .55);
     anim = { c: 0, t1, t2, k2, A: 4.8, B: 6 }; view('globe'); lock(true);
   };
+  // 斜向撞擊從側面看,最看得出方向;兩側中選離預設方位近的
+  const sideOn = () => { if (!hit.skew) return .6; const a = Math.atan2(hit.dir[1], -hit.dir[0]), far = b => Math.abs(Math.atan2(Math.sin(b - .6), Math.cos(b - .6))); return far(a) < far(a + Math.PI) ? a : a + Math.PI; };
   const hud = p => { $('hH').textContent = p.h >= 1e6 ? Math.round(p.h / 1000).toLocaleString() + ' km' : (p.h / 1000).toFixed(1) + ' km'; $('hV').textContent = spd(p.v); $('hT').textContent = time(p.t); };
 
   // ---------- 瞄準鏡:落點的最大倍率地圖 ----------
@@ -2759,12 +2888,12 @@ const Stats = (() => {
     let act = s.view === 'site' ? site : globe, lab = act === site, tS = s.done ? Infinity : -Infinity;
     if (anim) {
       anim.c += dt; const { c, A, B, t1 } = anim; lab = false;
-      if (c < A) { const k = c / A, p = at(t1 * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = globe; globe.setDrop({ alt: p.h / P.RE, h0: s.h * 1000 / P.RE, k }); }
-      else if (c < A + B) { const k = (c - A) / B, p = at(k < anim.k2 ? t1 + (anim.t2 - t1) * k / anim.k2 : anim.t2 + (fall.t - anim.t2) * (k - anim.k2) / (1 - anim.k2)); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q); globe.setDrop(null); }
+      if (c < A) { const k = c / A, p = at(t1 * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = globe; globe.setDrop({ at: q => { const o = at(q * fall.t); return { alt: o.h / P.RE, a: fall.range / P.RE - o.a }; }, now: p.t / fall.t, dir: s.dir, k }); }
+      else if (c < A + B) { const k = (c - A) / B, p = at(k < anim.k2 ? t1 + (anim.t2 - t1) * k / anim.k2 : anim.t2 + (fall.t - anim.t2) * (k - anim.k2) / (1 - anim.k2)); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q, p.g, fall.range - p.a * P.RE); globe.setDrop(null); }
       else { tS = c - A - B - .45; act = site; if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t }); if (tS > 0) $('hud').hidden = true; site.cur.az += dt * .05; lab = tS > 5.2; site.cur.el = mix(.36, .62, ease(clamp((tS - 3.4) / 4))); if (tS > 9.4) {
         // 夠大的撞擊再從太空看一次。真實範圍在這個高度小得看不見,放大多少倍寫在畫面上
         const ts = tS - 9.4, big = hit.tnt > .05 && fall.v > 900; if (!big || ts > 6.5) { finish(); tS = Infinity; }
-        else { const R = clamp(.012 + .0052 * (Math.log10(hit.tnt) + 1), .012, .036); act = globe; lab = false; globe.setBlast({ t: ts, R, water }); $('hint').hidden = false; $('hint').textContent = tr('從太空看同一次撞擊,範圍放大約 {0} 倍才看得見', sig(R * P.RE / hit.r1, 1)); }
+        else { const R = clamp(.012 + .0052 * (Math.log10(hit.tnt) + 1), .012, .036); act = globe; lab = false; globe.setBlast({ t: ts, R, water, dir: s.dir, lean: hit.skew }); $('hint').hidden = false; $('hint').textContent = tr('從太空看同一次撞擊,範圍放大約 {0} 倍才看得見', sig(R * P.RE / hit.r1, 1)); }
       } }
     }
     $('later').hidden = !(s.done && !anim && act === site);
@@ -2817,6 +2946,7 @@ const Stats = (() => {
     $('shapes').innerHTML = Object.entries(P.SHAPES).map(([k, v]) => `<button data-k="${k}"><svg viewBox="0 0 26 26" width="26" fill="currentColor" aria-hidden="true"><path d="${{ cone: 'M10 2h6v13l-3 9-3-9z', round: 'M10 2h6v19a3 3 0 0 1-6 0z', flat: 'M10 2h6v22h-6z', sphere: 'M13 4a9 9 0 1 0 .01 0z' }[k]}"/></svg>${tr(v.name)}</button>`).join('');
     $('presets').innerHTML = PRE.map(p => `<button>${tr(p[0])}</button>`).join(''); [...$('presets').children].forEach((b, i) => b.onclick = () => change(PRE[i][1]));
     $('city').innerHTML = `<option value="-1">${tr('自選地點')}</option>` + CITIES.map((c, i) => `<option value="${i}">${tr(c[0])}</option>`).join('');
+    $('dir').innerHTML = DIRS.map(d => `<option value="${d[0]}">${tr(d[1])}</option>`).join('');
     $('mat').innerHTML = Object.entries(P.METALS).map(([k, v]) => `<option value="${k}">${tr(v.name)}</option>`).join('');
     document.title = tr('軌道刺針'); $('lang').textContent = I18n.lang === 'en' ? '中文' : 'English'; $('lang').lang = I18n.lang === 'en' ? 'zh-Hant' : 'en';
   }
@@ -2824,12 +2954,12 @@ const Stats = (() => {
   $('snd').onclick = () => { Sound.toggle(); mute(); };
   lists(); mute();
   document.addEventListener('visibilitychange', () => Sound.hidden(document.hidden));
-  $('lang').onclick = () => { I18n.set(I18n.lang === 'en' ? 'zh' : 'en'); lists(); mute(); $('go').textContent = tr(s.done ? '再投放一次' : '投放'); calc(); view(s.view); setLater(+$('laterR').value); };
+  $('lang').onclick = () => { I18n.set(I18n.lang === 'en' ? 'zh' : 'en'); lists(); mute(); $('go').textContent = tr(s.done ? '再投放一次' : '投放'); calc(); paint(); view(s.view); setLater(+$('laterR').value); };
   $('shapes').onclick = e => { const b = e.target.closest('button'); if (b) change({ shape: b.dataset.k }); };
   $('city').onchange = e => { const c = CITIES[e.target.value]; if (c) move(c[1], c[2], true); };
   for (const k of ['m', 'h']) $(k + 'R').oninput = e => change({ [k]: fromS(k, +e.target.value) });
-  $('ldR').oninput = e => change({ ld: +e.target.value });
-  for (const k of ['m', 'h', 'ld']) { const e = $(k + 'N'); e.oninput = () => { const v = parseFloat(e.value); if (v >= +e.min && v <= +e.max) change({ [k]: v }); }; e.onchange = () => { const v = parseFloat(e.value); const n = Number.isFinite(v) ? clamp(v, +e.min, +e.max) : s[k]; e.value = n; change({ [k]: n }); }; }
+  $('ldR').oninput = e => change({ ld: +e.target.value }); $('angR').oninput = e => change({ ang: +e.target.value }); $('dir').onchange = e => change({ dir: +e.target.value });
+  for (const k of ['m', 'h', 'ld', 'ang']) { const e = $(k + 'N'); e.oninput = () => { const v = parseFloat(e.value); if (v >= +e.min && v <= +e.max) change({ [k]: v }); }; e.onchange = () => { const v = parseFloat(e.value); const n = Number.isFinite(v) ? clamp(v, +e.min, +e.max) : s[k]; e.value = n; change({ [k]: n }); }; }
   $('tum').onchange = e => change({ tum: e.target.checked }); $('soil').onchange = e => change({ soil: e.target.value }); $('mat').onchange = e => change({ mat: e.target.value });
   let fresh = false; // 剛點進來時全選,貼上就會整串取代
   $('pos').onfocus = e => { fresh = true; e.target.select(); }; $('pos').onclick = e => { if (fresh) e.target.select(); fresh = false; };
@@ -2838,7 +2968,8 @@ const Stats = (() => {
   $('vGlobe').onclick = () => view('globe'); $('vSite').onclick = () => view('site'); $('vAim').onclick = () => { reaim(); calc(); view('site'); };
   const ro = new ResizeObserver(() => { drawRod(); drawChart(); drawCut(); });
 
-  globe.cur.lat = clamp(s.lat, -89.9, 89.9); globe.cur.lon = s.lon; quality(qual === 'auto' ? level : qual); globe.target(s.lat, s.lon, false); calc(); view(s.view); ro.observe($('panel')); $('load').remove();
+  // --cr:來源標示折成好幾行時,其他東西往上讓
+  globe.cur.lat = clamp(s.lat, -89.9, 89.9); globe.cur.lon = s.lon; quality(qual === 'auto' ? level : qual); globe.target(s.lat, s.lon, false); calc(); view(s.view); ro.observe($('panel')); new ResizeObserver(() => $('stage').style.setProperty('--cr', Math.max(0, $('credit').offsetHeight - 20) + 'px')).observe($('credit')); $('load').remove();
   let last = performance.now(), hold = false;
   const loop = n => { if (!hold) frame(Math.min(.05, (n - last) / 1000), n / 1000); last = n; requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   // 除錯用:停住主迴圈並逐格推進

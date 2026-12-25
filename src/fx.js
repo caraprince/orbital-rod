@@ -96,8 +96,10 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
     // o:{ R 坑緣尺度, fire 0–1, water, soil, homes:[x, z, r, 高, 半寬], r20, r5, ej, unit 一公尺的長度, ground(x, z) 地面高度 }(場景單位)
     function build(o) {
       W = o; seed = 20261224; P = []; fires = []; const n = k => Math.round(k * lv.p), add = (type, count, f) => { for (let i = 0; i < count && P.length < 2600; i++) P.push({ type, a: rnd() * TAU, u: rnd(), v: rnd(), w: rnd(), k: Math.floor(rnd() * 4), s: rnd() * TAU, ...f?.(i) }); };
+      // 斜向撞擊時,飛濺多半朝飛行方向
+      const turn = a => { for (let i = 0; o.skew && i < 3 && rnd() > (1 + o.skew * (Math.cos(a) * o.dir[0] + Math.sin(a) * o.dir[1])) / (1 + o.skew); i++) a = rnd() * TAU; return a; }, aimed = type => { for (const p of P) if (p.type === type) p.a = turn(p.a); };
       const hurt = o.homes.filter(b => b[2] > o.R * .8 && b[2] < o.r5), fuel = hurt.length ? hurt : o.trees.filter(b => b[2] > o.R * .8 && b[2] < o.r5);
-      if (o.water) { add('jet', n(330)); add('surge', n(170)); }
+      if (o.water) { add('jet', n(330)); add('surge', n(170)); if (o.skew) aimed('jet'); }
       else {
         add('cap', n(250)); add('stem', n(110)); add('surge', n(150)); add('crater', n(26));
         if (hurt.length) add('fall', n(Math.min(220, 40 + hurt.length * 4)), () => { const b = hurt[Math.floor(rnd() * hurt.length)]; return { b, dx: (rnd() - .5) * 2 * b[4], dz: (rnd() - .5) * 2 * b[4] }; });
@@ -117,7 +119,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       if (!o.water) {
         const G = 26, unit = clamp(o.unit * 1.5, .3, 1.5), reach = clamp(o.ej * 1.4, o.R * 1.8, 95);
         for (let i = 0; i < 520 * lv.d; i++) {
-          const a = rnd() * TAU, el = .7 + rnd() * .6, D = o.R * .8 + (reach - o.R * .8) * rnd() ** 1.8, v = Math.sqrt(D * G / Math.sin(2 * el)), q = .55 + .6 * rnd(), r0 = o.R * .4 * rnd();
+          const a = turn(rnd() * TAU), fwd = o.skew * (Math.cos(a) * o.dir[0] + Math.sin(a) * o.dir[1]), el = .7 + rnd() * .6 - .25 * Math.max(0, fwd), D = (o.R * .8 + (reach - o.R * .8) * rnd() ** 1.8) * (1 + .8 * fwd), v = Math.sqrt(D * G / Math.sin(2 * el)), q = .55 + .6 * rnd(), r0 = o.R * .4 * rnd();
           put(Math.cos(a) * r0, .2, Math.sin(a) * r0, rnd() * .25, Math.cos(a) * v * Math.cos(el), v * Math.sin(el), Math.sin(a) * v * Math.cos(el), unit * (.35 + 1.1 * rnd() ** 3), [.2 * q, .155 * q, .115 * q], rnd() < .5 ? o.fire * (.4 + rnd()) : 0);
         }
         rocks(put, unit); const near = hurt.slice().sort((a, b) => a[2] - b[2]).slice(0, 260), per = near.length ? Math.min(14, 980 * lv.d / near.length) : 0;
@@ -149,25 +151,25 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
     let col = DUST;
     // t:撞擊後秒數;now:持續燃燒用的時鐘;傳回 false 代表看不見
     function place(p, t, now, end) {
-      const R = W.R, F = W.fire, ca = Math.cos(p.a), sa = Math.sin(p.a), fade = 1 - smooth(5, 9.3, t), wx = WIND[0], wz = WIND[1]; let x, y, z, s, al, h = 0, er = .02, rot = p.s;
+      const R = W.R, F = W.fire, ca = Math.cos(p.a), sa = Math.sin(p.a), fade = 1 - smooth(5, 9.3, t), wx = WIND[0], wz = WIND[1]; const K = W.skew, dx = W.dir[0] * K, dz = W.dir[1] * K, front = 1 + ca * dx + sa * dz; let x, y, z, s, al, h = 0, er = .02, rot = p.s;
       const H = Math.min(82, R * 5.4) * mix(.5, 1, F), g = 1 - Math.exp(-t / 2);
       switch (p.type) {
         case 'cap': { // 向外翻捲的環狀雲頂
           if (end || fade <= 0) return false;
           const th = p.v * TAU - 9 * (1 - Math.exp(-t / 4)), q = Math.sqrt(p.u), a = R * .3 + H * .21 * g, b = R * .55 * smooth(0, .25, t) + H * .15 * g, r = a + b * q * Math.cos(th), dr = .7 * Math.max(0, t - 2.5) ** 1.3;
-          x = r * ca + wx * dr; z = r * sa + wz * dr; y = R * .35 + H * g + b * q * Math.sin(th) * .85; s = (b * .62 + R * .1) * (.7 + .6 * p.w); rot += (p.w - .5) * t * .5;
+          const f = R * 2.6 * g + .5 * dr; x = r * ca + wx * dr + dx * f; z = r * sa + wz * dr + dz * f; y = R * .35 + H * g + b * q * Math.sin(th) * .85; s = (b * .62 + R * .1) * (.7 + .6 * p.w); rot += (p.w - .5) * t * .5;
           h = F * (1.7 * Math.exp(-t / .55) + (1 - .55 * q) * 1.25 * Math.exp(-(((t - .3) / 2.5) ** 2)) * (.6 + .7 * p.w)); al = .85 * fade * smooth(0, .06, t); er = .05 + .5 * (1 - fade); col = F > .3 ? (p.w < .5 ? EARTH : [.45, .4, .37]) : DUST; break;
         }
         case 'stem': {
           if (end || fade <= 0) return false; const up = (p.u + t * .16) % 1, top = R * .3 + H * g; y = up * top; const r = R * (.55 * (1 - up) ** 2 + .22 + .1 * p.v) * (.5 + p.w), dr = .7 * Math.max(0, t - 2.5) ** 1.3 * up; rot += t * .4 * (p.v - .5);
-          x = r * ca + wx * dr; z = r * sa + wz * dr; s = R * (.42 + .3 * p.v); al = .75 * fade * smooth(.15, .7, t) * smooth(0, .08, up) * smooth(1, .9, up); h = F * 1.1 * Math.exp(-t / 1.1) * (1 - up * .3); er = .05 + .5 * (1 - fade); col = EARTH; break;
+          const f = (R * 2.6 * g + .5 * dr) * up; x = r * ca + wx * dr + dx * f; z = r * sa + wz * dr + dz * f; s = R * (.42 + .3 * p.v); al = .75 * fade * smooth(.15, .7, t) * smooth(0, .08, up) * smooth(1, .9, up); h = F * 1.1 * Math.exp(-t / 1.1) * (1 - up * .3); er = .05 + .5 * (1 - fade); col = EARTH; break;
         }
         case 'surge': { // 貼地向外湧的塵浪
-          const q = 1 - Math.exp(-t * (.5 + .5 * p.u)), f2 = 1 - (W.water ? smooth(1.6, 5, t) : smooth(3.2, 8, t)); if (end || f2 <= 0) return false; const r = R * (.8 + (1.2 + 3 * p.v) * q); x = r * ca + wx * t * .4; z = r * sa + wz * t * .4; s = R * (.22 + (.5 + .4 * p.w) * q); y = s * .45 + R * .5 * p.w * q * (1 - p.v);
+          const q = 1 - Math.exp(-t * (.5 + .5 * p.u)), f2 = 1 - (W.water ? smooth(1.6, 5, t) : smooth(3.2, 8, t)); if (end || f2 <= 0) return false; const r = R * (.8 + (1.2 + 3 * p.v) * q * (.25 + .75 * front)); x = r * ca + wx * t * .4; z = r * sa + wz * t * .4; s = R * (.22 + (.5 + .4 * p.w) * q); y = s * .45 + R * .5 * p.w * q * (1 - p.v);
           al = .62 * f2 * smooth(0, .2, t); er = .45 * (1 - f2); h = W.water ? 0 : F * .7 * Math.exp(-t / .35); col = W.water ? FOAM : DUST; rot += t * .25 * (p.w - .5); break;
         }
         case 'jet': { // 水柱
-          const v = R * (1 + 3.1 * p.u), f2 = 1 - smooth(3, 6, t); y = v * t * 1.5 - R * .62 * t * t * (.8 + .4 * p.v); if (end || y < 0 || f2 <= 0) return false; const r = R * (.25 + .5 * p.v + (.12 + .3 * (1 - p.u)) * t * (1 + p.w)); x = r * ca + wx * t * .5; z = r * sa + wz * t * .5;
+          const v = R * (1 + 3.1 * p.u), f2 = 1 - smooth(3, 6, t); y = v * t * 1.5 - R * .62 * t * t * (.8 + .4 * p.v); if (end || y < 0 || f2 <= 0) return false; const r = R * (.25 + .5 * p.v + (.12 + .3 * (1 - p.u)) * t * (1 + p.w)); const f = R * 1.1 * t; x = r * ca + wx * t * .5 + dx * f; z = r * sa + wz * t * .5 + dz * f;
           s = R * (.25 + .16 * t) * (.6 + .7 * p.w); al = .7 * f2 * smooth(0, .15, t); er = clamp(.06 * t + .4 * (1 - f2)); h = F * .8 * Math.exp(-t / .16); col = FOAM; break;
         }
         case 'ring': { // 震波掃過地面揚起的塵

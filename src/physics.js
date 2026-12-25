@@ -52,24 +52,32 @@ const Physics = (() => {
     return c[2];
   }
 
-  // 從靜止釋放,垂直落下
-  function fall({ h, m, shape, ld, tumble, metal = 'w' }) {
+  // 要在真空中以 angle 度的入射角到達地面,從高度 h 釋放時得留多少橫向速度(公尺/秒);90 度為垂直落下
+  function sidespeed(h, angle) {
+    if (angle >= 90) return 0; const c2 = Math.cos(angle * Math.PI / 180) ** 2, ra = RE + h, W = 2 * G0 * RE * h / ra;
+    return Math.sqrt(c2 * RE * RE * W / (ra * ra - c2 * RE * RE));
+  }
+
+  // 從高度 h 釋放,沒有向下的速度。path 的 a 為飛過的地心角,g 為速度與水平面的夾角(弧度)
+  function fall({ h, m, shape, ld, tumble, metal = 'w', angle = 90 }) {
     const s = SHAPES[shape], { rho, Tm: TM, Q } = METALS[metal], b = body(shape, m, ld, rho), roll = tumble && shape !== 'sphere';
     // 翻滾時取隨機朝向的平均投影面積(表面積的四分之一)
     const A0 = roll ? (Math.PI * b.D * b.L + Math.PI * b.D * b.D / 2) / 4 : Math.PI * b.D * b.D / 4;
     const cds = roll ? [1, 1.4, 1.2] : s.cd, Rn = roll ? b.D / 2 : s.rn * b.D;
-    let t = 0, v = 0, M = m, vmax = 0, qmax = 0, pmax = 0;
-    const path = [{ t, h, v, q: 0 }];
+    const side = sidespeed(h, angle);
+    let t = 0, v = side, M = m, vmax = 0, qmax = 0, pmax = 0;
+    // w:向下的速度;u:橫向的速度;a:飛過的地心角
+    let w = 0, u = side, a = 0, lastA = 0;
+    const path = [{ t, h, v, q: 0, a, g: side ? 0 : Math.PI / 2 }];
     let lastH = h, y = h, n = 0;
-    const acc = (y, v, M) => {
-      const g = G0 * (RE / (RE + y)) ** 2, A = A0 * (M / m) ** (2 / 3);
-      return g - .5 * density(y) * v * v * dragCoef(cds, v / sound(y)) * A / M;
+    const acc = (y, w, u, M) => {
+      const r = RE + y, v = Math.hypot(w, u), A = A0 * (M / m) ** (2 / 3), D = .5 * density(y) * v * dragCoef(cds, v / sound(y)) * A / M;
+      return [G0 * (RE / r) ** 2 - u * u / r - D * w, w * u / r - D * u];
     };
     while (y > 0 && n++ < 200000) {
       const dt = Math.min(y > 2e5 ? 5 : .5, (y > 1.5e5 ? .004 * y : 60) / Math.max(v, 20));
-      const a1 = acc(y, v, M), vm = v + a1 * dt / 2, ym = y - v * dt / 2;
-      const v2 = v + acc(ym, vm, M) * dt;
-      y -= vm * dt; v = v2; t += dt;
+      const k1 = acc(y, w, u, M), wm = w + k1[0] * dt / 2, um = u + k1[1] * dt / 2, ym = y - w * dt / 2, k2 = acc(ym, wm, um, M);
+      y -= wm * dt; a += um / (RE + ym) * dt; w += k2[0] * dt; u += k2[1] * dt; v = Math.hypot(w, u); t += dt;
       // Sutton–Graves 駐點熱通量,扣掉表面再輻射後用來熔蝕
       const q = 1.7415e-4 * Math.sqrt(density(y) / Rn) * v ** 3;
       const net = q - .5 * 5.67e-8 * TM ** 4;
@@ -77,10 +85,10 @@ const Physics = (() => {
       if (v > vmax) vmax = v;
       if (q > qmax) qmax = q;
       pmax = Math.max(pmax, density(y) * v * v);
-      if (Math.abs(lastH - y) > Math.max(400, lastH * .012)) { path.push({ t, h: Math.max(0, y), v, q }); lastH = y; }
+      if (Math.abs(lastH - y) > Math.max(400, lastH * .012) || a - lastA > .01) { path.push({ t, h: Math.max(0, y), v, q, a, g: Math.atan2(w, u) }); lastH = y; lastA = a; }
     }
-    path.push({ t, h: 0, v, q: path[path.length - 1].q });
-    return { t, v, m: M, vmax, qmax, pmax, path, body: b, tumble: roll, area: A0, rho };
+    const ang = Math.atan2(w, u); path.push({ t, h: 0, v, q: path[path.length - 1].q, a, g: ang });
+    return { t, v, m: M, ang, side, range: a * RE, vmax, qmax, pmax, path, body: b, tumble: roll, area: A0, rho };
   }
 
   // Collins 等人 (2005):1 千噸地表爆炸的尖峰過壓
@@ -92,23 +100,34 @@ const Physics = (() => {
     return a * Math.cbrt(Eair / (TNT * 1000));
   }
 
+  // 斜向撞擊的坑形,長寬比與偏斜程度為示意值:[角度, 長 ÷ 寬]
+  const OVAL = [[20, 1.8], [30, 1.4], [45, 1.15], [60, 1.05], [90, 1]];
+  function oval(deg) { if (deg <= 20) return 1.8; if (deg >= 89.5) return 1; let i = 1; while (OVAL[i][0] < deg) i++; const [a, p] = OVAL[i - 1], [b, q] = OVAL[i]; return p + (q - p) * (deg - a) / (b - a); }
+  // 從坑心往 (x, z) 方向看,坑緣離平均半徑的倍數;d 帶有 asp(長寬比)與 dir(飛行方向的單位向量)
+  function rimAt(d, x, z) {
+    if (!(d.asp > 1)) return 1; const l = Math.hypot(x, z) || 1, u = (x * d.dir[0] + z * d.dir[1]) / l, v = (x * d.dir[1] - z * d.dir[0]) / l; return 1 / Math.hypot(u / Math.sqrt(d.asp), v * Math.sqrt(d.asp));
+  }
+  // 噴出物往前方飛得遠,往來向飛得近
+  const lobe = (d, x, z) => 1 + (d.skew || 0) * (x * d.dir[0] + z * d.dir[1]) / (Math.hypot(x, z) || 1);
+
   function impact(f, ground, eta) {
     const g = GROUND[ground], E = .5 * f.m * f.v * f.v, U2 = f.v * f.v, RHO = f.rho;
     const a = Math.cbrt(3 * f.m / (4 * Math.PI * RHO)), rr = g.rho / RHO, mu = g.mu, nu = .33;
     const p2 = G0 * a / U2, p3 = g.Y / (g.rho * U2);
     const piV = g.K1 * (p2 * rr ** ((6 * nu - 2 - mu) / (3 * mu)) + (g.K2 * p3 * rr ** ((6 * nu - 2) / (3 * mu))) ** ((2 + mu) / 2)) ** (-3 * mu / (2 + mu));
-    const c = Math.cbrt(piV * f.m / g.rho), R = g.Kr * c, rim = 1.3 * R;
+    // 斜著撞時,坑徑依 Collins 等人乘上 sin 的立方根,往下穿的深度依 sin
+    const sin = Math.sin(f.ang), deg = f.ang * 180 / Math.PI, c = Math.cbrt(piV * f.m / g.rho * sin), R = g.Kr * c, rim = 1.3 * R;
     // 侵徹深度:流體動力極限與剛體減速估計取較小者
     const Leff = f.body.V / f.area * (f.m / (f.body.V * RHO));
-    const pen = Math.min(Leff * Math.sqrt(RHO / g.rho), RHO * Leff * U2 / (2 * g.S));
+    const pen = Math.min(Leff * Math.sqrt(RHO / g.rho), RHO * Leff * U2 / (2 * g.S)) * sin;
     const Eair = E * eta;
     return {
-      E, tnt: E / TNT, Eair, rim, depth: g.Kd * c, pen,
+      E, tnt: E / TNT, Eair, deg, asp: ground === 'water' ? 1 : oval(deg), skew: deg >= 89.5 ? 0 : .95 * Math.cos(f.ang), dir: [1, 0], rim, depth: g.Kd * c, pen,
       r20: radiusFor(138e3, Eair), r5: radiusFor(34.5e3, Eair), r1: radiusFor(6.9e3, Eair),
       ejecta: Math.cbrt((2 * R) ** 4 / (112 * .01)),
       mag: .67 * Math.log10(E) - 5.87
     };
   }
-  return { RE, TNT, SHAPES, GROUND, METALS, body, fall, impact, density, sound, overpressure };
+  return { RE, TNT, SHAPES, GROUND, METALS, body, fall, impact, sidespeed, rimAt, lobe, density, sound, overpressure };
 })();
 if (typeof module !== 'undefined') module.exports = Physics;

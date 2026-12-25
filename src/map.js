@@ -92,7 +92,7 @@ const RealMap = (() => {
   function canvas(px) { const c = document.createElement('canvas'); c.width = c.height = px; return c; }
   // paint(g, polygons, lines):逐圖磚套用相同的座標轉換
   function draw(px, half, tiles, bg, steps) {
-    const c = canvas(px), g = c.getContext('2d', { willReadFrequently: px < 1024 }), k = px / (2 * half); g.fillStyle = bg; g.fillRect(0, 0, px, px); g.lineCap = g.lineJoin = 'round';
+    const c = canvas(px), g = c.getContext('2d', { willReadFrequently: px < 1024 }), k = px / (2 * half); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, px, px); } g.lineCap = g.lineJoin = 'round';
     for (const [layer, style] of steps) for (const { t, d } of tiles) {
       const L = d[layer]; if (!L) continue; const s = t.w / L.extent * k, ox = (t.ox + half) * k, oy = (t.oz + half) * k;
       for (const f of L.f) {
@@ -156,6 +156,37 @@ const RealMap = (() => {
   function shore(mk, n) {
     const a = reach(n, i => mk[i * 4] > 70), b = reach(n, i => mk[i * 4] <= 70), out = new Uint8Array(n * n * 4);
     for (let i = 0; i < n * n; i++) { out[i * 4] = mk[i * 4]; out[i * 4 + 1] = Math.min(255, a[i] * 4); out[i * 4 + 2] = Math.min(255, b[i] * 4); } return out;
+  }
+
+  // ---------- 衛星與空拍影像 ----------
+  // 有高解析空拍的地區用當地測繪機關的圖磚,其餘用全球的 Sentinel-2(約 10 公尺一格)。瀏覽器直接向來源讀取,不另外存放。
+  // blank:小於這個位元組數的圖磚是單色的空白;at:國名;box:海岸外也算在內的範圍 [南, 西, 北, 東];max:最大的圖磚層級
+  const WORLD = { max: 14, url: (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/${z}/${y}/${x}.jpg`, credit: [['Sentinel-2 cloudless', 'https://s2maps.eu'], ['EOX IT Services GmbH', 'https://eox.at']], note: '(Contains modified Copernicus Sentinel data 2016 & 2017)' };
+  const PHOTO = [
+    { at: '台灣', box: [[21.7, 119.2, 25.5, 122.2], [24.3, 118.1, 24.6, 118.5], [25.8, 119.8, 26.5, 120.6]], max: 18, blank: 1800, url: (z, x, y) => `https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/${z}/${y}/${x}`, credit: [['內政部國土測繪中心', 'https://maps.nlsc.gov.tw/']] },
+    { at: '日本', box: [[24, 122.9, 46, 146]], max: 18, url: (z, x, y) => `https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/${z}/${x}/${y}.jpg`, credit: [['地理院タイル', 'https://maps.gsi.go.jp/development/ichiran.html']] },
+    { at: '美國', box: [[24.3, -125, 49.4, -66.8], [18.8, -160.4, 22.4, -154.7]], max: 16, url: (z, x, y) => `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`, credit: [['USDA, USGS The National Map: Orthoimagery', 'https://www.usgs.gov/programs/national-geospatial-program/national-map']] },
+    { at: '法國', box: [[42.3, -5.2, 51.1, 8.3], [41.3, 8.5, 43.1, 9.6]], max: 19, url: (z, x, y) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`, credit: [['IGN BD ORTHO', 'https://geoservices.ign.fr/bdortho']] }
+  ];
+  const picture = async (url, blank = 0) => { const r = await fetch(url, { signal: AbortSignal.timeout(15000) }); if (!r.ok || !/^image/.test(r.headers.get('content-type') || '')) throw Error(r.status); const b = await r.blob(); if (b.size < blank) throw Error('blank'); return createImageBitmap(b); };
+  // 把圖磚拼進畫布;傳回缺了幾塊與共幾塊
+  async function mosaic(g, px, half, F, src) {
+    const k = px / (2 * half), z = clamp(Math.ceil(Math.log2(F.size(0) * k / 256) - .4), 0, src.max), n = 2 ** z, tiles = F.cover(z, half).filter(t => t.y >= 0 && t.y < n); let lost = 0;
+    const got = await Promise.all(tiles.map(t => picture(src.url(z, ((t.x % n) + n) % n, t.y), src.blank).catch(() => { lost++; return null; })));
+    return { lost, all: tiles.length, paint() { g.imageSmoothingQuality = 'high'; got.forEach((b, i) => { if (!b) return; const t = tiles[i], x = Math.floor((t.ox + half) * k), y = Math.floor((t.oz + half) * k); g.drawImage(b, x, y, Math.ceil((t.ox + t.w + half) * k) - x, Math.ceil((t.oz + t.w + half) * k) - y); b.close(); }); } };
+  }
+  // 傳回 { near, far, credit };讀不到就傳回 null,畫面維持地圖樣式。land:落點所在的國家,海上為空
+  async function photo(m, land) {
+    const F = frame(m.lat, m.lon), local = PHOTO.find(p => land ? p.at === land : p.box.some(b => m.lat > b[0] && m.lon > b[1] && m.lat < b[2] && m.lon < b[3])), used = new Set();
+    const one = async (px, half) => {
+      const c = canvas(px), g = c.getContext('2d'), a = local && await mosaic(g, px, half, F, local); let b = null;
+      if (!a || a.lost) { b = await mosaic(g, px, half, F, WORLD); if (b.lost === b.all && (!a || a.lost === a.all)) return null; if (b.lost && (!a || a.lost)) g.drawImage(half === m.inner ? m.near : m.far, 0, 0, px, px); b.paint(); if (b.lost < b.all) used.add(WORLD); }
+      if (a) { a.paint(); if (a.lost < a.all) used.add(local); } const rough = !a || a.lost > a.all / 2;
+      // 10 公尺一格的影像拉近後很模糊:範圍越小,混入越多地圖,再疊上淡淡的道路幫助辨認
+      if (rough) { g.globalAlpha = clamp(.72 - half / 4000, 0, .62); g.drawImage(half === m.inner ? m.near : m.far, 0, 0, px, px); g.globalAlpha = 1; }
+      if (rough && half < 6000) { g.globalAlpha = .5; g.drawImage(draw(px, half, m.tiles[half === m.inner ? 0 : 1], null, [STEPS.at(-1)]), 0, 0); g.globalAlpha = 1; } return c;
+    };
+    const [near, far] = await Promise.all([one(2048, m.inner), one(1024, m.outer)]); return near && far ? { near, far, credit: [...used].reverse() } : null;
   }
 
   // ---------- 建築 ----------
@@ -286,7 +317,6 @@ const RealMap = (() => {
     let zb = 14, B = Math.max(3.4 * X, 350); if (2 * B > 3 * F.size(14)) { B = 2 * X; if (2 * B > 4 * F.size(14)) { zb = 13; B = Math.min(B, 2.2 * F.size(13)); } }
     const fetchAll = (z, R) => Promise.all(F.cover(z, R).map(async t => ({ t, d: await tile(z, t.x, t.y) })));
     const [ti, to, tb] = await Promise.all([fetchAll(zi, inner), fetchAll(zo, outer), fetchAll(zb, B)]);
-    if (!ti.some(o => Object.keys(o.d).length)) return null;
     const pause = () => new Promise(r => setTimeout(r));
     const near = draw(2048, inner, ti, BASE, STEPS); await pause();
     const far = draw(1024, outer, to, BASE, STEPS); await pause();
@@ -306,7 +336,7 @@ const RealMap = (() => {
     }
     const w = mask(0, 0, 0);
     const sea = [seaNear, seaFar], lake = Nature.basin({ sea, inner, outer });
-    return { lat, lon, X, near, far, inner, outer, b, B, trees, props: X < 1100 ? street(roadLines(tb), Math.min(B, 2.2 * X)) : null, mask, hill, sea, lake, water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
+    return { lat, lon, X, tiles: [ti, to], near, far, inner, outer, b, B, trees, props: X < 1100 ? street(roadLines(tb), Math.min(B, 2.2 * X)) : null, mask, hill, sea, lake, water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
   }
-  return { load, decode, frame, scope, drawScope, extrude, street };
+  return { load, photo, decode, frame, scope, drawScope, extrude, street };
 })();

@@ -87,7 +87,7 @@ const Nature = (() => {
       const n = Math.max(5, Math.round(L * S / 1.3)), p = [[x, z]]; let b = a; for (let i = 0; i < n; i++) { b += (rnd() - .5) * 1.1; b += (a - b) * .45; a += turn / n; x += Math.cos(b) * L / n; z += Math.sin(b) * L / n; p.push([x, z]); if (forks && rnd() < 2.2 / n) line(x, z, b + (rnd() < .5 ? -1 : 1) * (.5 + .5 * rnd()), L * (.2 + .25 * rnd()), w * .6, 0, 0); }
       for (const [style, m2, add] of [['#480000', 2.4, 2], ['#ff0000', 1, 0]]) for (let i = 0; i < n; i++) { g.strokeStyle = style; g.globalCompositeOperation = 'lighten'; g.lineWidth = Math.max(1.2, w * u * m2 * (1 - .8 * i / n)) + add; g.beginPath(); g.moveTo(at(p[i][0]), at(p[i][1])); g.lineTo(at(p[i + 1][0]), at(p[i + 1][1])); g.stroke(); }
     };
-    const rays = 15; for (let i = 0; i < rays; i++) { const a = (i + .7 * rnd()) / rays * 6.283, r0 = hit.rim * (1.02 + .3 * rnd()); line(Math.cos(a) * r0, Math.sin(a) * r0, a, Math.max(hit.r5 * (.45 + .8 * rnd()), hit.rim * .8), wide * (.7 + .5 * rnd()), 0, 1); }
+    const rays = 15; for (let i = 0; i < rays; i++) { const a = (i + .7 * rnd()) / rays * 6.283, r0 = hit.rim * (1.02 + .3 * rnd()) * Physics.rimAt(hit, Math.cos(a), Math.sin(a)); line(Math.cos(a) * r0, Math.sin(a) * r0, a, Math.max(hit.r5 * (.45 + .8 * rnd()), hit.rim * .8), wide * (.7 + .5 * rnd()), 0, 1); }
     for (let i = 0; i < 9; i++) { const a = rnd() * 6.283, r = hit.rim * (1.25 + 1.5 * rnd()), s = .5 + .9 * rnd(); line(Math.cos(a) * r, Math.sin(a) * r, a + 1.571 + s / 2 - .2, r * s, wide * .7, s, 0); }
     // 液化的岸邊往水的方向滑動,拉出與岸平行的裂縫
     if (f) { const px = m.sea[0], cell = 2 * m.inner / N, D = (x, z) => px[(clamp(Math.floor((z + m.inner) / cell), 0, N - 1) * N + clamp(Math.floor((x + m.inner) / cell), 0, N - 1)) * 4 + 1]; let n = 0;

@@ -4,7 +4,7 @@
 
 線上遊玩：https://caraprince.github.io/orbital-rod/
 
-地球影像：NASA Blue Marble。國界：Natural Earth。撞擊現場地圖：[OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/)，資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。地形：[Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)。3D 繪圖：[three.js](https://threejs.org/)（MIT 授權）。
+地球影像：NASA Blue Marble。國界：Natural Earth。撞擊現場地圖：[OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/)，資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。現場的空拍與衛星影像：[內政部國土測繪中心](https://maps.nlsc.gov.tw/)、[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)、[USGS The National Map](https://www.usgs.gov/programs/national-geospatial-program/national-map)、[IGN BD ORTHO](https://geoservices.ign.fr/bdortho)、[Sentinel-2 cloudless](https://s2maps.eu)（EOX）。地形：[Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)。3D 繪圖：[three.js](https://threejs.org/)（MIT 授權）。
 
 ## 修改
 
@@ -18,7 +18,7 @@
 |---|---|
 | `index.html` | 版面與樣式 |
 | `app.js` | 介面、狀態與投放流程 |
-| `physics.js` | 落下、撞擊坑與震波的計算，以及各種金屬的數值 |
+| `physics.js` | 落下（垂直或斜向）、撞擊坑與震波的計算，以及各種金屬的數值 |
 | `scenes.js` | 地球儀、墜落與撞擊現場的 3D 畫面 |
 | `nature.js` | 自然景物的破壞：走山、雪崩、地面裂縫、土壤液化、湖水蒸發與水位下降 |
 | `fx.js` | 特效：煙霧與火焰粒子、撞擊的火球與碎片、畫質等級 |
@@ -26,7 +26,7 @@
 | `earth.js` | 地球儀的日夜、城市燈光、雲層與大氣光暈 |
 | `props.js` | 車輛、路燈、電線桿與樹木，以及被震波吹倒的動作 |
 | `post.js` | 畫面後製：光暈、動態模糊、熱氣扭曲、鏡頭塵土 |
-| `map.js` | 讀取線上地圖與地形高度 |
+| `map.js` | 讀取線上地圖、空拍與衛星影像，以及地形高度 |
 | `coord.js` | 讀懂各種座標寫法，例如 Google 地圖的度分秒與 Plus Code |
 | `i18n.js` | 英文翻譯，以原始碼裡的中文當鍵 |
 | `sound.js` | 即時合成的音效 |

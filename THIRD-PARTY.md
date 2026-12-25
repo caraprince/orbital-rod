@@ -6,6 +6,12 @@
 - 夜間燈光：NASA Black Marble，取自 three-globe 範例附的版本，只留下燈光並轉成灰階。
 - 國界：[Natural Earth](https://www.naturalearthdata.com/)。
 - 撞擊現場地圖：執行時從 [OpenFreeMap](https://openfreemap.org) 載入，© [OpenMapTiles](https://www.openmaptiles.org/)，資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。使用時必須保留畫面上的來源標示。
+- 撞擊現場的空拍與衛星影像：執行時由瀏覽器直接向下列來源讀取，本專案不存放也不轉發影像。使用時必須保留畫面上的來源標示。
+  - 台灣：[內政部國土測繪中心](https://maps.nlsc.gov.tw/)「正射影像圖」WMTS 服務，免申請介接。影像不是開放資料，另外使用請依該中心規定。
+  - 日本：[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（シームレス空中写真），國土地理院。
+  - 美國：USDA, USGS The National Map: Orthoimagery。
+  - 法國：IGN [BD ORTHO](https://geoservices.ign.fr/bdortho)，Licence Ouverte 2.0。
+  - 其他地方：[Sentinel-2 cloudless](https://s2maps.eu) by [EOX IT Services GmbH](https://eox.at)（Contains modified Copernicus Sentinel data 2016 & 2017），[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。畫面上會放大並混入地圖。
 - 撞擊現場地形：執行時從 AWS 上的 [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)（Mapzen 彙整）載入，各國資料要求的標示如下。
   - ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736
   - Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017

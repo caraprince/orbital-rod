@@ -83,10 +83,10 @@ details li{margin-bottom:8px}ul{padding-left:20px;margin:0;font-size:15px}
 #snd{padding:6px 10px!important}#snd svg{display:block}#snd[aria-pressed=true]{background:#eceeed;color:var(--ink);border-color:var(--line)}#snd .x,#snd.off .w{display:none}#snd.off .x{display:inline}
 #hud{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:clamp(18px,5vw,56px);color:#fff;pointer-events:none;text-align:center;text-shadow:0 0 8px #000,0 0 3px #000}
 #hud b{display:block;font-size:clamp(20px,3.2vw,40px);line-height:1.1;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
-#hint{position:absolute;left:16px;bottom:26px;max-width:calc(100% - 32px);background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px;font-size:15px;pointer-events:none}
-#scope{position:absolute;right:14px;bottom:30px;width:var(--sc,200px);height:var(--sc,200px);border-radius:50%;overflow:hidden;background:#d5d0c5;box-shadow:0 2px 14px #000a;pointer-events:none}#scope canvas,#scope svg{position:absolute;inset:0;width:100%;height:100%}#lensT{position:absolute;inset:26% 0 auto;text-align:center;font-weight:500}#scope .sb{font-size:12px;font-weight:600;paint-order:stroke;stroke:#fffd;stroke-width:3px}
+#hint{position:absolute;left:16px;bottom:calc(26px + var(--cr,0px));max-width:calc(100% - 32px);background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px;font-size:15px;pointer-events:none}
+#scope{position:absolute;right:14px;bottom:calc(30px + var(--cr,0px));width:var(--sc,200px);height:var(--sc,200px);border-radius:50%;overflow:hidden;background:#d5d0c5;box-shadow:0 2px 14px #000a;pointer-events:none}#scope canvas,#scope svg{position:absolute;inset:0;width:100%;height:100%}#lensT{position:absolute;inset:26% 0 auto;text-align:center;font-weight:500}#scope .sb{font-size:12px;font-weight:600;paint-order:stroke;stroke:#fffd;stroke-width:3px}
 #scope:not([hidden])~#hint{max-width:calc(100% - var(--sc,200px) - 46px)}
-#later{position:absolute;left:16px;bottom:66px;width:min(440px,calc(100% - 32px));display:flex;align-items:center;gap:10px;background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px 5px 6px}#later[hidden]{display:none}#later button{min-height:36px;padding:5px 9px;color:var(--ink);background:#eceeed;border-color:var(--line)}#later svg{display:block}#later .no,#later [aria-pressed=true] .go{display:none}#later [aria-pressed=true] .no{display:inline}#later input{flex:1;min-width:0}#laterT{white-space:nowrap;font-size:15px;min-width:9.5em;text-align:right;font-variant-numeric:tabular-nums}
+#later{position:absolute;left:16px;bottom:calc(66px + var(--cr,0px));width:min(440px,calc(100% - 32px));display:flex;align-items:center;gap:10px;background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px 5px 6px}#later[hidden]{display:none}#later button{min-height:36px;padding:5px 9px;color:var(--ink);background:#eceeed;border-color:var(--line)}#later svg{display:block}#later .no,#later [aria-pressed=true] .go{display:none}#later [aria-pressed=true] .no{display:inline}#later input{flex:1;min-width:0}#laterT{white-space:nowrap;font-size:15px;min-width:9.5em;text-align:right;font-variant-numeric:tabular-nums}
 #credit{position:absolute;right:0;bottom:0;background:#07090ccc;color:#fff;font-size:12px;padding:1px 8px}#credit a{color:#fff}
 #labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #labels span{position:absolute;left:0;top:0;background:var(--ink);color:#fff;font-size:14px;line-height:1.3;padding:3px 8px;border-radius:4px;white-space:nowrap;will-change:transform}
@@ -107,7 +107,7 @@ progress{width:220px;accent-color:var(--hot)}
  #out{order:1}#panel{order:2;overflow:visible}
  #go{position:fixed;left:16px;right:16px;bottom:12px;width:auto;margin:0;z-index:3}
  #stage{height:58vh;min-height:340px;position:sticky;top:0;z-index:1}
- #out{padding-inline:16px}#hint{left:10px;bottom:26px}#later{left:10px;bottom:62px;width:calc(100% - 20px)}
+ #out{padding-inline:16px}#hint{left:10px}#later{left:10px;bottom:calc(62px + var(--cr,0px));width:calc(100% - 20px)}
  .top{left:10px;right:10px;top:10px}#where{padding:6px 10px;font-size:14px}#where b{font-size:17px}
  #views button{padding:6px 9px;font-size:15px}
  #bars div{grid-template-columns:minmax(0,1fr) 5em}#bars i{display:none}#bars span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;background:var(--c);margin-right:8px}
@@ -128,7 +128,7 @@ progress{width:220px;accent-color:var(--hot)}
   <div id="hud" hidden><span>高度<b id="hH"></b></span><span>速度<b id="hV"></b></span><span id="hTl">落下時間<b id="hT"></b></span></div>
   <p id="hint">移動地球,讓紅色標記對準落點</p>
   <div id="later" hidden><button id="laterP" aria-label="快轉災後變化" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path class="go" d="M4 5l8 7-8 7zM12 5l8 7-8 7z"/><path class="no" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button><input type="range" id="laterR" min="0" max="100" step="any" value="0" aria-label="撞擊後的時間"><output id="laterT">剛撞擊後</output></div>
-  <p id="credit" hidden><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> 資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">地形資料</a></p>
+  <p id="credit" hidden><span id="shot"></span><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> 資料 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">地形資料</a></p>
   <div id="load"><p id="loadT">正在載入地球影像</p><progress id="loadP" max="100" value="0"></progress></div>
  </section>
  <section id="panel" aria-label="設定">
@@ -145,9 +145,12 @@ progress{width:220px;accent-color:var(--hot)}
   <label class="chk" id="tumBox"><input type="checkbox" id="tum">落下時失控翻滾</label>
   <h2>投放與落點</h2>
   <div class="f"><div><label for="hN">高度</label><span class="u"><input type="number" id="hN" min="100" max="40000" step="any">公里</span></div><input type="range" id="hR" min="0" max="1000" aria-label="高度滑桿"></div>
+  <div class="f"><div><label for="angN">入射角</label><span class="u"><input type="number" id="angN" min="20" max="90" step="any">度</span></div><input type="range" id="angR" min="20" max="90" step="1" aria-label="入射角滑桿" aria-describedby="angNote"><p id="angNote" class="lead" style="margin-top:6px"></p></div>
+  <div class="f" id="dirBox"><label for="dir">飛行方向</label><select id="dir"></select></div>
   <div class="f"><label for="city">前往地點</label><select id="city"></select></div>
   <div class="f"><label for="pos">座標</label><input type="text" id="pos" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="posNote"><p id="posNote" class="lead">可以貼上 Google 地圖的座標或 Plus Code,例如 24°47'15.4"N 120°59'51.3"E</p></div>
   <div class="f"><label for="soil">地面材質</label><select id="soil"><option value="soft">軟岩、硬土</option><option value="soil">乾土</option><option value="hard">硬岩</option></select><p id="soilNote" class="lead" hidden>落點在海上,自動使用海水。</p></div>
+  <div class="f"><label for="gnd">現場地面</label><select id="gnd"><option value="photo">衛星與空拍影像</option><option value="map">地圖</option></select><p id="gndNote" class="lead"></p></div>
   <div class="f"><label for="sunM">現場光線</label><select id="sunM"><option value="auto">依落點當地時間</option><option value="day">白天</option><option value="dusk">黃昏</option><option value="night">夜晚</option></select><p id="sunT" class="lead" style="margin-top:6px"></p></div>
   <div class="f"><label for="qual">特效畫質</label><select id="qual"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select><p class="lead" style="margin-top:6px">畫面不順時請選「低」,會減少煙塵與碎片,並關閉陰影和光暈等後製效果。</p></div>
   <h2 id="chartT">落下過程的速度</h2>
@@ -158,12 +161,14 @@ progress{width:220px;accent-color:var(--hot)}
   <dl id="more"></dl>
   <details><summary>模型假設與限制</summary>
    <ul>
-    <li>金屬棒從靜止開始垂直落下。真正的衛星以每秒約 7.7 公里橫向飛行,單純放手並不會直直掉下來。</li>
+    <li>入射角 90 度時,金屬棒從靜止開始垂直落下。真正的衛星以每秒約 7.7 公里橫向飛行,單純放手並不會直直掉下來。調小入射角,等於投放時只煞掉一部分的橫向速度。</li>
+    <li>斜向的軌跡以重力和空氣阻力計算,不含地球自轉與升力。入射角是指沒有空氣時的角度,很輕或阻力大的棒子落地時會更陡。撞擊坑大小依入射角正弦的立方根縮小,坑的長寬比和碎屑偏向一側的程度是示意。震波仍以圓形計算。</li>
     <li>大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。</li>
     <li>各材質只差在密度、熔點與熔化所需的熱,採概略值。模型不計算棒子在空中彎曲或碎裂,也不計算金屬燃燒,所以鉛、金這類軟金屬和貧鈾的威力可能高估。</li>
     <li>撞擊坑採 Holsapple 縮放律,把棒子當成等重的球體。細長棒實際上會挖出更窄更深的坑。</li>
     <li>震波採 Collins 等人 (2005) 的 1 千噸曲線。多少能量會進入空氣並沒有定論,這裡依形狀假設為 <b id="etaT"></b>,災害半徑可能差到兩倍。</li>
     <li>撞擊現場的街道、建築、水域和綠地來自 OpenStreetMap。各地收錄的完整程度不同,沒有高度資料的建築以 5 公尺顯示,樹木位置為示意。</li>
+    <li>現場地面的影像,台灣、日本、美國本土與夏威夷、法國本土採各國測繪機關的空拍圖,其他地方採 Sentinel-2 衛星影像,約 10 公尺一格,拉近會模糊。影像不是即時的,可能和地圖上的建築對不上。</li>
     <li>現場的地形高低來自公開高程資料,已抹平約 20 公尺內的細節。地形只影響畫面,災害範圍仍以平地計算,不考慮山坡對震波的遮擋。</li>
     <li>崩塌的位置依真實地形的坡度挑選,滑落的範圍、厚度與速度是示意,沒有考慮岩層、地下水與植被。</li>
     <li>積雪依緯度、季節與高度推估,不是當天的實況,雪崩的範圍與速度是示意。地面裂縫的位置與寬度也是示意。</li>
