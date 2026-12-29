@@ -145,7 +145,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       for (const f of list) { f.late = true; f.t0 = 0; f.big = .7 + rnd() * .6; for (let i = 0; i < each * 2; i++) P.push({ type: i < each ? 'smoke' : 'flame', a: rnd() * TAU, u: i < each ? (i + rnd() * .5) / each : rnd(), v: rnd(), w: rnd(), k: Math.floor(rnd() * 4), s: rnd() * TAU, f }); }
     }
     // 某一分鐘的火勢;smoke 為真時算餘煙,火滅了還會悶燒一陣子
-    let mins = 0; const blaze = (f, smoke) => smooth(f.on, f.on + 6, mins) * (1 - smooth(f.off - 25, f.off + (smoke ? 70 : 0), mins));
+    let mins = 0, wash = 0; const blaze = (f, smoke) => smooth(f.on, f.on + 6, mins) * (1 - smooth(f.off - 25, f.off + (smoke ? 70 : 0), mins));
     const DUST = [.6, .52, .42], SOOT = [.17, .155, .15], FOAM = [.9, .95, .98], EARTH = [.56, .48, .4];
     const o4 = [0, 0, 0, 0, 0, 0, 0, 0]; // x, y, z, 大小, 不透明度, 熱度, 消散, 旋轉
     let col = DUST;
@@ -181,7 +181,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
         }
         case 'veil': { // 災後順風飄散的塵雲
           if (!end || mins <= 0) return false; const d = 2.6 * mins ** .86, k = Math.sqrt(p.u), rr = R * 1.3 + d * .34; x = wx * d * (.55 + .75 * p.v) + ca * rr * k; z = wz * d * (.55 + .75 * p.v) + sa * rr * k; y = H * (.25 + .85 * p.w) * Math.exp(-mins / 160) + 4 + d * .03;
-          s = R * (.45 + .4 * p.v) + d * .085; al = .5 * smooth(0, 3, mins) * Math.exp(-mins / 62) * (1 - .5 * k); er = .08 + .45 * smooth(5, 150, mins); col = [.56, .5, .43]; rot += now * .02 * (p.w - .5); break;
+          s = R * (.45 + .4 * p.v) + d * .085; al = .5 * smooth(0, 3, mins) * Math.exp(-mins / (62 - 42 * wash)) * (1 - .5 * k); er = .08 + .45 * smooth(5, 150, mins); col = [.56, .5, .43]; rot += now * .02 * (p.w - .5); break;
         }
         case 'steam': { // 沸騰的水面冒出的蒸汽,low 為貼著水面散開的霧
           const a = Math.min(1, F * 1.4) * (end ? Math.exp(-mins / (p.low ? 40 : 18)) : smooth(.7, 3.2, t)); if (a <= .01) return false; const u = (p.u + now / (p.low ? 15 : 8)) % 1, k = Math.sqrt(p.v), rr = p.src ? 1.5 : R * (p.low ? 4.2 : 1.9);
@@ -214,7 +214,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       o4[0] = x; o4[1] = y; o4[2] = z; o4[3] = s; o4[4] = al; o4[5] = h; o4[6] = er; o4[7] = rot; return al > .004;
     }
     return {
-      LEVEL, build, spread, get fires() { return fires; }, burning() { return P.filter(p => p.type === 'flame' && p.k === 0).map(p => p.f).filter((f, i, a) => a.indexOf(f) === i && blaze(f) > .3); }, get max() { return Math.round(lv.fires * 2.6); }, set mins(m) { mins = m; }, light(L) { sprites.light(L, L.dir); }, level(name) { lv = LEVEL[name]; },
+      LEVEL, build, spread, get fires() { return fires; }, burning() { return P.filter(p => p.type === 'flame' && p.k === 0).map(p => p.f).filter((f, i, a) => a.indexOf(f) === i && blaze(f) > .3); }, get max() { return Math.round(lv.fires * 2.6); }, set mins(m) { mins = m; }, set wash(w) { wash = w; }, light(L) { sprites.light(L, L.dir); }, level(name) { lv = LEVEL[name]; },
       update(t, now, cam) {
         const on = t > 0 && !!W; sprites.show(on); debris.visible = on; if (!on) return;
         const end = t === Infinity; dU.tt.value = end ? 1e3 : t; sprites.begin(cam);

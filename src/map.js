@@ -368,5 +368,11 @@ const RealMap = (() => {
     if (dam && !lake) for (let i = 0; i < GRID * GRID; i++) if (dam.seen[i]) seaNear[i * 4 + 3] = 255;
     return { dam, bridges: X < 1500 ? Works.bridges(bridgeLines(tb), hill ? hill.H : () => 0, (x, z) => mask(x, z, 0) > 90) : null, lat, lon, X, tiles: [ti, to], near, far, inner, outer, b, B, trees, props: X < 1100 ? street(roadLines(tb), Math.min(B, 2.2 * X)) : null, mask, hill, sea, lake, water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
   }
-  return { load, photo, decode, frame, scope, drawScope, extrude, street };
+  // 半徑 half 公尺內的高度,含海底;沒有抹平。給湧浪用,傳回 (x, z) → 公尺,沒有資料的地方為 NaN
+  async function seabed(lat, lon, half) {
+    const F = frame(lat, lon), z = clamp(Math.round(Math.log2(F.size(0) * 1.6 / (2 * half))), 0, 12), list = F.cover(z, half), data = await Promise.all(list.map(t => demTile(z, t.x, t.y))); if (!data.some(Boolean)) return null;
+    const at = new Map(list.map((t, i) => [t.x + ',' + t.y, data[i]])), o = list[0], px = o.w / 256;
+    return (x, z2) => { const u = (x - o.ox) / px, v = (z2 - o.oz) / px, i = Math.floor(u / 256), j = Math.floor(v / 256), d = at.get((o.x + i) + ',' + (o.y + j)); if (!d) return NaN; const c = (clamp(Math.floor(v) - j * 256, 0, 255) * 256 + clamp(Math.floor(u) - i * 256, 0, 255)) * 4; return d[c] * 256 + d[c + 1] + d[c + 2] / 256 - 32768; };
+  }
+  return { seabed, load, photo, decode, frame, scope, drawScope, extrude, street };
 })();

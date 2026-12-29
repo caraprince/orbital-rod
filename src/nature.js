@@ -4,18 +4,18 @@ const Nature = (() => {
   const N = 512;
 
   // ---------- 走山 ----------
-  // 從陡坡挑出崩塌的起點,沿最陡的方向往下流。o:{ X 場景 100 單位的公尺數, rim, r1, wet(x, z) 是否為水面, snowy(x, z) 是否積雪 }
+  // 從陡坡挑出崩塌的起點,沿最陡的方向往下流。o:{ X 場景 100 單位的公尺數, rim, r1, wet(x, z) 是否為水面, snowy(x, z) 是否積雪, rain 雨勢 0–1:下雨時較緩的坡也會崩 }
   // 傳回 { data 每格 [高度變化, 範圍, 滑到的秒數(雪崩另加 100), 離中線的距離], half, list 每道崩塌的路線 }
   function slides(hill, o) {
-    const { X, rim, r1 } = o, half = 2.2 * X, cell = 2 * half / N, S = 100 / X, step = Math.max(10, X * .02), H = hill.H; if (half > hill.R) return null;
+    const { X, rim, r1, rain = 0 } = o, half = 2.2 * X, cell = 2 * half / N, S = 100 / X, step = Math.max(10, X * .02), H = hill.H; if (half > hill.R) return null;
     let q = 90210; const rnd = () => (q = q * 16807 % 2147483647) / 2147483647, grad = (x, z) => [(H(x + step, z) - H(x - step, z)) / (2 * step), (H(x, z + step) - H(x, z - step)) / (2 * step)];
     const seeds = []; for (let i = 0; i < 2600; i++) {
       const a = rnd() * Math.PI * 2, r = rim * 1.3 + (Math.min(1.25 * r1, half * .8) - rim * 1.3) * Math.sqrt(rnd()), x = r * Math.cos(a), z = r * Math.sin(a), tan = Math.hypot(...grad(x, z));
-      const push = 1.35 - .85 * r / r1; const snow = r > rim * 3 && o.snowy(x, z); if (tan > (snow ? .36 : .42) && !o.wet(x, z)) seeds.push({ x, z, r, push, snow, w: Math.min(tan, 1.2) * push * (.75 + .5 * rnd()) });
+      const push = (1.35 - .85 * r / r1) * (1 + .25 * rain); const snow = r > rim * 3 && o.snowy(x, z); if (tan > (snow ? .36 : .42 - .07 * rain) && !o.wet(x, z)) seeds.push({ x, z, r, push, snow, w: Math.min(tan, 1.2) * push * (.75 + .5 * rnd()) });
     }
     seeds.sort((a, b) => b.w - a.w); const list = [], many = [0, 0], data = new Float32Array(N * N * 4);
     for (const p of seeds) {
-      if (many[+p.snow] >= 14) continue; if (list.some(l => l.pts.some(c => Math.hypot(c[0] - p.x, c[1] - p.z) < l.w * 1.5 + X * .05))) continue;
+      if (many[+p.snow] >= 14 + 6 * rain) continue; if (list.some(l => l.pts.some(c => Math.hypot(c[0] - p.x, c[1] - p.z) < l.w * 1.5 + X * .05))) continue;
       const max = X * (.3 + .55 * p.push * rnd()) * (p.snow ? 1.25 : 1), ds = Math.max(cell, max / 90), pts = [];
       // 先往上找到崩崖,再往下一路滑到緩坡
       let x = p.x, z = p.z; for (let s = 0; s < max * .3; s += ds) { const [gx, gz] = grad(x, z), g = Math.hypot(gx, gz); if (g < .3 || o.wet(x, z)) break; pts.unshift([x, z]); x += gx / g * ds; z += gz / g * ds; }
@@ -95,6 +95,26 @@ const Nature = (() => {
     return { cv, half, boils };
   }
 
+  // ---------- 火災延燒 ----------
+  // 從起火點往四周逐格推進,算出每一處幾分鐘後燒到。o:{ half 涵蓋的半寬, homes, seeds [[x, z]], wood(x, z)、grass(x, z)、water(x, z) 是否為該地類, wx 天氣, wind 風向 }
+  // 樹林與草地順風的速度取風速的 10%(Cruz、Alexander 2019,乾燥時的經驗法則),再依溼度、雨勢與積雪減慢。房屋裡的東西多半不受雨淋,所以街區只稍微變慢
+  // 街區無風時每小時 40 公尺,每多 1 公尺/秒的風順向快 35%,是假設值
+  const FN = 161;
+  function burn({ half, homes, seeds, wood, grass, water, wx, wind }) {
+    const cell = 2 * half / FN, kind = new Uint8Array(FN * FN), when = new Float32Array(FN * FN).fill(1e5), P = i => (i + .5) * cell - half, I = x => Math.floor((x + half) / cell), at = (x, z) => { const i = I(x), j = I(z); return i < 0 || j < 0 || i >= FN || j >= FN ? -1 : j * FN + i; };
+    const damp = clamp(1.3 - .0125 * wx.rh, .05, 1) * (1 - .9 * wx.wet) * (1 - .9 * wx.white), U = wx.wind, wild = Math.max(2, 360 * U * .6 * damp), base = Math.max(1.5, 40 * damp), town = 40 * (1 - .3 * wx.wet) * (1 - .15 * wx.white);
+    // 每種地類的 [順風, 側風, 逆風] 速度(公尺/小時):0 空地(靠飛火跨過)、1 樹林、2 草地、3 房屋、4 水面
+    const V = [[town * (.2 + .07 * U), town * .12, town * .08], [base + wild, base + wild * .3, base], [(base + wild) * 1.6, base + wild * .4, base], [town * (1 + .35 * U), town * (1 + .1 * U), town * .8], null];
+    for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) { const x = P(i), z = P(j); kind[j * FN + i] = water(x, z) ? 4 : wood(x, z) ? 1 : grass(x, z) ? 2 : 0; }
+    for (const h of homes) { const r = h[4] + 6, a = I(h[0] - r), b = I(h[0] + r), c = I(h[1] - r), d = I(h[1] + r); for (let j = Math.max(0, c); j <= Math.min(FN - 1, d); j++) for (let i = Math.max(0, a); i <= Math.min(FN - 1, b); i++) if (kind[j * FN + i] !== 4) kind[j * FN + i] = 3; }
+    // 時間以 2 分鐘為一階分桶,由先到後
+    const B = Array.from({ length: 260 }, () => []), put = (t, o) => { const k = Math.floor(t / 2); if (k < B.length) B[k].push(o); }; for (const [x, z] of seeds) { const o = at(x, z); if (o >= 0) { when[o] = 0; put(0, o); } }
+    for (const q of B) for (let n = 0; n < q.length; n++) { const o = q[n], i = o % FN, j = o / FN | 0, t = when[o]; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { if (!x && !y || Math.abs(x) + Math.abs(y) === 4 || (!x || !y) && Math.abs(x + y) === 2) continue; const a = i + x, b = j + y; if (a < 0 || b < 0 || a >= FN || b >= FN) continue; const e = b * FN + a, v = V[kind[e]]; if (!v) continue; const l = Math.hypot(x, y), c = (x * wind.x + y * wind.z) / l, s = Math.sqrt(Math.max(0, 1 - c * c)), u = 1 / Math.hypot(c / (c > 0 ? v[0] : v[2]), s / v[1]), m = t + l * cell / u * 60; if (m < when[e] - .01) { when[e] = m; put(m, e); } } }
+    const time = (x, z) => { const o = at(x, z); return o < 0 ? 1e5 : when[o]; }; let area = 0; for (let o = 0; o < FN * FN; o++) if (kind[o] === 1 && when[o] < 360) area++; return { time, wood: area * cell * cell };
+  }
+  // 屋內起火:2 psi 以上會因瓦斯、電線與翻倒的火源起火,約每 1.5 萬平方公尺樓地板一處(假設值)
+  const lights = (homes, hit) => homes.filter((h, i) => { if (h[2] < hit.rim) return false; const D = hit.home ? hit.home(h[0], h[1], h[4])[0] : h[2]; return D < hit.r2 && ((Math.sin(i * 127.1 + 31.7) * 43758.5453) % 1 + 1) % 1 < 4 * h[4] * h[4] * Math.max(1, h[3] / 3.3) / 15000; }).map(h => [h[0], h[1]]);
+
   // ---------- 湖泊 ----------
   // 從落點找出相連的湖面。sea:[近, 遠] 的水面圖,近圖的藍色為離岸距離(每 4 代表一格)
   function flood(px, only, c = N / 2 * N + N / 2) {
@@ -128,5 +148,5 @@ const Nature = (() => {
     for (let i = -k; i < k; i++) for (let j = -k; j < k; j++) { const x = (i + .5) * c, z = (j + .5) * c; if (m.mask(x, z, 1) < 200) continue; all++; const D = hit.at ? hit.at(x, z)[0] : Math.hypot(x, z), q = kind(x, z) * 2; n += 1 - clamp((D - f[q]) / (f[q + 1] - f[q])); }
     return all ? n * c * c : null;
   }
-  return { felled, flood, slides, basin, drain, steam, snowline, shaken, soaked, crust };
+  return { burn, lights, felled, flood, slides, basin, drain, steam, snowline, shaken, soaked, crust };
 })();

@@ -1,14 +1,14 @@
 // 現場天氣:讀落點附近的天氣預報,換成雲量、雨雪、霧與風;讀不到時用晴天代替
 const Weather = (() => {
   const T = THREE, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), URL_ = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
-  // low、mid、high:三層雲量;wet:雨雪的強弱(0–1);white:積雪的程度;wind:公尺/秒;from:風從哪裡吹來(度,從北順時針)
-  const base = { cloud: .25, low: .3, mid: .3, high: .3, fog: 0, wet: 0, snow: false, white: 0, wind: 5.2, from: 300.3 };
+  // low、mid、high:三層雲量;wet:雨雪的強弱(0–1);white:積雪的程度;rh:相對溼度(%);wind:公尺/秒;from:風從哪裡吹來(度,從北順時針)
+  const base = { cloud: .25, low: .3, mid: .3, high: .3, fog: 0, wet: 0, snow: false, white: 0, rh: 50, wind: 5.2, from: 300.3 };
   const PRESET = {
     clear: base,
-    cloudy: { ...base, cloud: 1, low: .9, mid: .9, high: .6 },
-    rain: { ...base, cloud: 1, low: 1, mid: 1, high: .8, wet: .7, wind: 8 },
-    snow: { ...base, cloud: 1, low: 1, mid: .9, high: .6, wet: .7, snow: true, white: .85, wind: 4 },
-    fog: { ...base, cloud: .9, low: .9, mid: .3, fog: 1, wind: 1.5 }
+    cloudy: { ...base, cloud: 1, low: .9, mid: .9, high: .6, rh: 70 },
+    rain: { ...base, cloud: 1, low: 1, mid: 1, high: .8, wet: .7, rh: 95, wind: 8 },
+    snow: { ...base, cloud: 1, low: 1, mid: .9, high: .6, wet: .7, snow: true, white: .85, rh: 90, wind: 4 },
+    fog: { ...base, cloud: .9, low: .9, mid: .3, fog: 1, rh: 98, wind: 1.5 }
   };
   // 取離現在最近的一筆預報。小時雨量只有近期才有,之後改用六小時的平均
   function read(j, now) {
@@ -16,7 +16,7 @@ const Weather = (() => {
     const d = e.data.instant.details, n = e.data.next_1_hours || e.data.next_6_hours, mm = (n?.details?.precipitation_amount || 0) / (e.data.next_1_hours ? 1 : 6), sym = n?.summary?.symbol_code || '', p = k => clamp((d[k] || 0) / 100), temp = d.air_temperature;
     const snow = /snow/.test(sym) || !/rain|sleet/.test(sym) && temp < 0, wet = mm >= .05 ? clamp(.25 + .3 * Math.sqrt(mm)) : 0;
     if (![temp, d.wind_speed, d.wind_from_direction, d.cloud_area_fraction].every(Number.isFinite)) throw Error('天氣資料不完整');
-    return { cloud: p('cloud_area_fraction'), low: p('cloud_area_fraction_low'), mid: p('cloud_area_fraction_medium'), high: p('cloud_area_fraction_high'), fog: p('fog_area_fraction'), wet, mm, snow, white: wet && snow && temp < 1 ? clamp(.4 + mm * .4) : 0, thunder: /thunder/.test(sym), temp, wind: d.wind_speed, from: d.wind_from_direction };
+    return { cloud: p('cloud_area_fraction'), low: p('cloud_area_fraction_low'), mid: p('cloud_area_fraction_medium'), high: p('cloud_area_fraction_high'), fog: p('fog_area_fraction'), wet, mm, snow, white: wet && snow && temp < 1 ? clamp(.4 + mm * .4) : 0, thunder: /thunder/.test(sym), temp, rh: Number.isFinite(d.relative_humidity) ? d.relative_humidity : 60, wind: d.wind_speed, from: d.wind_from_direction };
   }
   // 位置只取到小數第一位(約 10 公里),和全球預報的格距相近,也不必送出精確的落點
   const kept = new Map(), key = (lat, lon) => lat.toFixed(1) + ',' + lon.toFixed(1);

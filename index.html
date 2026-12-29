@@ -70,6 +70,7 @@ select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px
 #rod{height:104px;margin-top:10px}#chart{height:180px}#cut{height:210px}#frag{height:250px}#pieces{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px;font-variant-numeric:tabular-nums}#pieces th{font-weight:400;text-align:right;padding:2px 0}#pieces td{text-align:right;padding:2px 0;border-top:1px solid #0002}#pieces :first-child{text-align:left}
 svg text{font:500 13px "Barlow Semi Condensed","Noto Sans TC",sans-serif;fill:var(--ink)}
 dl{margin:0;display:grid;grid-template-columns:auto 1fr;row-gap:0}
+.more{display:contents}#swell{width:100%;height:300px;border-radius:6px;cursor:default;touch-action:auto}
 dt,dd{margin:0;padding:7px 0;border-bottom:1px solid var(--line)}
 dd{text-align:right;font-weight:600}dt{color:var(--soft)}
 details{margin-top:24px}summary{min-height:44px;font-weight:700;cursor:pointer;padding-top:10px}
@@ -83,6 +84,8 @@ details li{margin-bottom:8px}ul{padding-left:20px;margin:0;font-size:15px}
 #snd{padding:6px 10px!important}#snd svg{display:block}#snd[aria-pressed=true]{background:#eceeed;color:var(--ink);border-color:var(--line)}#snd .x,#snd.off .w{display:none}#snd.off .x{display:inline}
 #hud{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:clamp(12px,4vw,52px);color:#fff;pointer-events:none;text-align:center;text-shadow:0 0 8px #000,0 0 3px #000}
 #hud i{font-style:normal;white-space:nowrap}#hud b{display:block;font-size:clamp(17px,2.9vw,38px);line-height:1.1;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+#stage::before,#stage::after{content:"";position:absolute;z-index:1;left:0;right:0;height:0;background:#000;transition:height .7s ease;pointer-events:none}#stage::before{top:0}#stage::after{bottom:0}#stage.film::before,#stage.film::after{height:9%}#stage.film #hud{bottom:calc(9% + 12px)}.top{transition:opacity .4s}#stage.film .top{opacity:0}#stage.film #credit{z-index:2}#stage.film #hint{z-index:2;bottom:calc(9% + 12px)}
+@media(prefers-reduced-motion:reduce){#stage::before,#stage::after,.top{transition:none}}
 #hint{position:absolute;left:16px;bottom:calc(26px + var(--cr,0px));max-width:calc(100% - 32px);background:#07090ccc;color:#fff;border-radius:6px;padding:5px 12px;font-size:15px;pointer-events:none}
 #scope{position:absolute;right:14px;bottom:calc(30px + var(--cr,0px));width:var(--sc,200px);height:var(--sc,200px);border-radius:50%;overflow:hidden;background:#d5d0c5;box-shadow:0 2px 14px #000a;pointer-events:none}#scope canvas,#scope svg{position:absolute;inset:0;width:100%;height:100%}#lensT{position:absolute;inset:26% 0 auto;text-align:center;font-weight:500}#scope .sb{font-size:12px;font-weight:600;paint-order:stroke;stroke:#fffd;stroke-width:3px}
 #scope:not([hidden])~#hint{max-width:calc(100% - var(--sc,200px) - 46px)}
@@ -153,6 +156,7 @@ progress{width:220px;accent-color:var(--hot)}
   <div class="f"><label for="gnd">現場地面</label><select id="gnd"><option value="photo">衛星與空拍影像</option><option value="map">地圖</option></select><p id="gndNote" class="lead"></p></div>
   <div class="f"><label for="sunM">現場光線</label><select id="sunM"><option value="auto">依落點當地時間</option><option value="day">白天</option><option value="dusk">黃昏</option><option value="night">夜晚</option></select><p id="sunT" class="lead" style="margin-top:6px"></p></div>
   <div class="f"><label for="wxM">現場天氣</label><select id="wxM"><option value="auto">落點的即時天氣</option><option value="clear">晴天</option><option value="cloudy">陰天</option><option value="rain">下雨</option><option value="snow">下雪</option><option value="fog">起霧</option></select><p id="wxT" class="lead" style="margin-top:6px"></p></div>
+  <div class="f"><label for="camM">運鏡</label><select id="camM"><option value="film">電影式</option><option value="std">標準</option></select><p class="lead" style="margin-top:6px">電影式會切換鏡頭跟拍整段墜落,撞擊瞬間放慢。</p></div>
   <div class="f"><label for="qual">特效畫質</label><select id="qual"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select><p class="lead" style="margin-top:6px">畫面不順時請選「低」,會減少煙塵與碎片,並關閉陰影和光暈等後製效果。</p></div>
   <h2 id="chartT">落下過程的速度</h2>
   <svg id="chart" role="img" aria-labelledby="chartT"></svg>
@@ -164,6 +168,11 @@ progress{width:220px;accent-color:var(--hot)}
     <p id="fragNote" class="lead"></p>
     <table id="pieces"></table>
   </div>
+  <div id="swellBox" hidden>
+    <h2 id="swellT">湧浪傳播圖</h2>
+    <canvas id="swell" role="img" aria-labelledby="swellT" hidden></canvas>
+    <p id="swellNote" class="lead" style="margin-top:6px"></p>
+  </div>
   <h2>詳細數據</h2>
   <dl id="more"></dl>
   <details><summary>模型假設與限制</summary>
@@ -173,28 +182,32 @@ progress{width:220px;accent-color:var(--hot)}
     <li>大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。</li>
     <li>各材質的密度、熔點、導熱、熔化所需的熱與強度採概略值,同一種金屬會因合金與加工方式差上好幾倍。熱先把表面加熱到熔點,多出來的才會熔掉金屬,尖頭會越熔越鈍。棒身側面的加熱是粗估。不計算金屬燃燒,所以貧鈾、鈦的損失可能低估。</li>
     <li>迎面的壓力加上飛行時歪斜約 0.6 度造成的彎曲,超過材質受熱後的強度時,棒子就會斷裂。斷開的碎塊翻滾下落,撐不住就再對半分。歪斜的角度、斷成幾塊與散開的範圍都是假設,沒有定論,所以接近臨界值的棒子可能斷也可能不斷。</li>
-    <li>斷裂後,每塊碎片各自計算重量、落點、落地速度、撞擊坑與震波。重量採指數分布,多數很小、少數很大,輕的減速快、落得近又晚。落點以最重的一塊為中心,散開的方向由固定的亂數決定。災害範圍把每塊的震波合併,當作同時抵達,所以可能偏大。面板上的半徑是面積相當的圓。現場動畫把落地時間壓縮在幾秒內,太小的坑會放大到看得見。</li>
+    <li>斷裂後,每塊碎片各自計算重量、落點、落地速度、撞擊坑與震波。重量採指數分布,多數很小、少數很大,輕的減速快、落得近又晚。落點以最重的一塊為中心,散開的方向由固定的亂數決定。碎片先後落地,每一處以最強的那道震波為準,其他震波要在它的正壓結束前到達才會疊加,差得越久疊得越少。正壓的長度取當量(公斤)立方根乘 4.2 毫秒。面板上的半徑是面積相當的圓。現場動畫把落地時間壓縮在幾秒內,太小的坑會放大到看得見。</li>
     <li>撞擊坑採 Holsapple 縮放律,把棒子當成等重的球體。細長棒實際上會挖出更窄更深的坑。</li>
+    <li>落在山坡上時,入射角改以坡面計算,坑長與深度依斜坡沙坑實驗(Takizawa、Katsuragi 2019)修正,噴出物偏向下坡。那是低速撞擊鬆散沙子的結果,軟岩與硬岩的修正幅度分別打五折與二五折,是假設值。坡度取自抹平過的高程資料,3 度以下當作平地。</li>
     <li>震波採 Collins 等人 (2005) 的 1 千噸曲線。多少能量會進入空氣並沒有定論,這裡依形狀假設為 <b id="etaT"></b>,災害半徑可能差到兩倍。</li>
     <li>撞擊現場的街道、建築、水域和綠地來自 OpenStreetMap。各地收錄的完整程度不同,沒有高度資料的建築以 5 公尺顯示,樹木位置為示意。</li>
     <li>現場地面的影像,台灣、日本、美國本土與夏威夷、法國本土採各國測繪機關的空拍圖,其他地方採 Sentinel-2 衛星影像,約 10 公尺一格,拉近會模糊。影像不是即時的,可能和地圖上的建築對不上。</li>
     <li>現場的地形高低來自公開高程資料,已抹平約 20 公尺內的細節,高低差不到十幾公尺的起伏不影響災害範圍。</li>
     <li>地形對震波的影響是估算:山後的衰減用隔音牆的繞射公式(Maekawa),最多減弱 15 分貝;迎著震波的山坡與兩側有山的谷地,壓力會增加,增加多少是示意值。建築之間的遮蔽沒有計算。面板上的半徑是面積相當的圓。</li>
-    <li>樹林倒伏的壓力取自美國國防核子局依試爆整理的圖表(AD-763750),再依當量外推到很小的爆炸,誤差會變大。針葉或闊葉是隨機指定,沒有查當地的樹種。火勢蔓延的速度是示意。</li>
+    <li>樹林倒伏的壓力取自美國國防核子局依試爆整理的圖表(AD-763750),再依當量外推到很小的爆炸,誤差會變大。針葉或闊葉是隨機指定,沒有查當地的樹種。</li>
     <li>橋梁假設在約 5 psi 開始受損、10 psi 以上斷落,不分橋型。橋面高度與橋墩是示意。</li>
     <li>水壩位置取自地圖;地圖沒有標示時,由湖邊的陡降推測,可能找錯或漏掉。撞擊坑挖得比 4 公尺或壩高的 8% 更深,或大半壩體承受 100 psi 以上時,就當作潰堤,沒有考慮壩的種類與厚度。</li>
     <li>庫容以水面面積乘壩高的三分之一估計,尖峰流量用 Froehlich (1995) 的公式,洪水在現場地形上以簡化的淺水方程式計算一小時,每格約為現場寬度的 1/160。這是示意,不能當作淹水潛勢或防災依據。</li>
-    <li>崩塌的位置依真實地形的坡度挑選,滑落的範圍、厚度與速度是示意,沒有考慮岩層、地下水與植被。</li>
+    <li>崩塌的位置依真實地形的坡度挑選,滑落的範圍、厚度與速度是示意,沒有考慮岩層、地下水與植被。下雨時,較緩的坡也會崩,增加多少是假設值。</li>
     <li>積雪依緯度、季節與高度推估,不是當天的實況,雪崩的範圍與速度是示意。地面裂縫的位置與寬度也是示意。</li>
     <li>土壤液化的範圍取爆破試驗的經驗值,也就是距離除以當量(公斤)立方根約等於 5,文獻中依土壤鬆散程度約在 2 到 8 之間。只畫在低平且近水或接近海平面的地方,沒有查各地的地質鑽探資料。地面材質選「硬岩」時不會液化。</li>
     <li>湖水蒸發量以撞擊動能全部用來煮水估算,是上限。湖深依面積推估,水位下降另外加上濺出湖外的水,大湖幾乎看不出變化。河流會有新的水流入,不計算下降。</li>
-    <li>街上的車輛、路燈和電線桿沿著真實道路排列,但數量與位置是示意。災後的塵雲、火勢蔓延與落塵也是示意,會跟著現場天氣的風向與風速,下雨時火燒得慢一些,不考慮消防與建材。</li>
-    <li>水柱、波浪大小和淹上岸的範圍是示意,不是海嘯計算。從太空看撞擊的畫面把影響範圍放大了幾十到上千倍,真實大小在那個高度幾乎看不見。</li>
+    <li>街上的車輛、路燈和電線桿沿著真實道路排列,但數量與位置是示意。災後的塵雲與落塵也是示意,會跟著現場天氣的風向與風速,下雨時較快落定。</li>
+    <li>火災延燒是粗估。樹林與草地順風的速度以風速的 10% 為上限(Cruz、Alexander 2019,適用於乾燥時),再依相對溼度、雨勢與積雪減慢。街區每小時約 40 公尺,風越大越快;屋裡的東西多半淋不到雨,所以下雨只稍微變慢。街區的速度、溼度的影響和起火的機率都是假設,不考慮消防、建材與地形。</li>
+    <li>水柱和現場動畫裡波浪的樣子是示意,浪高為了看得見而放大。從太空看撞擊的畫面把影響範圍放大了幾十到上千倍,真實大小在那個高度幾乎看不見。</li>
+    <li>湧浪以 Wünnemann 等人 (2010) 的坑緣波公式估計浪高,週期取爆炸水波的 2π√(空腔半徑 ÷ g),再用真實海深算出行進速度、淺水增高、碎浪與繞過岬角的減弱。這種浪比地震海嘯短得多,傳得越遠衰減越快。斷成多塊時只算最重的一塊。</li>
+    <li>溯上高度用 Hunt 公式與粗略的岸坡估計,沒有計算港灣共振、堤防、潮汐與海底滑坡。海深資料在近岸很粗略,湖深依面積推估。這是示意,不能當作海嘯警報或防災依據。</li>
     <li>建築受損只看離落點的距離,不分構造與遮蔽,大型建築整棟套用同一種程度,也不估算傷亡。地圖無法載入時改用示意街區。</li>
-    <li>即時天氣取自挪威氣象局的全球預報,是電腦推估的現況,不是測站觀測,山區和海邊可能不準。天氣只影響畫面、風向與火勢,不影響落下過程和災害範圍。快轉災後時間時,天氣維持不變。</li>
+    <li>即時天氣取自挪威氣象局的全球預報,是電腦推估的現況,不是測站觀測,山區和海邊可能不準。天氣會影響火災延燒、山崩、雪崩與落塵,不影響落下過程和震波。快轉災後時間時,天氣維持不變。</li>
     <li>日夜依落點的太陽位置計算。地球上的雲是固定的 NASA 衛星雲圖,不是即時天氣。墜落與現場動畫的時間經過調整,雲層與尾焰是示意。火球、煙塵、起火點、碎片和建築殘破的樣子只是視覺效果,不是計算結果。擋住落點的高樓會切開一個圓洞,方便看到現場。</li>
    </ul>
-   <p class="lead" style="margin-top:12px">公式來源:<a href="https://impact.ese.ic.ac.uk/ImpactEarth/ImpactEffects/effects.pdf">Collins 等人 (2005)</a>、<a href="https://arxiv.org/pdf/2203.07476">Holsapple 縮放律與材料常數</a>。地球影像與雲圖:NASA Blue Marble。夜間燈光:NASA Black Marble。國界:Natural Earth。現場地圖:<a href="https://openfreemap.org">OpenFreeMap</a> © OpenMapTiles,資料 © OpenStreetMap 貢獻者。<span>地形:</span><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles 與各國測繪資料</a></p>
+   <p class="lead" style="margin-top:12px">公式來源:<a href="https://impact.ese.ic.ac.uk/ImpactEarth/ImpactEffects/effects.pdf">Collins 等人 (2005)</a>、<a href="https://arxiv.org/pdf/2203.07476">Holsapple 縮放律與材料常數</a>、<a href="https://doi.org/10.1029/2009RG000308">Wünnemann 等人 (2010)</a>、<a href="https://arxiv.org/pdf/1904.11636">Takizawa、Katsuragi (2019)</a>、<a href="https://doi.org/10.1007/s13595-019-0829-8">Cruz、Alexander (2019)</a>。地球影像與雲圖:NASA Blue Marble。夜間燈光:NASA Black Marble。國界:Natural Earth。現場地圖:<a href="https://openfreemap.org">OpenFreeMap</a> © OpenMapTiles,資料 © OpenStreetMap 貢獻者。<span>地形:</span><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles 與各國測繪資料</a></p>
    <p class="lead" style="margin-top:12px">本頁使用 Google Analytics 統計使用人數,以及每次投放的高度、重量與形狀,不記錄落點。</p>
    <p class="lead" style="margin-top:12px">程式碼以 Apache 2.0 授權開源,© 2026 caraprince。<a href="https://github.com/caraprince/orbital-rod" target="_blank" rel="noopener">原始碼與授權</a></p>
   </details>
@@ -218,6 +231,39 @@ progress{width:220px;accent-color:var(--hot)}
 const I18n = (() => {
   const EN = {
     "軌道刺針": "Orbital Needle",
+    "{0} 秒": "{0} s",
+    "電影式會切換鏡頭跟拍整段墜落,撞擊瞬間放慢。": "Cinematic follows the whole fall with several shots and slows down at the moment of impact.",
+    "標準": "Standard",
+    "電影式": "Cinematic",
+    "運鏡": "Camera",
+    "比同時落地小 {0}%": "{0}% smaller than if all at once",
+    "碎片先後落地讓玻璃破裂的範圍": "Broken-glass area, pieces landing in turn",
+    "坡度 {0} 度": "{0}° slope",
+    "寬 {0},深 {1}": "width {0}, depth {1}",
+    "坡度對撞擊坑的影響": "Effect of the slope on the crater",
+    "和坡面的夾角": "Impact angle to the slope",
+    "落點的坡度": "Slope at the target",
+    "比晴天小 {0}%": "{0}% smaller than in clear weather",
+    "潮溼讓延燒的範圍": "Effect of damp weather on fire",
+    "六小時內燒掉的樹林(估計)": "Forest burnt within 6 hours (estimate)",
+    "六小時內延燒的建築(估計)": "Buildings burnt within 6 hours (estimate)",
+    "溯上超過 50 公分的岸線長度": "Shoreline with run-up over 50 cm",
+    "{0},{1}後到達": "{0}, arriving after {1}",
+    "岸邊最高溯上(估計)": "Highest run-up on shore (estimate)",
+    "{0}後,在 {1}外": "after {0}, {1} away",
+    "浪最先到岸": "First shore reached",
+    "推出的浪高(離落點 {0}處)": "Wave height ({0} from the target)",
+    "這道浪傳 {0}外就低於 5 公分,到不了岸邊。": "The wave drops below 5 cm within {0} and does not reach a shore.",
+    "這道浪在湖裡傳 {0}就低於 5 公分,到不了岸邊。": "In this lake the wave drops below 5 cm within {0} and does not reach the shore.",
+    "投放後拉動災後時間,紅線是那時的波前。": "After a drop, move the time slider and the red line shows the wave front.",
+    "越深的藍色浪越高,白線是同時到達的位置,岸邊的紅點代表水會沖上陸地。": "Darker blue means higher waves, white lines join places reached at the same time, and red dots mark shores where water runs up onto land.",
+    "讀不到這裡的海深資料,無法計算湧浪。": "No depth data here, so the waves can't be computed.",
+    "正在計算湧浪": "Computing the waves",
+    "湧浪傳播圖": "Wave travel map",
+    "火災延燒是粗估。樹林與草地順風的速度以風速的 10% 為上限(Cruz、Alexander 2019,適用於乾燥時),再依相對溼度、雨勢與積雪減慢。街區每小時約 40 公尺,風越大越快;屋裡的東西多半淋不到雨,所以下雨只稍微變慢。街區的速度、溼度的影響和起火的機率都是假設,不考慮消防、建材與地形。": "Fire spread is a rough estimate. In forest and grass the downwind speed is capped at 10% of the wind speed (Cruz and Alexander 2019, valid in dry conditions), then slowed by humidity, rain and snow. In built-up areas it is about 40 m per hour and rises with the wind; most fuel is indoors, so rain slows it only a little. The urban speed, the effect of humidity and the chance of ignition are assumptions. Firefighting, building materials and terrain are ignored.",
+    "落在山坡上時,入射角改以坡面計算,坑長與深度依斜坡沙坑實驗(Takizawa、Katsuragi 2019)修正,噴出物偏向下坡。那是低速撞擊鬆散沙子的結果,軟岩與硬岩的修正幅度分別打五折與二五折,是假設值。坡度取自抹平過的高程資料,3 度以下當作平地。": "On a hillside, the impact angle is measured from the slope. Crater length and depth are corrected with experiments on tilted sand beds (Takizawa and Katsuragi 2019), and debris leans downhill. Those tests used slow impacts into loose sand, so the correction is cut to half for soft rock and a quarter for hard rock, which is an assumption. The slope comes from smoothed elevation data, and anything under 3 degrees counts as flat.",
+    "溯上高度用 Hunt 公式與粗略的岸坡估計,沒有計算港灣共振、堤防、潮汐與海底滑坡。海深資料在近岸很粗略,湖深依面積推估。這是示意,不能當作海嘯警報或防災依據。": "Run-up uses the Hunt formula with a rough shore slope and leaves out harbour resonance, sea walls, tides and underwater landslides. Depth data are coarse near the coast, and lake depth is estimated from area. This is illustrative, not a tsunami warning or a basis for disaster planning.",
+    "湧浪以 Wünnemann 等人 (2010) 的坑緣波公式估計浪高,週期取爆炸水波的 2π√(空腔半徑 ÷ g),再用真實海深算出行進速度、淺水增高、碎浪與繞過岬角的減弱。這種浪比地震海嘯短得多,傳得越遠衰減越快。斷成多塊時只算最重的一塊。": "Wave height uses the rim-wave formula of Wünnemann et al. (2010), and the period follows explosion waves, 2π√(cavity radius ÷ g). Real sea depth then sets the speed, shoaling, breaking and weakening around headlands. These waves are far shorter than earthquake tsunamis and fade faster with distance. If the rod breaks up, only the heaviest piece is counted.",
     "投放": "Drop",
     "再投放一次": "Drop again",
     "略過動畫": "Skip animation",
@@ -328,17 +374,20 @@ const I18n = (() => {
     "建築受損只看離落點的距離,不分構造與遮蔽,大型建築整棟套用同一種程度,也不估算傷亡。地圖無法載入時改用示意街區。": "Building damage depends only on distance from the impact, ignoring construction and shielding. A large building gets one damage level as a whole. Casualties are not estimated. If the map cannot load, a schematic city is used.",
     "日夜依落點的太陽位置計算。地球上的雲是固定的 NASA 衛星雲圖,不是即時天氣。墜落與現場動畫的時間經過調整,雲層與尾焰是示意。火球、煙塵、起火點、碎片和建築殘破的樣子只是視覺效果,不是計算結果。擋住落點的高樓會切開一個圓洞,方便看到現場。": "Day and night follow the sun's position at the target. Clouds on the globe are a fixed NASA satellite image, not live weather. The fall and impact animations are not in real time, and the clouds and fiery trail are illustrative. The fireball, dust, fires, debris and shapes of the ruins are visual effects, not computed results. Tall buildings that block the target are cut open so you can see the site.",
     "公式來源:": "Formulas: ",
+    "Wünnemann 等人 (2010)": "Wünnemann et al. (2010)",
+    "Takizawa、Katsuragi (2019)": "Takizawa and Katsuragi (2019)",
+    "Cruz、Alexander (2019)": "Cruz and Alexander (2019)",
     "Collins 等人 (2005)": "Collins et al. (2005)",
     "、": ", ",
     "Holsapple 縮放律與材料常數": "Holsapple scaling and material constants",
     "。地球影像與雲圖:NASA Blue Marble。夜間燈光:NASA Black Marble。國界:Natural Earth。現場地圖:": ". Earth imagery and clouds: NASA Blue Marble. Night lights: NASA Black Marble. Borders: Natural Earth. Site map: ",
     "© OpenMapTiles,資料 © OpenStreetMap 貢獻者。": " © OpenMapTiles, data © OpenStreetMap contributors.",
-    "水柱、波浪大小和淹上岸的範圍是示意,不是海嘯計算。從太空看撞擊的畫面把影響範圍放大了幾十到上千倍,真實大小在那個高度幾乎看不見。": "The water column, wave size and flooding on shore are illustrative, not a tsunami calculation. The view from space enlarges the affected area tens to over a thousand times, because at real size it would be almost invisible from that height.",
+    "水柱和現場動畫裡波浪的樣子是示意,浪高為了看得見而放大。從太空看撞擊的畫面把影響範圍放大了幾十到上千倍,真實大小在那個高度幾乎看不見。": "The water column and the look of the waves in the animation are illustrative, and wave height is exaggerated so you can see it. The view from space enlarges the affected area tens to over a thousand times, because at real size it would be almost invisible from that height.",
     "地形:": " Terrain: ",
     "地形資料": "Terrain data",
     "Mapzen Terrain Tiles 與各國測繪資料": "Mapzen Terrain Tiles and national mapping agencies",
-    "街上的車輛、路燈和電線桿沿著真實道路排列,但數量與位置是示意。災後的塵雲、火勢蔓延與落塵也是示意,會跟著現場天氣的風向與風速,下雨時火燒得慢一些,不考慮消防與建材。": "Vehicles, street lamps and utility poles follow real roads, but their number and positions are illustrative. The drifting dust, spreading fire and dustfall afterwards are illustrative too. They follow the wind direction and speed of the weather at the scene, and rain slows the fire, but firefighting and building materials are ignored.",
-    "崩塌的位置依真實地形的坡度挑選,滑落的範圍、厚度與速度是示意,沒有考慮岩層、地下水與植被。": "Landslides start where the real terrain is steep. Their extent, thickness and speed are illustrative and ignore rock layers, groundwater and vegetation.",
+    "街上的車輛、路燈和電線桿沿著真實道路排列,但數量與位置是示意。災後的塵雲與落塵也是示意,會跟著現場天氣的風向與風速,下雨時較快落定。": "Vehicles, street lamps and utility poles follow real roads, but their number and positions are illustrative. The drifting dust and dustfall afterwards are illustrative too. They follow the wind at the scene and settle sooner in rain.",
+    "崩塌的位置依真實地形的坡度挑選,滑落的範圍、厚度與速度是示意,沒有考慮岩層、地下水與植被。下雨時,較緩的坡也會崩,增加多少是假設值。": "Landslides start where the real terrain is steep. Their extent, thickness and speed are illustrative and ignore rock layers, groundwater and vegetation. In rain, gentler slopes fail too; by how much is an assumption.",
     "湖水蒸發量以撞擊動能全部用來煮水估算,是上限。湖深依面積推估,水位下降另外加上濺出湖外的水,大湖幾乎看不出變化。河流會有新的水流入,不計算下降。": "The amount of water boiled off assumes that all of the impact energy goes into heating water, so it is an upper limit. Lake depth is estimated from the lake's area. The drop in water level also counts water thrown out of the lake, and a large lake hardly changes. Rivers are refilled from upstream, so no drop is calculated for them.",
     "最多能煮乾的水": "Water boiled off, at most",
     "湖面下降(估計)": "Drop in lake level (estimate)",
@@ -349,7 +398,7 @@ const I18n = (() => {
     "土壤液化的範圍取爆破試驗的經驗值,也就是距離除以當量(公斤)立方根約等於 5,文獻中依土壤鬆散程度約在 2 到 8 之間。只畫在低平且近水或接近海平面的地方,沒有查各地的地質鑽探資料。地面材質選「硬岩」時不會液化。": "The reach of soil liquefaction uses a rule of thumb from blasting tests: distance divided by the cube root of the yield in kilograms is about 5. Published values run from about 2 to 8, depending on how loose the soil is. It is drawn only on low, flat ground near water or near sea level, without checking local borehole data. It does not occur when the ground type is hard rock.",
     "現場的地形高低來自公開高程資料,已抹平約 20 公尺內的細節,高低差不到十幾公尺的起伏不影響災害範圍。": "Terrain at the site comes from open elevation data, smoothed over about 20 m. Bumps lower than some 10 to 20 m do not affect the damage area.",
     "地形對震波的影響是估算:山後的衰減用隔音牆的繞射公式(Maekawa),最多減弱 15 分貝;迎著震波的山坡與兩側有山的谷地,壓力會增加,增加多少是示意值。建築之間的遮蔽沒有計算。面板上的半徑是面積相當的圓。": "How terrain changes the blast is an estimate. Behind a hill the blast weakens by the diffraction formula for noise barriers (Maekawa), by 15 dB at most. Pressure rises on slopes facing the blast and in valleys, by illustrative amounts. Buildings do not shield each other. Radii in the panel are circles of equal area.",
-    "樹林倒伏的壓力取自美國國防核子局依試爆整理的圖表(AD-763750),再依當量外推到很小的爆炸,誤差會變大。針葉或闊葉是隨機指定,沒有查當地的樹種。火勢蔓延的速度是示意。": "The pressure that flattens forests comes from US Defense Nuclear Agency charts based on test blasts (AD-763750), extended down to very small yields, where errors grow. Conifer or broadleaf is assigned at random, not from local records. Fire spread is illustrative.",
+    "樹林倒伏的壓力取自美國國防核子局依試爆整理的圖表(AD-763750),再依當量外推到很小的爆炸,誤差會變大。針葉或闊葉是隨機指定,沒有查當地的樹種。": "The pressure that flattens forests comes from US Defense Nuclear Agency charts based on test blasts (AD-763750), extended down to very small yields, where errors grow. Conifer or broadleaf is assigned at random, not from local records.",
     "橋梁假設在約 5 psi 開始受損、10 psi 以上斷落,不分橋型。橋面高度與橋墩是示意。": "Bridges are assumed to start taking damage at about 5 psi and to fall above 10 psi, whatever their type. Deck heights and piers are illustrative.",
     "水壩位置取自地圖;地圖沒有標示時,由湖邊的陡降推測,可能找錯或漏掉。撞擊坑挖得比 4 公尺或壩高的 8% 更深,或大半壩體承受 100 psi 以上時,就當作潰堤,沒有考慮壩的種類與厚度。": "Dams come from the map. Where the map has none, they are guessed from a steep drop beside a lake, so some may be wrong or missed. A dam is taken to fail when the crater there is deeper than 4 m or 8% of its height, or when most of it takes over 100 psi. Dam type and thickness are ignored.",
     "庫容以水面面積乘壩高的三分之一估計,尖峰流量用 Froehlich (1995) 的公式,洪水在現場地形上以簡化的淺水方程式計算一小時,每格約為現場寬度的 1/160。這是示意,不能當作淹水潛勢或防災依據。": "Reservoir volume is taken as water area times a third of the dam height, and peak outflow follows Froehlich (1995). The flood is solved for one hour over the site terrain with simplified shallow-water equations, on a grid of 160 cells across. It is illustrative and must not be used as a flood hazard map.",
@@ -445,7 +494,7 @@ const I18n = (() => {
     "最高速度": "Top speed",
     "大氣奪走的動能": "Energy lost to air",
     "迎面的壓力加上飛行時歪斜約 0.6 度造成的彎曲,超過材質受熱後的強度時,棒子就會斷裂。斷開的碎塊翻滾下落,撐不住就再對半分。歪斜的角度、斷成幾塊與散開的範圍都是假設,沒有定論,所以接近臨界值的棒子可能斷也可能不斷。": "The rod breaks when head-on pressure, plus bending from flying about 0.6 degrees askew, exceeds the heated material's strength. The pieces tumble down and split in half again whenever they cannot take the load. The tilt, the number of pieces and how far they scatter are assumptions without a settled answer, so a rod near the limit might or might not break.",
-    "即時天氣取自挪威氣象局的全球預報,是電腦推估的現況,不是測站觀測,山區和海邊可能不準。天氣只影響畫面、風向與火勢,不影響落下過程和災害範圍。快轉災後時間時,天氣維持不變。": "Live weather comes from the Norwegian Meteorological Institute's global forecast. It is a computed estimate of current conditions, not a station reading, and may be off in mountains and on coasts. Weather only affects the picture, the wind and the fire, not the fall or the damage area. It stays the same when you fast-forward the aftermath.",
+    "即時天氣取自挪威氣象局的全球預報,是電腦推估的現況,不是測站觀測,山區和海邊可能不準。天氣會影響火災延燒、山崩、雪崩與落塵,不影響落下過程和震波。快轉災後時間時,天氣維持不變。": "Live weather comes from the Norwegian Meteorological Institute's global forecast. It is a computed estimate of current conditions, not a station reading, and may be off in mountains and on coasts. Weather affects how fires spread, landslides, avalanches and dustfall, but not the fall or the blast. It stays the same when you fast-forward the aftermath.",
     "剩餘重量": "Mass left",
     "現場天氣": "Weather at the scene",
     "落點的即時天氣": "Live weather at the target",
@@ -481,7 +530,7 @@ const I18n = (() => {
     "不到 1%": "Under 1%",
     "斷裂": "Breaks up",
     "{0} 塊": "{0} pieces",
-    "斷裂後,每塊碎片各自計算重量、落點、落地速度、撞擊坑與震波。重量採指數分布,多數很小、少數很大,輕的減速快、落得近又晚。落點以最重的一塊為中心,散開的方向由固定的亂數決定。災害範圍把每塊的震波合併,當作同時抵達,所以可能偏大。面板上的半徑是面積相當的圓。現場動畫把落地時間壓縮在幾秒內,太小的坑會放大到看得見。": "After a break-up, every piece gets its own mass, landing point, impact speed, crater and blast. Masses follow an exponential distribution, with many small pieces and a few big ones; light pieces slow down quickly and land shorter and later. The heaviest piece sits at the target, and a fixed set of random numbers decides which way the others scatter. The damage area merges all the blasts as if they arrived together, so it may be too large. Radii in the panel are circles of equal area. The animation squeezes the landing times into a few seconds, and very small craters are enlarged so you can see them.",
+    "斷裂後,每塊碎片各自計算重量、落點、落地速度、撞擊坑與震波。重量採指數分布,多數很小、少數很大,輕的減速快、落得近又晚。落點以最重的一塊為中心,散開的方向由固定的亂數決定。碎片先後落地,每一處以最強的那道震波為準,其他震波要在它的正壓結束前到達才會疊加,差得越久疊得越少。正壓的長度取當量(公斤)立方根乘 4.2 毫秒。面板上的半徑是面積相當的圓。現場動畫把落地時間壓縮在幾秒內,太小的坑會放大到看得見。": "After a break-up, every piece gets its own mass, landing point, impact speed, crater and blast. Masses follow an exponential distribution, with many small pieces and a few big ones; light pieces slow down quickly and land shorter and later. The heaviest piece sits at the target, and a fixed set of random numbers decides which way the others scatter. Pieces land one after another. At each spot the strongest blast counts, and others only add to it if they arrive before its positive phase ends; the bigger the gap, the less they add. The positive phase is taken as 4.2 ms times the cube root of the yield in kilograms. Radii in the panel are circles of equal area. The animation squeezes the landing times into a few seconds, and very small craters are enlarged so you can see them.",
     "最大碎塊的落地速度,約 {0} 馬赫": "Impact speed of the largest piece, about Mach {0}",
     "最大碎塊的水面空腔直徑": "Water cavity width, largest piece",
     "最大碎塊的撞擊坑直徑": "Crater width, largest piece",
@@ -734,12 +783,12 @@ const Physics = (() => {
   // 斜向撞擊的坑形,長寬比與偏斜程度為示意值:[角度, 長 ÷ 寬]
   const OVAL = [[20, 1.8], [30, 1.4], [45, 1.15], [60, 1.05], [90, 1]];
   function oval(deg) { if (deg <= 20) return 1.8; if (deg >= 89.5) return 1; let i = 1; while (OVAL[i][0] < deg) i++; const [a, p] = OVAL[i - 1], [b, q] = OVAL[i]; return p + (q - p) * (deg - a) / (b - a); }
-  // 從坑心往 (x, z) 方向看,坑緣離平均半徑的倍數;d 帶有 asp(長寬比)與 dir(飛行方向的單位向量)
+  // 從坑心往 (x, z) 方向看,坑緣離平均半徑的倍數;d 帶有 asp(長寬比)、dir(飛行方向的單位向量),落在山坡上時另有 axis(坑的長軸)與 lean(噴出物偏向長軸的程度)
   function rimAt(d, x, z) {
-    if (!(d.asp > 1)) return 1; const l = Math.hypot(x, z) || 1, u = (x * d.dir[0] + z * d.dir[1]) / l, v = (x * d.dir[1] - z * d.dir[0]) / l; return 1 / Math.hypot(u / Math.sqrt(d.asp), v * Math.sqrt(d.asp));
+    if (!(d.asp > 1)) return 1; const [p, q] = d.axis || d.dir, l = Math.hypot(x, z) || 1, u = (x * p + z * q) / l, v = (x * q - z * p) / l; return 1 / Math.hypot(u / Math.sqrt(d.asp), v * Math.sqrt(d.asp));
   }
   // 噴出物往前方飛得遠,往來向飛得近
-  const lobe = (d, x, z) => 1 + (d.skew || 0) * (x * d.dir[0] + z * d.dir[1]) / (Math.hypot(x, z) || 1);
+  const lobe = (d, x, z) => { const [p, q] = d.axis || d.dir; return 1 + (d.lean ?? d.skew ?? 0) * (x * p + z * q) / (Math.hypot(x, z) || 1); };
 
   // 一塊(或整根)打進地面的坑
   function dent({ m, v, ang, area }, ground, RHO) {
@@ -764,12 +813,41 @@ const Physics = (() => {
     const Eair = E * eta, r1 = radiusFor(6.9e3, Eair), one = r1 / Math.cbrt(E);
     if (ps) for (const p of ps) { p.E = .5 * p.m * p.v * p.v; const q = dent(p, ground, f.rho); p.rim = q.rim; p.depth = q.depth; p.r1 = one * Math.cbrt(p.E); }
     return {
-      E, tnt: E / TNT, tnt1: ps ? ps[0].E / TNT : E / TNT, Eair, n: f.n, pieces: ps, m: ps ? ps.reduce((s, p) => s + p.m, 0) : f.m, v: main.v, deg, asp: ground === 'water' ? 1 : oval(deg), skew: deg >= 89.5 ? 0 : .95 * Math.cos(main.ang), dir: [1, 0], rim, depth, pen,
-      r20: radiusFor(138e3, Eair), r5: radiusFor(34.5e3, Eair), r1, r10: radiusFor(69e3, Eair), r100: radiusFor(690e3, Eair), fell: felling(Eair),
+      ground, rho: f.rho, main: { m: main.m, v: main.v, ang: main.ang, area: main.area }, E, tnt: E / TNT, tnt1: ps ? ps[0].E / TNT : E / TNT, Eair, n: f.n, pieces: ps, m: ps ? ps.reduce((s, p) => s + p.m, 0) : f.m, v: main.v, deg, asp: ground === 'water' ? 1 : oval(deg), skew: deg >= 89.5 ? 0 : .95 * Math.cos(main.ang), dir: [1, 0], rim, depth, pen,
+      r20: radiusFor(138e3, Eair), r5: radiusFor(34.5e3, Eair), r1, r2: radiusFor(13.8e3, Eair), r10: radiusFor(69e3, Eair), r100: radiusFor(690e3, Eair), fell: felling(Eair),
       ejecta: Math.cbrt((2 * R) ** 4 / (112 * .01)),
       mag: .67 * Math.log10(E) - 5.87
     };
   }
+  // ---------- 地形對撞擊坑的影響 ----------
+  // 以落點四周的高度配出一個斜面。r:取樣半徑;高程資料抹平過約 20 公尺,所以至少取 20。傳回東向與南向的坡度、坡度大小,以及斜面中心比落點高多少
+  function plane(H, x, z, r) {
+    r = Math.max(20, r); let sx = 0, sz = 0, mid = 0; const n = 12; for (let i = 0; i < n; i++) { const c = Math.cos(i / n * 2 * Math.PI), s = Math.sin(i / n * 2 * Math.PI), h = H(x + c * r, z + s * r); sx += 2 * h * c / (n * r); sz += 2 * h * s / (n * r); mid += h / n; }
+    // 坡度約 3 度以下當作平地
+    const t = Math.hypot(sx, sz), k = clamp1((t - .05) / .05); return { sx: sx * k, sz: sz * k, tan: t * k, raw: t, mid: mid - H(x, z) };
+  }
+  // 山坡上的坑:入射角改以坡面計算,再依斜坡沙坑實驗 (Takizawa、Katsuragi 2019) 修正,坡度 θ 使坑長 ÷ 坑寬乘上 cos⁻³θ、深度乘上 cos^(10 sin φ) θ
+  // 那是鬆散沙子的結果,有黏結力的地面不易崩落,指數依 LOOSE 打折(假設值)
+  const LOOSE = { soil: 1, soft: .5, hard: .25 };
+  function onSlope(p, dir, g, ground, RHO) {
+    const n = Math.hypot(1, g.tan), c = Math.cos(p.ang), into = (Math.sin(p.ang) + c * (dir[0] * g.sx + dir[1] * g.sz)) / n, phi = Math.asin(Math.min(1, Math.max(.17, into))), k = LOOSE[ground], cos = 1 / n, long = Math.min(2, cos ** (-3 * k));
+    const q = dent({ ...p, ang: phi }, ground, RHO); q.R *= Math.sqrt(long); q.rim *= Math.sqrt(long); q.depth *= Math.max(.25, cos ** (10 * k * Math.sin(phi))); return { ...q, phi, long };
+  }
+  // H(x, z):離落點 (x, z) 公尺處的地面高度。先呼叫這個,再呼叫 strew
+  function perch(hit, H) {
+    if (hit.ground === 'water') return; const [dx, dz] = hit.dir, g = plane(H, 0, 0, hit.rim * 1.2); hit.bed = g;
+    if (g.tan) {
+      const q = onSlope(hit.main, hit.dir, g, hit.ground, hit.rho), c = Math.cos(hit.main.ang), n = Math.hypot(1, g.tan), into = (Math.sin(hit.main.ang) + c * (dx * g.sx + dz * g.sz)) / n;
+      // 貼著坡面的行進方向:飛行方向扣掉垂直坡面的分量
+      let tx = c * dx - into * g.sx / n, tz = c * dz - into * g.sz / n; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; const ux = -g.sx / g.tan, uz = -g.sz / g.tan;
+      // 斜著撞的拉長沿行進方向,往下崩落的拉長沿下坡方向;兩個橢圓以倍角向量相加
+      const a = oval(q.phi * 180 / Math.PI) - 1, b = q.long - 1, X = a * (tx * tx - tz * tz) + b * (ux * ux - uz * uz), Y = 2 * (a * tx * tz + b * ux * uz), half = Math.atan2(Y, X) / 2; let ax = Math.cos(half), az = Math.sin(half);
+      const p1 = .95 * Math.cos(q.phi), p2 = Math.min(.8, 1.2 * g.tan), lx = p1 * tx + p2 * ux, lz = p1 * tz + p2 * uz; if (ax * lx + az * lz < 0) { ax = -ax; az = -az; }
+      Object.assign(hit, { flat: { rim: hit.rim, depth: hit.depth }, rim: q.rim, depth: q.depth, pen: q.pen, phi: q.phi * 180 / Math.PI, asp: 1 + Math.hypot(X, Y), axis: [ax, az], lean: Math.min(.95, Math.max(0, ax * lx + az * lz)), ejecta: Math.cbrt((2 * q.R) ** 4 / (112 * .01)) });
+    }
+    for (const p of hit.pieces || []) { const x = p.al * dx - p.cr * dz, z = p.al * dz + p.cr * dx, s = plane(H, x, z, p.rim * 1.2); if (!s.tan) continue; const q = onSlope(p, hit.dir, s, hit.ground, hit.rho); p.rim = q.rim; p.depth = q.depth; }
+  }
+
   // ---------- 地形對震波的影響 ----------
   // 1 千噸的過壓反查距離
   const back1kt = (() => { const n = 480, t = Array.from({ length: n }, (_, i) => Math.log(over1kt(Math.exp(i / (n - 1) * 11.5)))); return p => { const q = Math.log(p); let a = 0, b = n - 1; while (b - a > 1) { const c = a + b >> 1; t[c] > q ? a = c : b = c; } return Math.exp((a + (t[a] - q) / (t[a] - t[b])) / (n - 1) * 11.5); }; })();
@@ -809,26 +887,34 @@ const Physics = (() => {
     Object.assign(hit, { relief: true, shake: hit.tnt, field: { N, H, D, A, cell }, at, home: (x, z, w) => { const [d, a] = at(x, z), r = Math.hypot(x, z) || 1; return [d * (Math.max(0, r - w) + r) / 2 / r, a, 0]; }, span: Math.max(hit.r1, hit.rim * 2.2), eq: [hit.r20, hit.r5, hit.r1].map(l => Math.sqrt(size(l) / Math.PI)) });
   }
   // 把每塊碎片放到地圖上(x 向東、z 向南),再合併成一張災害圖
-  // 震波的比例距離為 r / E^(1/3)。多塊同時爆時取 (Σ E / r³) 的 -1/3 次方:離一塊很近時由那塊決定,遠處等於全部能量集中一處
-  // 圖上每格存相當距離 D(換算成全部能量集中一處時的距離,可直接和 r20、r5、r1 比)與震波最早到達的時間 A(公尺,以畫面上的波速換算)
+  // 震波的比例距離為 r / E^(1/3)。幾道震波同時到達時取 (Σ E / r³) 的 -1/3 次方:離一塊很近時由那塊決定,遠處等於全部能量集中一處
+  // 碎片先後落地,震波也先後到達。每一處以最強的那道為準,其他震波要在正壓還沒結束前到達才疊加上去,差得越久疊得越少
+  // 圖上每格存相當距離 D(換算成全部能量集中一處時的距離,可直接和 r20、r5、r1 比)與最強的震波到達的時間 A(公尺,以畫面上的波速換算)
   // ground(x, z):地面高度,有給就計入地形的影響
+  // 正壓持續的秒數:Kinney、Graham 曲線在中遠距離約為 4.2 毫秒 × 當量(公斤)的立方根
+  const push = Eair => .0042 * Math.cbrt(Eair / TNT * 1000), overlap = (t1, d1, t2, d2) => clamp1(1 - Math.abs(t1 - t2) / (t1 < t2 ? d1 : d2));
+  // 一群碎片裡,正壓時間內接連落地的那一批最多有多少能量。傳回 [能量, 落地時間]
+  function salvo(list, eta) {
+    const q = list.slice().sort((a, b) => a.late - b.late); let best = [0, 0], E = 0, j = 0;
+    for (let i = 0; i < q.length; i++) { E += q[i].E; while (j < i && q[i].late - q[j].late > push(E * eta)) E -= q[j++].E; if (E > best[0]) best = [E, (q[i].late + q[j].late) / 2]; } return best;
+  }
   function strew(hit, ground) {
-    const ps = hit.pieces; if (!ps) return ground && drape(hit, ground); const [dx, dz] = hit.dir, cb = Math.cbrt(hit.E); let cx = 0, cz = 0;
+    const ps = hit.pieces; if (!ps) return ground && drape(hit, ground); const [dx, dz] = hit.dir, cb = Math.cbrt(hit.E), eta = hit.Eair / hit.E, together = salvo(ps, eta)[0]; let cx = 0, cz = 0;
     for (const p of ps) { p.x = p.al * dx - p.cr * dz; p.z = p.al * dz + p.cr * dx; cx += p.x * p.E / hit.E; cz += p.z * p.E / hit.E; p.far = Math.hypot(p.x, p.z); }
-    const reach = ps.map(p => p.far + Math.max(p.r1, 3 * p.rim)).sort((a, b) => a - b), whole = Math.hypot(cx, cz) + hit.r1, most = reach[Math.floor((ps.length - 1) * .93)], N = 256;
+    const reach = ps.map(p => p.far + Math.max(p.r1, 3 * p.rim)).sort((a, b) => a - b), whole = Math.hypot(cx, cz) + hit.r1 * Math.cbrt(together / hit.E), most = reach[Math.floor((ps.length - 1) * .93)], N = 256;
     // 能量夠集中時,遠處的震波會合併,範圍比單塊大
     // 散得太遠時,現場畫面只取最重一塊的周圍,完整的分布看碎片落點圖
-    joint = most < 1.5 * hit.r1 ? Math.max(most, whole) : most, span = Math.max(ps[0].r1, hit.rim * 2.2, Math.min(joint, Math.max(8 * ps[0].r1, 260))), H = Math.max(whole, reach[reach.length - 1], span * 1.3) * 1.05, cell = 2 * H / N, wave = span * .46;
+    joint = most < 1.5 * hit.r1 ? Math.max(most, whole) : most, span = Math.max(ps[0].r1, hit.rim * 2.2, Math.min(joint, Math.max(8 * ps[0].r1, 260))), H = Math.max(Math.hypot(cx, cz) + hit.r1, reach[reach.length - 1], span * 1.3) * 1.05, cell = 2 * H / N, wave = span * .46;
     // 落地先後照實際順序,時間壓縮在 3.4 秒內
     const lag = ps.map(p => p.late).sort((a, b) => a - b)[ps.length >> 1] + .3; for (const p of ps) { p.wait = 3.4 * p.late / (p.late + lag); }
     const base = Math.min(...ps.map(p => p.wait)); for (const p of ps) p.wait -= base;
-    // 最重的幾十塊逐塊算,其餘先併成一團一團,再補上近處
-    const TOP = 48, G = 8, heap = new Map(); for (const p of ps.slice(TOP)) { const k = Math.floor((p.x / H + 1) / 2 * G) * 99 + Math.floor((p.z / H + 1) / 2 * G), o = heap.get(k) || { x: 0, z: 0, E: 0, wait: 9 }; o.x += p.x * p.E; o.z += p.z * p.E; o.E += p.E; o.wait = Math.min(o.wait, p.wait); heap.set(k, o); }
-    const eta = hit.Eair / hit.E;
+    // 最重的幾十塊逐塊算,其餘先併成一團一團,再補上近處。一團之中只算差不多同時落地的那一批
+    const TOP = 48, G = 8, heap = new Map(); for (const p of ps.slice(TOP)) { const k = Math.floor((p.x / H + 1) / 2 * G) * 99 + Math.floor((p.z / H + 1) / 2 * G), o = heap.get(k) || { x: 0, z: 0, all: 0, wait: 9, list: [] }; o.x += p.x * p.E; o.z += p.z * p.E; o.all += p.E; o.wait = Math.min(o.wait, p.wait); o.list.push(p); heap.set(k, o); }
     // 夠集中時當成一次爆炸來算地形的影響,否則最重的幾塊各算各的
     const one = ground && most < 1.5 * hit.r1 ? relief(ground, 0, 0, hit.Eair) : null, each = new Map(); if (ground && !one) for (const p of ps.slice(0, 8)) each.set(p, relief(ground, p.x, p.z, p.E * eta)); hit.relief = !!(one ? one.most > .08 : [...each.values()].some(f => f.most > .08));
-    const src = [...ps.slice(0, TOP), ...[...heap.values()].map(o => ({ x: o.x / o.E, z: o.z / o.E, E: o.E, wait: o.wait, soft: H / G * .6 }))], sum = new Float32Array(N * N), D = new Float32Array(N * N), A = new Float32Array(N * N).fill(1e9);
-    const put = (p, i0, i1, j0, j1) => { const soft = Math.max(p.soft || 0, cell * .45) ** 2, w = p.wait * wave, f = hit.relief && (one || each.get(p)); for (let j = j0; j < j1; j++) { const z = (j + .5) * cell - H - p.z; for (let i = i0; i < i1; i++) { const x = (i + .5) * cell - H - p.x, q = x * x + z * z, r = Math.sqrt(q), o = j * N + i, s = Math.max(q, soft); const g = f ? f(x + p.x, z + p.z)[0] : 1; sum[o] += p.E * g * g * g / (s * Math.sqrt(s)); if (r + w < A[o]) A[o] = r + w; } } };
+    const src = [...ps.slice(0, TOP), ...[...heap.values()].map(o => { const [E, late] = salvo(o.list, eta); return { x: o.x / o.all, z: o.z / o.all, E, all: o.all, late, wait: o.wait, soft: H / G * .6 }; })], sum = new Float32Array(N * N), once = new Float32Array(N * N), peak = new Float32Array(N * N), when = new Float32Array(N * N), last = new Float32Array(N * N), D = new Float32Array(N * N), A = new Float32Array(N * N).fill(1e9);
+    const put = (p, i0, i1, j0, j1) => { const soft = Math.max(p.soft || 0, cell * .45) ** 2, w = p.wait * wave, dur = push(p.E * eta), more = (p.all || p.E) / p.E, f = hit.relief && (one || each.get(p)); for (let j = j0; j < j1; j++) { const z = (j + .5) * cell - H - p.z; for (let i = i0; i < i1; i++) { const x = (i + .5) * cell - H - p.x, q = x * x + z * z, r = Math.sqrt(q), o = j * N + i, s = Math.max(q, soft); const g = f ? f(x + p.x, z + p.z)[0] : 1; const e = p.E * g * g * g / (s * Math.sqrt(s)), t = p.late + r / 340, k = peak[o] ? overlap(t, dur, when[o], last[o]) : 0; once[o] += e * more;
+      if (e > peak[o]) { sum[o] = e + k * sum[o]; peak[o] = e; when[o] = t; last[o] = dur; A[o] = r + w; } else sum[o] += k * e; } } };
     for (const p of src) put(p, 0, N, 0, N);
     for (const p of ps.slice(TOP)) { const i = Math.floor((p.x + H) / cell), j = Math.floor((p.z + H) / cell), k = Math.min(20, Math.ceil(p.r1 * 1.4 / cell)); put(p, Math.max(0, i - k), Math.min(N, i + k + 1), Math.max(0, j - k), Math.min(N, j + k + 1)); }
     for (let o = 0; o < sum.length; o++) D[o] = cb / Math.cbrt(sum[o]);
@@ -837,11 +923,12 @@ const Physics = (() => {
     const near = ps.slice(0, 400), at = (x, z) => { const r = Math.hypot(x, z); return [read(D, x, z, r), read(A, x, z, r)]; };
     const home = (x, z, w) => { let [d, a] = at(x, z), hits = 0; for (const p of near) { const r = Math.hypot(x - p.x, z - p.z); if (r < w) hits++; if (r < p.r1 + w) d = Math.min(d, (Math.max(0, r - w) + r) / 2 * cb / Math.cbrt(p.E) / (hit.relief ? (one || each.get(p))?.(x, z)[0] ?? 1 : 1)); } return [d, a, hits]; };
     // 三種程度各自的總面積。格子分不出來的小範圍,把每塊的圓加起來並扣掉重疊
-    const size = lv => { const part = ps[0].r1 * lv / hit.r1; let c = 0; for (const d of D) if (d < lv) c++; c *= cell * cell; if (part > 3 * cell) return c; const all = ps.reduce((s, p) => s + Math.PI * (p.r1 * lv / hit.r1) ** 2, 0), room = Math.PI * Math.max(most, ps[0].r1) ** 2; return Math.max(c, room * (1 - Math.exp(-all / room))); };
-    // 夠集中時,地面的反應以全部能量計算,否則只看最重的一塊
-    Object.assign(hit, { shake: most < hit.r1 ? hit.tnt : hit.tnt1, field, at, home, span, eq: [hit.r20, hit.r5, hit.r1].map(l => Math.sqrt(size(l) / Math.PI)) });
+    const size = (lv, F = D) => { const part = ps[0].r1 * lv / hit.r1; let c = 0; for (const d of F) if (d < lv) c++; c *= cell * cell; if (part > 3 * cell) return c; const all = ps.reduce((s, p) => s + Math.PI * (p.r1 * lv / hit.r1) ** 2, 0), room = Math.PI * Math.max(most, ps[0].r1) ** 2; return Math.max(c, room * (1 - Math.exp(-all / room))); };
+    const same = size(hit.r1, once.map(v => cb / Math.cbrt(v)));
+    // 夠集中時,地面的反應以差不多同時落地的能量計算,否則只看最重的一塊
+    Object.assign(hit, { stagger: size(hit.r1) / same - 1, shake: most < hit.r1 ? Math.max(hit.tnt1, together / TNT) : hit.tnt1, field, at, home, span, eq: [hit.r20, hit.r5, hit.r1].map(l => Math.sqrt(size(l) / Math.PI)) });
   }
-  return { RE, TNT, SHAPES, GROUND, METALS, body, fall, impact, strew, sidespeed, rimAt, lobe, density, sound, overpressure };
+  return { RE, TNT, SHAPES, GROUND, METALS, body, fall, impact, perch, strew, sidespeed, rimAt, lobe, density, sound, overpressure };
 })();
 if (typeof module !== 'undefined') module.exports = Physics;
 
@@ -1273,7 +1360,13 @@ const RealMap = (() => {
     if (dam && !lake) for (let i = 0; i < GRID * GRID; i++) if (dam.seen[i]) seaNear[i * 4 + 3] = 255;
     return { dam, bridges: X < 1500 ? Works.bridges(bridgeLines(tb), hill ? hill.H : () => 0, (x, z) => mask(x, z, 0) > 90) : null, lat, lon, X, tiles: [ti, to], near, far, inner, outer, b, B, trees, props: X < 1100 ? street(roadLines(tb), Math.min(B, 2.2 * X)) : null, mask, hill, sea, lake, water: w > 200, river: w > 90 && w <= 200, toXZ: F.toXZ };
   }
-  return { load, photo, decode, frame, scope, drawScope, extrude, street };
+  // 半徑 half 公尺內的高度,含海底;沒有抹平。給湧浪用,傳回 (x, z) → 公尺,沒有資料的地方為 NaN
+  async function seabed(lat, lon, half) {
+    const F = frame(lat, lon), z = clamp(Math.round(Math.log2(F.size(0) * 1.6 / (2 * half))), 0, 12), list = F.cover(z, half), data = await Promise.all(list.map(t => demTile(z, t.x, t.y))); if (!data.some(Boolean)) return null;
+    const at = new Map(list.map((t, i) => [t.x + ',' + t.y, data[i]])), o = list[0], px = o.w / 256;
+    return (x, z2) => { const u = (x - o.ox) / px, v = (z2 - o.oz) / px, i = Math.floor(u / 256), j = Math.floor(v / 256), d = at.get((o.x + i) + ',' + (o.y + j)); if (!d) return NaN; const c = (clamp(Math.floor(v) - j * 256, 0, 255) * 256 + clamp(Math.floor(u) - i * 256, 0, 255)) * 4; return d[c] * 256 + d[c + 1] + d[c + 2] / 256 - 32768; };
+  }
+  return { seabed, load, photo, decode, frame, scope, drawScope, extrude, street };
 })();
 
 </script>
@@ -1284,18 +1377,18 @@ const Nature = (() => {
   const N = 512;
 
   // ---------- 走山 ----------
-  // 從陡坡挑出崩塌的起點,沿最陡的方向往下流。o:{ X 場景 100 單位的公尺數, rim, r1, wet(x, z) 是否為水面, snowy(x, z) 是否積雪 }
+  // 從陡坡挑出崩塌的起點,沿最陡的方向往下流。o:{ X 場景 100 單位的公尺數, rim, r1, wet(x, z) 是否為水面, snowy(x, z) 是否積雪, rain 雨勢 0–1:下雨時較緩的坡也會崩 }
   // 傳回 { data 每格 [高度變化, 範圍, 滑到的秒數(雪崩另加 100), 離中線的距離], half, list 每道崩塌的路線 }
   function slides(hill, o) {
-    const { X, rim, r1 } = o, half = 2.2 * X, cell = 2 * half / N, S = 100 / X, step = Math.max(10, X * .02), H = hill.H; if (half > hill.R) return null;
+    const { X, rim, r1, rain = 0 } = o, half = 2.2 * X, cell = 2 * half / N, S = 100 / X, step = Math.max(10, X * .02), H = hill.H; if (half > hill.R) return null;
     let q = 90210; const rnd = () => (q = q * 16807 % 2147483647) / 2147483647, grad = (x, z) => [(H(x + step, z) - H(x - step, z)) / (2 * step), (H(x, z + step) - H(x, z - step)) / (2 * step)];
     const seeds = []; for (let i = 0; i < 2600; i++) {
       const a = rnd() * Math.PI * 2, r = rim * 1.3 + (Math.min(1.25 * r1, half * .8) - rim * 1.3) * Math.sqrt(rnd()), x = r * Math.cos(a), z = r * Math.sin(a), tan = Math.hypot(...grad(x, z));
-      const push = 1.35 - .85 * r / r1; const snow = r > rim * 3 && o.snowy(x, z); if (tan > (snow ? .36 : .42) && !o.wet(x, z)) seeds.push({ x, z, r, push, snow, w: Math.min(tan, 1.2) * push * (.75 + .5 * rnd()) });
+      const push = (1.35 - .85 * r / r1) * (1 + .25 * rain); const snow = r > rim * 3 && o.snowy(x, z); if (tan > (snow ? .36 : .42 - .07 * rain) && !o.wet(x, z)) seeds.push({ x, z, r, push, snow, w: Math.min(tan, 1.2) * push * (.75 + .5 * rnd()) });
     }
     seeds.sort((a, b) => b.w - a.w); const list = [], many = [0, 0], data = new Float32Array(N * N * 4);
     for (const p of seeds) {
-      if (many[+p.snow] >= 14) continue; if (list.some(l => l.pts.some(c => Math.hypot(c[0] - p.x, c[1] - p.z) < l.w * 1.5 + X * .05))) continue;
+      if (many[+p.snow] >= 14 + 6 * rain) continue; if (list.some(l => l.pts.some(c => Math.hypot(c[0] - p.x, c[1] - p.z) < l.w * 1.5 + X * .05))) continue;
       const max = X * (.3 + .55 * p.push * rnd()) * (p.snow ? 1.25 : 1), ds = Math.max(cell, max / 90), pts = [];
       // 先往上找到崩崖,再往下一路滑到緩坡
       let x = p.x, z = p.z; for (let s = 0; s < max * .3; s += ds) { const [gx, gz] = grad(x, z), g = Math.hypot(gx, gz); if (g < .3 || o.wet(x, z)) break; pts.unshift([x, z]); x += gx / g * ds; z += gz / g * ds; }
@@ -1375,6 +1468,26 @@ const Nature = (() => {
     return { cv, half, boils };
   }
 
+  // ---------- 火災延燒 ----------
+  // 從起火點往四周逐格推進,算出每一處幾分鐘後燒到。o:{ half 涵蓋的半寬, homes, seeds [[x, z]], wood(x, z)、grass(x, z)、water(x, z) 是否為該地類, wx 天氣, wind 風向 }
+  // 樹林與草地順風的速度取風速的 10%(Cruz、Alexander 2019,乾燥時的經驗法則),再依溼度、雨勢與積雪減慢。房屋裡的東西多半不受雨淋,所以街區只稍微變慢
+  // 街區無風時每小時 40 公尺,每多 1 公尺/秒的風順向快 35%,是假設值
+  const FN = 161;
+  function burn({ half, homes, seeds, wood, grass, water, wx, wind }) {
+    const cell = 2 * half / FN, kind = new Uint8Array(FN * FN), when = new Float32Array(FN * FN).fill(1e5), P = i => (i + .5) * cell - half, I = x => Math.floor((x + half) / cell), at = (x, z) => { const i = I(x), j = I(z); return i < 0 || j < 0 || i >= FN || j >= FN ? -1 : j * FN + i; };
+    const damp = clamp(1.3 - .0125 * wx.rh, .05, 1) * (1 - .9 * wx.wet) * (1 - .9 * wx.white), U = wx.wind, wild = Math.max(2, 360 * U * .6 * damp), base = Math.max(1.5, 40 * damp), town = 40 * (1 - .3 * wx.wet) * (1 - .15 * wx.white);
+    // 每種地類的 [順風, 側風, 逆風] 速度(公尺/小時):0 空地(靠飛火跨過)、1 樹林、2 草地、3 房屋、4 水面
+    const V = [[town * (.2 + .07 * U), town * .12, town * .08], [base + wild, base + wild * .3, base], [(base + wild) * 1.6, base + wild * .4, base], [town * (1 + .35 * U), town * (1 + .1 * U), town * .8], null];
+    for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) { const x = P(i), z = P(j); kind[j * FN + i] = water(x, z) ? 4 : wood(x, z) ? 1 : grass(x, z) ? 2 : 0; }
+    for (const h of homes) { const r = h[4] + 6, a = I(h[0] - r), b = I(h[0] + r), c = I(h[1] - r), d = I(h[1] + r); for (let j = Math.max(0, c); j <= Math.min(FN - 1, d); j++) for (let i = Math.max(0, a); i <= Math.min(FN - 1, b); i++) if (kind[j * FN + i] !== 4) kind[j * FN + i] = 3; }
+    // 時間以 2 分鐘為一階分桶,由先到後
+    const B = Array.from({ length: 260 }, () => []), put = (t, o) => { const k = Math.floor(t / 2); if (k < B.length) B[k].push(o); }; for (const [x, z] of seeds) { const o = at(x, z); if (o >= 0) { when[o] = 0; put(0, o); } }
+    for (const q of B) for (let n = 0; n < q.length; n++) { const o = q[n], i = o % FN, j = o / FN | 0, t = when[o]; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { if (!x && !y || Math.abs(x) + Math.abs(y) === 4 || (!x || !y) && Math.abs(x + y) === 2) continue; const a = i + x, b = j + y; if (a < 0 || b < 0 || a >= FN || b >= FN) continue; const e = b * FN + a, v = V[kind[e]]; if (!v) continue; const l = Math.hypot(x, y), c = (x * wind.x + y * wind.z) / l, s = Math.sqrt(Math.max(0, 1 - c * c)), u = 1 / Math.hypot(c / (c > 0 ? v[0] : v[2]), s / v[1]), m = t + l * cell / u * 60; if (m < when[e] - .01) { when[e] = m; put(m, e); } } }
+    const time = (x, z) => { const o = at(x, z); return o < 0 ? 1e5 : when[o]; }; let area = 0; for (let o = 0; o < FN * FN; o++) if (kind[o] === 1 && when[o] < 360) area++; return { time, wood: area * cell * cell };
+  }
+  // 屋內起火:2 psi 以上會因瓦斯、電線與翻倒的火源起火,約每 1.5 萬平方公尺樓地板一處(假設值)
+  const lights = (homes, hit) => homes.filter((h, i) => { if (h[2] < hit.rim) return false; const D = hit.home ? hit.home(h[0], h[1], h[4])[0] : h[2]; return D < hit.r2 && ((Math.sin(i * 127.1 + 31.7) * 43758.5453) % 1 + 1) % 1 < 4 * h[4] * h[4] * Math.max(1, h[3] / 3.3) / 15000; }).map(h => [h[0], h[1]]);
+
   // ---------- 湖泊 ----------
   // 從落點找出相連的湖面。sea:[近, 遠] 的水面圖,近圖的藍色為離岸距離(每 4 代表一格)
   function flood(px, only, c = N / 2 * N + N / 2) {
@@ -1408,7 +1521,7 @@ const Nature = (() => {
     for (let i = -k; i < k; i++) for (let j = -k; j < k; j++) { const x = (i + .5) * c, z = (j + .5) * c; if (m.mask(x, z, 1) < 200) continue; all++; const D = hit.at ? hit.at(x, z)[0] : Math.hypot(x, z), q = kind(x, z) * 2; n += 1 - clamp((D - f[q]) / (f[q + 1] - f[q])); }
     return all ? n * c * c : null;
   }
-  return { felled, flood, slides, basin, drain, steam, snowline, shaken, soaked, crust };
+  return { burn, lights, felled, flood, slides, basin, drain, steam, snowline, shaken, soaked, crust };
 })();
 
 </script>
@@ -1538,17 +1651,82 @@ const Works = (() => {
 
 </script>
 <script>
+// 海上與湖上落點的湧浪:從水面空腔推出的浪往四周傳,遇到淺水變慢、遇到岬角繞行,算出各段海岸何時受到多高的浪。長度單位都是公尺,座標以落點為原點(x 向東、z 向南)
+const Swell = (() => {
+  const G = 9.81, N = 201, C = N >> 1, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  // 浪源:振幅取 Wünnemann 等人 (2010) 的坑緣波,週期取爆炸水波的 T = 2π √(空腔半徑 ÷ g)。depth:落點水深
+  function source(hit, depth) {
+    const R = hit.rim / 1.3, L = Math.cbrt(6 * hit.main.m / hit.rho / Math.PI), h = Math.max(1, depth), T = 2 * Math.PI * Math.sqrt(R / G);
+    const A = Math.min(.14 * R, h), q = Math.min(1.2, .5 + 2 * Math.exp(-1.75 * L / h)); return { R, h, T, A, q, L0: G * T * T / 2 / Math.PI, at: r => A * (R / Math.max(r, R)) ** q };
+  }
+  // 浪高低於 5 公分的地方不看;最遠 300 公里
+  const reach = s => clamp(s.R * (s.A / .05) ** (1 / s.q), 6 * s.R, 3e5);
+  // 週期 T 的波在水深 h 的 [波數, 群速]
+  function speed(T, h) {
+    const w = 2 * Math.PI / T; let k = w * w / G / Math.sqrt(Math.tanh(w * w * h / G)); for (let i = 0; i < 4; i++) { const t = Math.tanh(k * h), f = G * k * t - w * w; k -= f / (G * t + G * k * h * (1 - t * t)); }
+    const x = 2 * k * h; return [k, w / k * .5 * (1 + (x > 30 ? 0 : x / Math.sinh(x)))];
+  }
+  // 往外走的 16 個方向
+  const STEP = []; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.max(Math.abs(i), Math.abs(j)) === 1 || Math.abs(i * j) === 2) STEP.push([i, j, Math.hypot(i, j)]);
+  // ground(x, z):高度,水面為 0、海底為負,NaN 為沒有資料。依到達時間由先到後逐格往外推
+  function spread(s, half, ground) {
+    const cell = 2 * half / N, h = new Float32Array(N * N), when = new Float32Array(N * N).fill(Infinity), way = new Float32Array(N * N), keep = new Float32Array(N * N).fill(1), amp = new Float32Array(N * N), done = new Uint8Array(N * N), P = i => (i - C) * cell;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) h[j * N + i] = ground(P(i), P(j)); const o0 = C * N + C; if (!(h[o0] < 0)) h[o0] = -s.h;
+    const table = new Map(), fast = d => { const k = Math.round(Math.log(Math.max(d, 1)) * 12); let v = table.get(k); if (!v) table.set(k, v = speed(s.T, Math.exp(k / 12))); return v; }, c0 = fast(s.h)[1], wave = 2 * Math.PI / fast(s.h)[0];
+    // 依時間排序的堆積
+    const H = [], up = (t, o) => { let i = H.length; H.push([t, o]); while (i) { const p = (i - 1) >> 1; if (H[p][0] <= t) break; H[i] = H[p]; i = p; } H[i] = [t, o]; }, pop = () => { const a = H[0], b = H.pop(); if (H.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= H.length) break; if (c + 1 < H.length && H[c + 1][0] < H[c][0]) c++; if (H[c][0] >= b[0]) break; H[i] = H[c]; i = c; } H[i] = b; } return a; };
+    when[o0] = 0; up(0, o0); const shores = [];
+    while (H.length) {
+      const [t, o] = pop(); if (done[o]) continue; done[o] = 1; const i = o % N, j = o / N | 0, d = -h[o], c = fast(d)[1], straight = Math.hypot(P(i), P(j));
+      // 繞過岬角與島嶼的路越遠,浪越弱(隔音牆的繞射公式,最多 20 分貝);太淺的地方浪會先碎掉,振幅最多約水深的 0.39 倍
+      const extra = Math.max(0, way[o] - 1.04 * straight - cell), dim = 10 ** (-Math.min(20, 10 * Math.log10(1 + 20 * extra / wave)) / 20); let a = s.at(way[o]) * Math.sqrt(c0 / c) * keep[o] * dim; const top = .39 * Math.max(d, 3); if (a > top) { keep[o] *= top / a; a = top; } amp[o] = a;
+      let dry = 0, rise = 0; for (const [x, y, l] of STEP) {
+        const p = i + x, q = j + y; if (p < 0 || q < 0 || p >= N || q >= N) continue; const e = q * N + p; if (!(h[e] < 0)) { if (h[e] >= 0 && l < 1.5) { dry++; rise = Math.max(rise, h[e]); } continue; } if (done[e]) continue;
+        // 一次跨兩格時,中間的格子也要是水
+        if (l > 2) { const m1 = (j + Math.trunc(y / 2)) * N + i + Math.trunc(x / 2), m2 = (j + Math.sign(y)) * N + i + Math.sign(x); if (!(h[m1] < 0 && h[m2] < 0)) continue; }
+        const n = t + l * cell * 2 / (c + fast(-h[e])[1]); if (n < when[e]) { when[e] = n; way[e] = way[o] + l * cell; keep[e] = keep[o]; up(n, e); }
+      }
+      if (dry) {
+        // 溯上高度:Hunt 公式 坡度 × √(波高 × 深水波長),至少等於振幅,最多三倍波高。坡度由岸邊兩格推估
+        const slope = clamp((Math.min(rise, 60) + Math.min(d, 60)) / (1.5 * cell), .02, .3), run = Math.max(a, Math.min(slope * Math.sqrt(2 * a * s.L0), 6 * a)); shores.push({ x: P(i), z: P(j), r: straight, a, run, t });
+      }
+    }
+    shores.sort((a, b) => a.t - b.t); return { s, half, cell, h, when, amp, shores, first: shores[0] || null, worst: shores.reduce((m, q) => !m || q.run > m.run ? q : m, null), wide: shores.filter(q => q.run > .5).length * cell };
+  }
+  // 畫成傳播圖。min:撞擊後幾分鐘,畫出那時的波前;put(文字, x, y, 對齊) 寫字
+  const SEA = [[214, 226, 232], [142, 182, 204], [72, 128, 164], [22, 70, 110]], hue = a => { const k = clamp((Math.log10(Math.max(a, .01)) + 1.3) / 3.3) * 2.999, i = Math.floor(k), f = k - i; return SEA[i].map((v, c) => v + (SEA[i + 1][c] - v) * f); };
+  const DOT = [[5, '#8a1a0b'], [1, '#d9301a'], [.2, '#e58a4e']];
+  function draw(cv, w, { min, len, time, north }) {
+    const W = cv.clientWidth, Hh = cv.clientHeight, dpr = Math.min(2, devicePixelRatio); if (!W) return; cv.width = W * dpr; cv.height = Hh * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
+    const im = document.createElement('canvas'); im.width = im.height = N; const q = im.getContext('2d'), d = q.createImageData(N, N); for (let o = 0; o < N * N; o++) { const c = w.h[o] < 0 ? w.when[o] < 1e9 ? hue(w.amp[o]) : [201, 204, 203] : Number.isNaN(w.h[o]) ? [201, 204, 203] : [176, 169, 148]; d.data.set([...c, 255], o * 4); } q.putImageData(d, 0, 0);
+    // 左右填滿,上下超出的裁掉
+    const k = W / (2 * w.half), X = x => W / 2 + x * k, Y = z => (Hh - 24) / 2 + z * k, side = 2 * w.half * k; g.fillStyle = '#c9cccb'; g.fillRect(0, 0, W, Hh); g.imageSmoothingEnabled = true; g.drawImage(im, X(-w.half), Y(-w.half), side, side);
+    // 同時到達的線
+    const line = (sec, color, wide, dash) => { g.strokeStyle = color; g.lineWidth = wide; g.setLineDash(dash); g.beginPath(); let mark = null; for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const o = j * N + i, v = [w.when[o], w.when[o + 1], w.when[o + N + 1], w.when[o + N]]; if (v.some(t => t > 1e9)) continue; const p = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], cut = []; for (let e = 0; e < 4; e++) { const a = v[e], b = v[e + 1 & 3]; if (a < sec !== b < sec) { const f = (sec - a) / (b - a), A = p[e], B = p[e + 1 & 3]; cut.push([X((A[0] + (B[0] - A[0]) * f - C) * w.cell), Y((A[1] + (B[1] - A[1]) * f - C) * w.cell)]); } } if (cut.length > 1) { g.moveTo(...cut[0]); g.lineTo(...cut[1]); if (cut[0][1] > 16 && cut[0][1] < Hh - 40 && (!mark || cut[0][1] < mark[1])) mark = cut[0]; } } g.stroke(); g.setLineDash([]); return mark; };
+    const far = Math.max(...w.when.filter(t => t < 1e9)), every = [2, 5, 10, 20, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400].find(t => far / t < 6) || 28800, notes = []; for (let t = every; t < far; t += every) { const m = line(t, '#ffffffcc', 1, [4, 3]); if (m) notes.push([time(t), ...m]); }
+    for (const p of w.shores) for (const [lv, c] of DOT) if (p.run >= lv) { g.fillStyle = c; g.fillRect(X(p.x) - 1.6, Y(p.z) - 1.6, 3.2, 3.2); break; }
+    if (min > 0 && min * 60 < far) line(min * 60, '#d9301a', 2.5, []);
+    g.fillStyle = '#d9301a'; g.beginPath(); g.arc(X(0), Y(0), 4, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke();
+    g.font = '500 13px "Barlow Semi Condensed","Noto Sans TC","Microsoft JhengHei",sans-serif'; g.lineJoin = 'round'; const text = (t, x, y, al) => { g.textAlign = al; g.strokeStyle = '#ffffffd9'; g.lineWidth = 3; g.strokeText(t, x, y); g.fillStyle = '#15171a'; g.fillText(t, x, y); }; const used = []; for (const [t, x, y] of notes) { if (used.some(u => Math.abs(u[1] - y) < 15 && Math.abs(u[0] - x) < 60)) continue; used.push([x, y]); text(t, clamp(x, 26, W - 26), y - 3, 'center'); }
+    let nice = 1; for (const b of [1, 2, 5]) for (let e = 1; e < 1e6; e *= 10) if (b * e * k < W * .3 && b * e > nice) nice = b * e; g.fillStyle = '#dcdedd'; g.fillRect(0, Hh - 24, W, 24); g.strokeStyle = '#15171a'; g.lineWidth = 2; g.beginPath(); g.moveTo(12, Hh - 17); g.lineTo(12, Hh - 12); g.lineTo(12 + nice * k, Hh - 12); g.lineTo(12 + nice * k, Hh - 17); g.stroke(); g.lineWidth = 0; g.fillStyle = '#15171a'; g.textAlign = 'left'; g.fillText(len(nice), 18 + nice * k, Hh - 8); g.textAlign = 'right'; g.fillText(north, W - 12, Hh - 8);
+  }
+  return { source, reach, speed, spread, draw };
+})();
+if (typeof module !== 'undefined') module.exports = Swell;
+
+</script>
+<script>
 // 現場天氣:讀落點附近的天氣預報,換成雲量、雨雪、霧與風;讀不到時用晴天代替
 const Weather = (() => {
   const T = THREE, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), URL_ = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
-  // low、mid、high:三層雲量;wet:雨雪的強弱(0–1);white:積雪的程度;wind:公尺/秒;from:風從哪裡吹來(度,從北順時針)
-  const base = { cloud: .25, low: .3, mid: .3, high: .3, fog: 0, wet: 0, snow: false, white: 0, wind: 5.2, from: 300.3 };
+  // low、mid、high:三層雲量;wet:雨雪的強弱(0–1);white:積雪的程度;rh:相對溼度(%);wind:公尺/秒;from:風從哪裡吹來(度,從北順時針)
+  const base = { cloud: .25, low: .3, mid: .3, high: .3, fog: 0, wet: 0, snow: false, white: 0, rh: 50, wind: 5.2, from: 300.3 };
   const PRESET = {
     clear: base,
-    cloudy: { ...base, cloud: 1, low: .9, mid: .9, high: .6 },
-    rain: { ...base, cloud: 1, low: 1, mid: 1, high: .8, wet: .7, wind: 8 },
-    snow: { ...base, cloud: 1, low: 1, mid: .9, high: .6, wet: .7, snow: true, white: .85, wind: 4 },
-    fog: { ...base, cloud: .9, low: .9, mid: .3, fog: 1, wind: 1.5 }
+    cloudy: { ...base, cloud: 1, low: .9, mid: .9, high: .6, rh: 70 },
+    rain: { ...base, cloud: 1, low: 1, mid: 1, high: .8, wet: .7, rh: 95, wind: 8 },
+    snow: { ...base, cloud: 1, low: 1, mid: .9, high: .6, wet: .7, snow: true, white: .85, rh: 90, wind: 4 },
+    fog: { ...base, cloud: .9, low: .9, mid: .3, fog: 1, rh: 98, wind: 1.5 }
   };
   // 取離現在最近的一筆預報。小時雨量只有近期才有,之後改用六小時的平均
   function read(j, now) {
@@ -1556,7 +1734,7 @@ const Weather = (() => {
     const d = e.data.instant.details, n = e.data.next_1_hours || e.data.next_6_hours, mm = (n?.details?.precipitation_amount || 0) / (e.data.next_1_hours ? 1 : 6), sym = n?.summary?.symbol_code || '', p = k => clamp((d[k] || 0) / 100), temp = d.air_temperature;
     const snow = /snow/.test(sym) || !/rain|sleet/.test(sym) && temp < 0, wet = mm >= .05 ? clamp(.25 + .3 * Math.sqrt(mm)) : 0;
     if (![temp, d.wind_speed, d.wind_from_direction, d.cloud_area_fraction].every(Number.isFinite)) throw Error('天氣資料不完整');
-    return { cloud: p('cloud_area_fraction'), low: p('cloud_area_fraction_low'), mid: p('cloud_area_fraction_medium'), high: p('cloud_area_fraction_high'), fog: p('fog_area_fraction'), wet, mm, snow, white: wet && snow && temp < 1 ? clamp(.4 + mm * .4) : 0, thunder: /thunder/.test(sym), temp, wind: d.wind_speed, from: d.wind_from_direction };
+    return { cloud: p('cloud_area_fraction'), low: p('cloud_area_fraction_low'), mid: p('cloud_area_fraction_medium'), high: p('cloud_area_fraction_high'), fog: p('fog_area_fraction'), wet, mm, snow, white: wet && snow && temp < 1 ? clamp(.4 + mm * .4) : 0, thunder: /thunder/.test(sym), temp, rh: Number.isFinite(d.relative_humidity) ? d.relative_humidity : 60, wind: d.wind_speed, from: d.wind_from_direction };
   }
   // 位置只取到小數第一位(約 10 公里),和全球預報的格距相近,也不必送出精確的落點
   const kept = new Map(), key = (lat, lon) => lat.toFixed(1) + ',' + lon.toFixed(1);
@@ -1742,7 +1920,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       for (const f of list) { f.late = true; f.t0 = 0; f.big = .7 + rnd() * .6; for (let i = 0; i < each * 2; i++) P.push({ type: i < each ? 'smoke' : 'flame', a: rnd() * TAU, u: i < each ? (i + rnd() * .5) / each : rnd(), v: rnd(), w: rnd(), k: Math.floor(rnd() * 4), s: rnd() * TAU, f }); }
     }
     // 某一分鐘的火勢;smoke 為真時算餘煙,火滅了還會悶燒一陣子
-    let mins = 0; const blaze = (f, smoke) => smooth(f.on, f.on + 6, mins) * (1 - smooth(f.off - 25, f.off + (smoke ? 70 : 0), mins));
+    let mins = 0, wash = 0; const blaze = (f, smoke) => smooth(f.on, f.on + 6, mins) * (1 - smooth(f.off - 25, f.off + (smoke ? 70 : 0), mins));
     const DUST = [.6, .52, .42], SOOT = [.17, .155, .15], FOAM = [.9, .95, .98], EARTH = [.56, .48, .4];
     const o4 = [0, 0, 0, 0, 0, 0, 0, 0]; // x, y, z, 大小, 不透明度, 熱度, 消散, 旋轉
     let col = DUST;
@@ -1778,7 +1956,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
         }
         case 'veil': { // 災後順風飄散的塵雲
           if (!end || mins <= 0) return false; const d = 2.6 * mins ** .86, k = Math.sqrt(p.u), rr = R * 1.3 + d * .34; x = wx * d * (.55 + .75 * p.v) + ca * rr * k; z = wz * d * (.55 + .75 * p.v) + sa * rr * k; y = H * (.25 + .85 * p.w) * Math.exp(-mins / 160) + 4 + d * .03;
-          s = R * (.45 + .4 * p.v) + d * .085; al = .5 * smooth(0, 3, mins) * Math.exp(-mins / 62) * (1 - .5 * k); er = .08 + .45 * smooth(5, 150, mins); col = [.56, .5, .43]; rot += now * .02 * (p.w - .5); break;
+          s = R * (.45 + .4 * p.v) + d * .085; al = .5 * smooth(0, 3, mins) * Math.exp(-mins / (62 - 42 * wash)) * (1 - .5 * k); er = .08 + .45 * smooth(5, 150, mins); col = [.56, .5, .43]; rot += now * .02 * (p.w - .5); break;
         }
         case 'steam': { // 沸騰的水面冒出的蒸汽,low 為貼著水面散開的霧
           const a = Math.min(1, F * 1.4) * (end ? Math.exp(-mins / (p.low ? 40 : 18)) : smooth(.7, 3.2, t)); if (a <= .01) return false; const u = (p.u + now / (p.low ? 15 : 8)) % 1, k = Math.sqrt(p.v), rr = p.src ? 1.5 : R * (p.low ? 4.2 : 1.9);
@@ -1811,7 +1989,7 @@ vec3 transformed=q*step(0.,age)+vec3(iP.xyz+iV.xyz*a-vec3(0.,.5*G*a*a,0.));trans
       o4[0] = x; o4[1] = y; o4[2] = z; o4[3] = s; o4[4] = al; o4[5] = h; o4[6] = er; o4[7] = rot; return al > .004;
     }
     return {
-      LEVEL, build, spread, get fires() { return fires; }, burning() { return P.filter(p => p.type === 'flame' && p.k === 0).map(p => p.f).filter((f, i, a) => a.indexOf(f) === i && blaze(f) > .3); }, get max() { return Math.round(lv.fires * 2.6); }, set mins(m) { mins = m; }, light(L) { sprites.light(L, L.dir); }, level(name) { lv = LEVEL[name]; },
+      LEVEL, build, spread, get fires() { return fires; }, burning() { return P.filter(p => p.type === 'flame' && p.k === 0).map(p => p.f).filter((f, i, a) => a.indexOf(f) === i && blaze(f) > .3); }, get max() { return Math.round(lv.fires * 2.6); }, set mins(m) { mins = m; }, set wash(w) { wash = w; }, light(L) { sprites.light(L, L.dir); }, level(name) { lv = LEVEL[name]; },
       update(t, now, cam) {
         const on = t > 0 && !!W; sprites.show(on); debris.visible = on; if (!on) return;
         const end = t === Infinity; dU.tt.value = end ? 1e3 : t; sprites.begin(cam);
@@ -2200,8 +2378,14 @@ const Scenes = (() => {
           const look = p.clone().add(n).multiplyScalar(.5), want = mid.clone().multiplyScalar(1 + alt * .5).lerp(look, slant).add(side.multiplyScalar((.5 + wide * 1.55) * s));
           if (want.length() < 1.12) want.setLength(1.12);
           const from = vec(cur.lat, cur.lon, cur.dist * s), e = ease(clamp(k * 3));
-          cam.position.lerpVectors(from, want, e); cam.up.set(0, 1, 0);
-          cam.lookAt(mid.multiplyScalar(1 + alt * .45).lerp(look, slant).multiplyScalar(e));
+          const aim = mid.multiplyScalar(1 + alt * .45).lerp(look, slant);
+          if (drop.film) {
+            // 先到棒子後上方往下看地球,再滑到側面,最後靠近一點
+            const gap = clamp(alt, .02, 1.2), over = p.clone().addScaledVector(p.clone().normalize(), .1 + gap * .55).addScaledVector(east, .05 + gap * .5), a = ease(clamp(k * 3.6)), b = ease(clamp((k - .3) / .5)), near = ease(clamp((k - .7) / .3)) * .3;
+            want.lerp(p, near); if (want.length() < 1.06) want.setLength(1.06); aim.lerp(p, near); over.lerp(want, b); const to = p.clone().lerp(n, .55).lerp(aim, b);
+            // 繞著地球外側移動,不穿過地面
+            cam.position.lerpVectors(from, over, a); const r = mix(from.length(), over.length(), a); cam.position.setLength(Math.max(1.06, r)); cam.up.set(0, 1, 0); cam.lookAt(to.multiplyScalar(a));
+          } else { cam.position.lerpVectors(from, want, e); cam.up.set(0, 1, 0); cam.lookAt(aim.multiplyScalar(e)); }
         } else if (blast) {
           // 低軌道的高度斜看,上方留一點地平線
           const east = new T.Vector3(0, 1, 0).cross(n); if (east.lengthSq() < 1e-4) east.set(1, 0, 0); east.normalize(); const south = new T.Vector3().crossVectors(east, n);
@@ -2328,12 +2512,15 @@ gl_FragColor=vec4(c,1.);}`
       },
       // g:飛行方向與水平面的夾角;left:離落點的水平距離(公尺);right:在畫面上往右飛
       // state:{ M 剩下的重量比例, blunt 棒頭熔鈍的程度, n 塊數 }
-      update(dt, time, h, v, q, g = Math.PI / 2, left = 0, right = false, { M = 1, blunt = 0, n: parts = 1 } = {}) {
+      update(dt, time, h, v, q, g = Math.PI / 2, left = 0, right = false, { M = 1, blunt = 0, n: parts = 1 } = {}, view = null) {
         this.dim(smooth(4200, 1800, h)); const broke = parts > 1; if (broke) { if (!since) split0 = parts; since += dt; } const whole = broke ? 1 - smooth(0, .35, since) : 1;
         side = right ? -1 : 1; pose(g); B.mv.value = left * side; const sg_ = Math.max(.2, Math.sin(g)), a = clamp(Math.log10(Math.max(q, 1) / 2e5) / 2.2), k = h / 1000, thick = Math.exp(-k / 9);
         // 燒起來後鏡頭拉遠,讓尾焰入鏡;空氣越濃晃得越兇
         const s = (cam.aspect < 1 ? 1.35 : 1) * (1 + .42 * smooth(.02, .5, a)), jolt = (.03 + .1 * thick) * a * Math.min(1, v / 2000), sx = jolt * (Math.sin(time * 67) + Math.sin(time * 113 + 1)), sy = jolt * (Math.sin(time * 79 + 2) + Math.sin(time * 131)), rise = 2.4 * smooth(.02, .5, a);
-        cam.position.set(3 * s * side + sx, -3.5 + sy, 17 * s); cam.lookAt(-sr * (rise * .954 - 1.907) + sx * .5, cr * (rise * 1.053 - 1.686) + sy * .5, 0); cam.updateMatrixWorld();
+        cam.position.set(3 * s * side + sx, -3.5 + sy, 17 * s); cam.lookAt(-sr * (rise * .954 - 1.907) + sx * .5, cr * (rise * 1.053 - 1.686) + sy * .5, 0);
+        // view:電影式運鏡的位置。繞著真正的鉛直線轉,仰角為正時從上往下看
+        if (view) { const y = view.look, cx = -sr * y, cy = cr * y, D = view.dist * (cam.aspect < 1 ? 1.35 : 1), c = Math.cos(view.pitch), hx = Math.sin(view.yaw) * side * c * D, hy = Math.sin(view.pitch) * D, hz = Math.cos(view.yaw) * c * D; cam.position.set(cx + cw * hx - sw * hy + sx, cy + sw * hx + cw * hy + sy, hz); cam.up.set(-sw, cw, 0); cam.lookAt(cx + sx * .5, cy + sy * .5, 0); } else cam.up.set(0, 1, 0);
+        cam.updateMatrixWorld();
         B.h.value = Math.max(h, 30); B.inv.value.copy(cam.projectionMatrixInverse); B.wm.value.copy(cam.matrixWorld);
         if (tumble) spin += dt * 5; rod.rotation.z = tumble ? spin : 0; rod.rotation.y += dt;
         rod.material.userData.heat.value = chip.material.userData.heat.value = a; rod.visible = !broke; { const k = Math.sqrt(M); rod.scale.set(k, slim ? 1 : k, k); rod.material.userData.blunt.value = Math.min(1, blunt); }
@@ -2377,7 +2564,7 @@ gl_FragColor=vec4(c,1.);}`
           const full = Math.min(1.2, 2.8 * cover[deck]); if (full < .06) continue; const y0 = (d.alt - h) * SC / sg_; if (y0 < -34 || y0 > 34) continue; const past = Math.max(0, y0 - bot), force = (.35 + .65 * a) * Math.min(1, v / 1500), push = 13 * force * (1 - Math.exp(-past / 6)), n = Math.round(d.p.length * (.35 + .65 * lv.p) * Math.min(1, full)), seen = smooth(34, 24, Math.abs(y0));
           for (let i = 0; i < n; i++) {
             const p = d.p[i], r = Math.sqrt(p[0] ** 2 + push ** 2), x = Math.cos(p[1]) * r, z = Math.sin(p[1]) * r, near = Math.exp(-((r - push) ** 2) / 14) * smooth(0, 4, past), y = y0 + p[2] + near * force * 2.2 - Math.exp(-p[0] / 5) * smooth(-6, 0, y0 - bot) * (past ? 0 : 1);
-            const gone = Math.hypot(-sr * y0 + cw * x - sw * (y - y0) - 3 * s * side, cr * y0 + sw * x + cw * (y - y0) + 3.5, z - 17 * s), g = a * Math.exp(-r / 9) * .9; for (let c = 0; c < 3; c++) tint[c] = mix(WHITE[c], WARM[c], g);
+            const gone = Math.hypot(-sr * y0 + cw * x - sw * (y - y0) - cam.position.x, cr * y0 + sw * x + cw * (y - y0) - cam.position.y, z - cam.position.z), g = a * Math.exp(-r / 9) * .9; for (let c = 0; c < 3; c++) tint[c] = mix(WHITE[c], WARM[c], g);
             // 雲在水平面上展開,中心在棒子的航線上
             const cx = -sr * y0 + cw * x - sw * (y - y0), cy = cr * y0 + sw * x + cw * (y - y0);
             sprites.add(cx, cy, z, d.size * p[3] * (1 + .25 * near), p[4], Math.min(1, d.al * Math.max(1, full)) * seen * smooth(4, 11, gone), 0, d.er + .3 * smooth(0, 1, near) * force, tint, p[5]);
@@ -2399,20 +2586,21 @@ gl_FragColor=vec4(c,1.);}`
     for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     gg.setIndex(idx); gg.setAttribute('position', new T.BufferAttribute(pos, 3)); gg.setAttribute('color', new T.BufferAttribute(col, 3));
     const N = Effects.NOISE, U = { hot: { value: 0 }, wave: { value: 0 }, mapOn: { value: 0 }, near: { value: null }, far: { value: null }, half: { value: new T.Vector2(1, 1) }, zone: { value: new T.Vector4() }, ej: { value: 1 }, kk: { value: 0 }, front: { value: 0 }, uS: { value: 1 }, ex: { value: 1 }, fireK: { value: 0 }, lamps: { value: 0 }, eye: { value: new T.Vector3() }, wet: { value: 0 }, off: { value: new T.Vector2() },
-      hgt: { value: null }, hP: { value: new T.Vector4(0, 1, 0, 1) }, seaN: { value: null }, seaF: { value: null }, wv: { value: new T.Vector4(0, 0, 4, 0) }, cav: { value: new T.Vector3(0, 1, 1) }, tm: { value: 0 }, ash: { value: 0 }, mins: { value: 0 }, slT: { value: null }, sl: { value: new T.Vector3() }, low: { value: 0 }, snow: { value: 1e6 }, wnd: { value: new T.Vector3(.863, .505, 1) }, damp: { value: new T.Vector2() }, wood: { value: null }, scar: { value: null }, fell: { value: new T.Vector4(0, 1, 0, 1) }, fT: { value: null }, fw: { value: new T.Vector4() }, pit: { value: null }, pH: { value: 0 }, fD: { value: null }, fH: { value: 0 }, ob: { value: new T.Vector4(1, 0, 1, 0) }, photo: { value: 0 }, gnd: { value: null }, gH: { value: new T.Vector2() }, skyH: { value: new T.Vector3() }, skyZ: { value: new T.Vector3() } };
+      hgt: { value: null }, hP: { value: new T.Vector4(0, 1, 0, 1) }, seaN: { value: null }, seaF: { value: null }, wv: { value: new T.Vector4(0, 0, 4, 0) }, cav: { value: new T.Vector3(0, 1, 1) }, tm: { value: 0 }, ash: { value: 0 }, mins: { value: 0 }, slT: { value: null }, sl: { value: new T.Vector3() }, low: { value: 0 }, snow: { value: 1e6 }, wnd: { value: new T.Vector3(.863, .505, 1) }, damp: { value: new T.Vector2() }, wood: { value: null }, scar: { value: null }, fell: { value: new T.Vector4(0, 1, 0, 1) }, fT: { value: null }, fw: { value: new T.Vector4() }, pit: { value: null }, pH: { value: 0 }, fD: { value: null }, fH: { value: 0 }, ob: { value: new T.Vector4(1, 0, 1, 0) }, pl: { value: new T.Vector4() }, plR: { value: 1 }, ru: { value: new T.Vector3(0, 1, 1) }, photo: { value: 0 }, gnd: { value: null }, gH: { value: new T.Vector2() }, skyH: { value: new T.Vector3() }, skyZ: { value: new T.Vector3() } };
     // 地形高度(公尺,相對於落點)與水面波浪;座標 g 為離落點的公尺數,r 為場景單位
     // hP:有無地形、格網半寬、落點高度、抵銷建築高度放大的比例;wv:波前半徑、振幅、波長、湧上岸的距離;cav:水面空腔深度、消退、半徑
     // slT:走山的高度變化、範圍、滑到的秒數(雪崩另加 100)、離中線的距離;sl:撞擊後秒數、涵蓋的半寬(0 為沒有)、土石流的厚度
     // gnd:紅為裂縫、綠為液化程度、藍為噴砂;gH:涵蓋的半寬、一公尺的場景長度
     // fT:洪水到達的秒數、最高水面、剩下的比例;fw:涵蓋的半寬(0 為沒有)、潰堤後幾秒、水庫洩完的時間
-    const TERR = `uniform highp sampler2D fT;uniform vec4 fw;uniform highp sampler2D fD;uniform float fH;uniform sampler2D gnd;uniform vec2 gH;uniform highp sampler2D hgt,slT;uniform vec4 hP;uniform vec2 off;uniform vec3 sl;uniform vec4 ob;
+    const TERR = `uniform highp sampler2D fT;uniform vec4 fw;uniform highp sampler2D fD;uniform float fH;uniform sampler2D gnd;uniform vec2 gH;uniform highp sampler2D hgt,slT;uniform vec4 hP;uniform vec2 off;uniform vec3 sl;uniform vec4 ob,pl;uniform float plR;
 // 斜向撞擊,ob:飛行方向、長寬比的平方根、偏斜程度。oval 把橢圓坑換算成圓坑的半徑,lobe 為噴出物在各方向的遠近
 float oval(vec2 g){return length(vec2(dot(g,ob.xy)/ob.z,(g.x*ob.y-g.y*ob.x)*ob.z));}
 float lobe(vec2 g){return 1.+ob.w*dot(g,ob.xy)/max(length(g),.001);}
 // 斷成多塊時,每處的相當距離與震波到達的時間(公尺)都讀災害圖;沒有斷裂就是離落點的距離
 vec2 fld(vec2 g){float r=length(g);if(fH<=0.)return vec2(r);vec2 q=g/fH;float e=max(abs(q.x),abs(q.y));if(e>.99)return vec2(r);return mix(texture2D(fD,q*.5+.5).rg*fH,vec2(r),smoothstep(.93,.99,e));}
 vec2 away(vec2 g){if(fH>0.){float e=fH/110.;vec2 d=vec2(fld(g+vec2(e,0.)).x-fld(g-vec2(e,0.)).x,fld(g+vec2(0.,e)).x-fld(g-vec2(0.,e)).x);if(dot(d,d)>1e-6)return normalize(d);}return length(g)>.01?normalize(g):vec2(1.,0.);}
-float terr0(vec2 g){return hP.x>.5?(texture2D(hgt,(g+off)/hP.y*.5+.5).r-hP.z)*hP.w:0.;}
+// pl:撞擊坑削平地面後的斜面(東向、南向坡度,中心高度,進度);plR 為坑緣半徑
+float terr0(vec2 g){if(hP.x<.5)return 0.;float h=texture2D(hgt,(g+off)/hP.y*.5+.5).r-hP.z;if(pl.w>0.){float q=oval(g)/plR;h=mix(h,dot(pl.xy,g)+pl.z,pl.w*(1.-smoothstep(.85,1.4,q)));}return h*hP.w;}
 vec4 slide(vec2 g){vec2 q=(g+off)/max(sl.y,1.);return sl.y>0.&&max(abs(q.x),abs(q.y))<.99?texture2D(slT,q*.5+.5):vec4(0.);}
 float since(vec4 m){return sl.x-m.b+100.*step(90.,m.b);}
 vec3 crust(vec2 g){vec2 q=(g+off)/max(gH.x,1.);return gH.x>0.&&max(abs(q.x),abs(q.y))<.99?texture2D(gnd,q*.5+.5).rgb:vec3(0.);}
@@ -2423,7 +2611,7 @@ float terr(vec2 g){return terr0(g)+slid(g);}
 // 洪水的深度(公尺):前緣到達後約一分鐘漲到最高,庫水流完後慢慢退
 vec2 deluge(vec2 g){if(fw.x<=0.||fw.y<=0.)return vec2(0.);vec2 q=(g+off)/fw.x;if(max(abs(q.x),abs(q.y))>.985)return vec2(0.);vec4 t=texture2D(fT,q*.5+.5);float a=fw.y-t.r;if(a<=0.||t.r>9e4)return vec2(0.);
 float d=max(0.,t.g-(terr0(g)/hP.w+hP.z));return vec2(d*smoothstep(0.,70.,a)*mix(t.b,1.,exp(-max(a-120.,0.)/fw.z)),a);}`;
-    const WAVE = `uniform sampler2D seaN,seaF;uniform vec4 wv;uniform vec3 cav;uniform vec2 halfs;uniform float wet,mapOn,low;
+    const WAVE = `uniform sampler2D seaN,seaF;uniform vec4 wv;uniform vec3 ru;uniform vec3 cav;uniform vec2 halfs;uniform float wet,mapOn,low;
 // 水位下降後露出的湖底;low 為岸線退縮的距離
 float bare(vec2 g){vec2 n=(g+off)/halfs.x;if(low<=0.||max(abs(n.x),abs(n.y))>.98)return 0.;vec4 w=texture2D(seaN,n*.5+.5);return smoothstep(.2,.45,w.r)*w.a*(1.-smoothstep(low-.006,low+.012,w.b));}
 float seaAt(vec2 g){if(mapOn<.5)return wet;vec2 n=(g+off)/halfs.x,f=(g+off)/halfs.y;float w=max(abs(n.x),abs(n.y))<.98?texture2D(seaN,n*.5+.5).r:texture2D(seaF,f*.5+.5).r;return smoothstep(.2,.45,w)*(1.-bare(g));}
@@ -2485,8 +2673,9 @@ float b=cu.b*smoothstep(.1,.5,lq);dry=mix(dry,vec3(.47,.43,.36)*(.75+.4*fine),sm
 if(ck>0.){dry=mix(dry,vec3(.3,.25,.19)*(.5+.8*fine),smoothstep(.08,.26,ck)*.75);dry=mix(dry,vec3(.022,.018,.015),smoothstep(.4,.7,ck));}
 {float R=rg*uS,ar=wv.x-R,rise=smoothstep(0.,9.,ar),k=pow(1./max(R/cav.z,1.),.3);
 // 岸邊:離水面的距離加上高度,小於浪湧上的距離就會淹到,退去後留下濕地
-if(mapOn>.5&&sea<.99&&wv.w>0.){vec2 n=(g+off)/halfs.x;if(max(abs(n.x),abs(n.y))<.97){float d=texture2D(seaN,n*.5+.5).g*255./4.*(2.*halfs.x/512.)*uS+max(0.,wet>.5?terr(g)*uS*ex*1.5:0.)+(vn(vG*.5)-.5)*2.5,top=wv.w*k*rise;
-flood=smoothstep(-.8,.4,top*exp(-max(ar-12.,0.)/20.)-d)*(1.-sea)*(1.-slk)*(1.-mud);dry*=1.-.5*smoothstep(-1.,.5,top-d)*(1.-sea);foam+=flood*(.3+.5*smoothstep(.35,.7,fine));}}
+// ru:溯上高度(公尺)、那是離落點多遠處的值、隨距離衰減的次方。往內陸每走 25 公尺當作損失 1 公尺的高度
+if(mapOn>.5&&sea<.99&&wv.w>0.){vec2 n=(g+off)/halfs.x;if(max(abs(n.x),abs(n.y))<.97){float d=texture2D(seaN,n*.5+.5).g*255./4.*(2.*halfs.x/512.)*.04+max(0.,terr(g)/max(hP.w,.01)-.6),top=ru.x*pow(ru.y/max(rg,ru.y*.02),ru.z)*rise;d+=(vn(vG*.5)-.5)*.35*top;float sf=max(.12*top,.02);
+flood=smoothstep(-sf*2.,sf,top*exp(-max(ar-12.,0.)/20.)-d)*step(.05,top)*(1.-sea)*(1.-slk)*(1.-mud);dry*=1.-.5*smoothstep(-sf*2.,sf,top-d)*step(.05,top)*(1.-sea);foam+=flood*(.3+.5*smoothstep(.35,.7,fine));}}
 float w=max(sea,flood);if(w>0.){vec3 c=mix(mapOn>.5?dry:diffuseColor.rgb,vec3(.012,.07,.1),.72);
 foam+=smoothstep(.3,1.,wave(R)/max(wv.y,.01)*sqrt(max(R/cav.z,1.)))*cav.y*step(.02,wv.y)*(.25+.5*rough)*step(0.,ar);
 foam+=smoothstep(.35,.8,fine*.35+rough*.35+.42*vn(vG*1.5+vec2(tm*.9,-tm*.7)))*hot*wet*(1.-smoothstep(zone.x*.7,zone.x*mix(2.,5.,smoothstep(.75,1.,hot)),rg));foam+=flare*.8*exp(-pow((front-ra)*uS/3.,2.));
@@ -2604,16 +2793,25 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
       });
       each(trees, m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
     }
-    // 火從起火點往四周蔓延,順風快、逆風慢,也有一部分燒不到。距離以場景單位計,所以各種規模看起來相近
+    // 火從起火點往四周蔓延,時間與距離都照實際尺寸算。blaze.stat 為六小時內的統計
+    let blaze = null;
+    function kindle(w) {
+      const homes = (map ? map.b : fake)?.homes || [], half = Math.min(map ? map.inner : 1e9, 230 / S), m = (c, lv) => map ? (x, z) => map.mask(x, z, c) > lv : () => false, wood = m(1, 100), near = (x, z) => [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].some(([a, b]) => wood(x + a, z + b));
+      // 下雨時,屋外的火頭有一部分直接熄滅
+      const seeds = [...fx.fires.map(f => [f.x / S, f.z / S]), ...(d.v > 300 && d.tnt > .02 ? Nature.lights(homes, d) : []), ...(fireK > .3 && near(0, 0) ? [[d.rim, 0], [-d.rim, 0], [0, d.rim], [0, -d.rim]] : [])].filter(([x, z], i) => !(near(x, z) && hash(i, 6.1) < .7 * w.wet));
+      const r = Nature.burn({ half, homes, seeds, wood, grass: m(2, 100), water: m(0, 90), wx: w, wind: Weather.wind }); r.seeds = seeds;
+      r.homes = Float32Array.from(homes, (h, i) => { if (h[2] < d.rim || hash(i, 3.7) < .3) return 1e5; const t = r.time(h[0], h[1]); return t < 1e4 ? t * (.75 + .5 * hash(i, 9.1)) : 1e5; }); r.n = r.homes.reduce((a, t) => a + (t < 360), 0); return r;
+    }
     function ignite() {
-      const seeds = fx.fires, homes = (map ? map.b : fake)?.homes || [], { x: ax, z: az, k: gust } = Weather.wind, rate = 20 * (1 - .6 * wx.wet), run = 1 + 2.4 * gust, back = 1 + .3 * gust; lit = { homes: new Float32Array(homes.length).fill(1e5), trees: new Float32Array(map?.trees.length || 0).fill(1e5) };
-      const when = (x, z, i, skip) => { let best = 1e5; for (const f of seeds) { const dx = x - f.x, dz = z - f.z, a = dx * ax + dz * az, b = dx * az - dz * ax, q = Math.hypot(a > 0 ? a / run : a * back, b); if (q < best) best = q; } const h = hash(i, 3.7), t = best / rate * 60 * (skip ? .65 + .7 * hash(i, 9.1) : .6 + .8 * vn(x * .09 + 3, z * .09 + 8)); return best > 1.5 && (h < skip || t > 210) ? 1e5 : t; };
-      const sites = []; if (seeds.length) {
-        homes.forEach((b, i) => { const x = b[0] * S, z = b[1] * S; if (Math.hypot(x, z) < 260 && b[2] > d.rim) { const t = lit.homes[i] = when(x, z, i, .38); if (t < 1e4 && t > 4) sites.push({ x, z, w: clamp(b[4] * S, .8, 3), y: Math.min(b[3] * S * U.ex.value * .7, 7), on: t, off: t + 55 + 50 * hash(i, 5) }); } });
-        map?.trees.forEach(([x, z], i) => { const wild = map.mask(x, z, 1) > 200, t = lit.trees[i] = when(x * S, z * S, i + .5, wild ? 0 : .25); if ((wild || !homes.length) && t < 1e4 && t > 4) sites.push({ x: x * S, z: z * S, w: 1.1, y: 1.5, on: t, off: t + 40 + 40 * hash(i, 5) }); });
+      const homes = (map ? map.b : fake)?.homes || [], r = blaze = kindle(wx), seeds = r.seeds; lit = { homes: r.homes, trees: new Float32Array(map?.trees.length || 0).fill(1e5) };
+      // 溼的時候慢多少:同樣的風、晴天的溼度再算一次
+      r.dry = wx.wet || wx.white || wx.rh > 80 ? kindle({ ...wx, wet: 0, white: 0, rh: 50 }) : null;
+      const sites = [], out = 1 - .25 * wx.wet; if (seeds.length) {
+        homes.forEach((b, i) => { const x = b[0] * S, z = b[1] * S, t = lit.homes[i]; if (Math.hypot(x, z) < 260 && t < 1e4 && t > 4) sites.push({ x, z, w: clamp(b[4] * S, .8, 3), y: Math.min(b[3] * S * U.ex.value * .7, 7), on: t, off: t + (55 + 50 * hash(i, 5)) * out }); });
+        map?.trees.forEach(([x, z], i) => { const wild = map.mask(x, z, 1) > 200; if (!wild && hash(i, 8.3) < .5) return; const t = r.time(x, z) * (.9 + .2 * hash(i, 2.2)); if (t > 9e4) return; lit.trees[i] = t; if ((wild || !homes.length) && t > 4) sites.push({ x: x * S, z: z * S, w: 1.1, y: 1.5, on: t, off: t + (40 + 40 * hash(i, 5)) * out }); });
       }
       // 樹林裡火燒過的時間畫成一張圖(每 2 分鐘一階),地面依序變黑
-      U.scar.value?.dispose(); const n2 = 256, sc = new Uint8Array(n2 * n2).fill(255); if (map && seeds.length) for (let j = 0; j < n2; j++) for (let i = 0; i < n2; i++) { const x = ((i + .5) / n2 * 2 - 1) * map.inner, z = ((j + .5) / n2 * 2 - 1) * map.inner; if (Math.max(Math.abs(x), Math.abs(z)) * S < 230 && map.mask(x, z, 1) > 100) sc[j * n2 + i] = Math.min(255, when(x * S, z * S, 0, 0) / 2); }
+      U.scar.value?.dispose(); const n2 = 256, sc = new Uint8Array(n2 * n2).fill(255); if (map && seeds.length) for (let j = 0; j < n2; j++) for (let i = 0; i < n2; i++) { const x = ((i + .5) / n2 * 2 - 1) * map.inner, z = ((j + .5) / n2 * 2 - 1) * map.inner; if (map.mask(x, z, 1) > 100) sc[j * n2 + i] = Math.min(255, r.time(x, z) / 2); }
       U.scar.value = plain(sc, n2);
       // 畫得出來的火焰有限,從各時段平均挑選
       sites.sort((a, b) => a.on - b.on); const n = Math.min(sites.length, fx.max); fx.spread(Array.from({ length: n }, (_, i) => sites[Math.floor((i + .5) * sites.length / n)]));
@@ -2643,7 +2841,7 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
     // 滿版白光,以及火球照亮四周的光
     const white = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { a: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float a;void main(){gl_FragColor=vec4(1.,.97,.9,a);}' }));
     white.frustumCulled = false; white.renderOrder = 9; const lamp = new T.PointLight(0xff8a3c, 0, 260, 1.4); scene.add(white, lamp);
-    const HAZE = [.66, .61, .55], raw = [0, 0, 0]; let fireK = 0, power = 1, tide = 0, tick = 0, grit = 0, was = 0;
+    const HAZE = [.66, .61, .55], raw = [0, 0, 0]; let lift = 0, fireK = 0, power = 1, tide = 0, tick = 0, grit = 0, was = 0;
     const domes = Array.from({ length: 9 }, () => { const m = new T.Mesh(shock.geometry, shock.material.clone()); m.visible = false; scene.add(m); return m; });
     scene.add(shock, flash, streak);
     const m4 = new T.Matrix4(), hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -2752,7 +2950,7 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
       const see = 260 / S, half = Math.min(see, d.field.H); strewn = (d.pieces || []).slice(1).filter(p => Math.max(Math.abs(p.x), Math.abs(p.z)) < half).map(p => [p.x, p.z, Math.max(p.rim, .8 / S), p]);
       if (water || !strewn.length) return; const cv = document.createElement('canvas'), n = cv.width = cv.height = 2048, g = cv.getContext('2d'), q = n / 2 / half; g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.globalCompositeOperation = 'lighter';
       const blob = (x, y, r, c, k) => { const s = g.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, c); s.addColorStop(k, c); s.addColorStop(1, '#000'); g.fillStyle = s; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
-      const [ax, az] = d.dir, turn = Math.atan2(az, ax), long = Math.sqrt(d.asp);
+      const [ax, az] = d.axis || d.dir, turn = Math.atan2(az, ax), long = Math.sqrt(d.asp);
       for (const [x, z, r] of strewn.slice(0, 1500)) { g.setTransform(1, 0, 0, 1, n / 2 + x * q, n / 2 + z * q); g.rotate(turn); g.scale(long, 1 / long); blob(0, 0, Math.max(2, r * q * 2.4), '#0d0', .3); blob(0, 0, Math.max(1.2, r * q), '#e00', .62); if (r * q > 2.5) { const R = r * q * 1.5, s = g.createRadialGradient(0, 0, 0, 0, 0, R); s.addColorStop(0, '#000'); s.addColorStop(.5, '#000'); s.addColorStop(.68, '#00e'); s.addColorStop(1, '#000'); g.fillStyle = s; g.fillRect(-R, -R, 2 * R, 2 * R); } }
       const t = U.pit.value = new T.CanvasTexture(cv); t.flipY = false; t.anisotropy = 8; U.pH.value = half;
     }
@@ -2799,12 +2997,16 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
         }
         return best;
       },
+      // 從 az 方位看落點時,仰角要多高才不會被房屋擋住
+      above(az) {
+        const ux = Math.sin(az), uz = Math.cos(az); let up = 0; for (const [x, z, r, h, w] of (map ? map.b : fake)?.homes || []) { const f = (x * ux + z * uz) * S, side = Math.abs(x * uz - z * ux) * S - w * S; if (f < 6 || f > 115 || side > 7 || r < d.rim) continue; up = Math.max(up, Math.atan2(h * S * U.ex.value + land(x * S, z * S) - 5, f)); } return up;
+      },
       pick(x, y) { const r = new T.Raycaster(); r.setFromCamera({ x, y }, cam); const p = r.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3()); return p && Math.hypot(p.x, p.z) < 650 ? [p.x / S, p.z / S] : null; },
       // m:地圖資料、'wait'(載入中)或 null(無法取得)
       build(data, isWater, ringList, m) {
         const real = m && m !== 'wait' ? m : null; if (real !== map) setMap(real);
         lit = null; d = data; water = isWater; S = 100 / span(d); U.off.value.set(0, 0); U.hP.value.z = at0(); this.lb = null; this.ld = null;
-        pits(); U.zone.value.set(d.rim, d.r20, d.r5, d.r1); U.ej.value = d.ejecta; U.uS.value = S; U.fell.value.set(...d.fell); sway = null; spill(); run = 0; U.ob.value.set(...d.dir, Math.sqrt(d.asp), d.skew); loss = water && real ? Nature.drain(pond, d) : null; U.wet.value = water && !loss?.dry ? 1 : 0; slip = null; U.sl.value.y = U.gH.value.x = 0; // 湖水全乾時,照陸地的撞擊坑畫
+        pits(); U.zone.value.set(d.rim, d.r20, d.r5, d.r1); U.ej.value = d.ejecta; U.uS.value = S; U.fell.value.set(...d.fell); sway = null; spill(); run = 0; U.ob.value.set(...(d.axis || d.dir), Math.sqrt(d.asp), d.lean ?? d.skew); U.pl.value.set(d.bed?.sx || 0, d.bed?.sz || 0, d.bed && map?.hill ? d.bed.mid : 0, 0); U.plR.value = d.rim; loss = water && real ? Nature.drain(pond, d) : null; U.wet.value = water && !loss?.dry ? 1 : 0; slip = null; U.sl.value.y = U.gH.value.x = 0; // 湖水全乾時,照陸地的撞擊坑畫
         const ex = U.ex.value = clamp(.1 / S, 1, 3); U.hP.value.w = 1 / ex; fresh = shade = true;
         rr.length = 0; const R = d.rim * S;
         for (let i = 0; i <= NR; i++) rr.push(i <= 60 ? i / 60 * R * 1.5 : R * 1.5 * Math.pow(1400 / (R * 1.5), (i - 60) / (NR - 60)));
@@ -2838,50 +3040,57 @@ float ember=burning*(win*sharp*(.5+.5*sin(tm*(7.+6.*id)+id*40.))+wall*(1.-sharp)
       },
       // 災後時間(分鐘),只在動畫結束後有作用
       after(m) { mins = m; if (m && burst) { while (!burst.done) burst.step(500); flow(); } this.lf = null; shade = true; }, get map() { return map; }, get pond() { return pond; }, get loss() { return loss; }, get slip() { return slip; }, get burst() { return burst; },
+      // 火災延燒的結果;需要時才算
+      get blaze() { if (!lit && d && !water && !fresh) ignite(); return blaze; },
+      // 湧浪溯上岸邊的高度:[公尺, 那是離落點多遠處的值, 隨距離衰減的次方]
+      surge(v) { U.ru.value.set(...v); },
       think() { flow(); }, kindAt: (x, z) => kindAt(x, z) > .5 ? 1 : 0,
       // t:撞擊後秒數(動畫時間);負值為撞擊前;Infinity 為最終狀態
       update(t, now = 0) {
         const end = t === Infinity, pre = t === -Infinity, sc = cam.aspect < 1 ? 1.35 : 1, D = cur.dist * sc; let e = cur.el;
         // 山擋在鏡頭與落點之間時抬高鏡頭
         if (map?.hill) { let up = 0; for (let f = 12; f <= D; f += 8) up = Math.max(up, Math.atan2(land(Math.sin(cur.az) * f, Math.cos(cur.az) * f) + 5, f)); e = Math.min(1.5, Math.max(e, up + .06)); }
+        // 低角度的鏡頭不鑽進房子裡
+        if (cur.film) { const x = Math.sin(cur.az), z = Math.cos(cur.az), key = Math.round(cur.az * 40) + ',' + Math.round(D / 4); if (this.rk !== key) { this.rk = key; this.roof = 0; const X = x * D * Math.cos(e), Z = z * D * Math.cos(e); for (const b of (map ? map.b : fake)?.homes || []) if (Math.hypot(b[0] * S - X, b[1] * S - Z) < b[4] * S + 14) this.roof = Math.max(this.roof, b[3] * S * U.ex.value + land(b[0] * S, b[1] * S)); } lift = tick && now > tick ? lift + (this.roof - lift) * Math.min(1, (now - tick) * 3) : this.roof; if (lift > 0) e = Math.min(1.5, Math.max(e, Math.atan2(lift + 4, D))); }
+        { const fov = cur.film?.fov || 42; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); } }
         if (t > 0 && fresh) {
           const homes = (map ? map.b : fake)?.homes || []; fresh = false; lit = null;
           // 落地太慢就沒有火球,只有塵土
           fireK = clamp((d.v - 500) / 1500) * clamp((Math.log10(Math.max(d.tnt1, 1e-6)) + 3) / 2); power = clamp((Math.log10(Math.max(d.tnt, 1e-6)) + 4) / 5, .25, 1.3);
-          slip = map?.hill && fireK + power > .4 ? Nature.slides(map.hill, { X: 100 / S, rim: d.rim, r1: d.r1, wet: (x, z) => map.mask(x, z, 0) > 90, snowy: (x, z) => map.hill.H(x, z) > map.hill.snow + 60 || (map.mask(x, z, 1) > 150 && map.mask(x, z, 2) > 150) }) : null; U.slT.value?.dispose(); U.slT.value = null; U.sl.value.set(0, slip?.half || 0, slip ? slip.deep * .5 : 0);
+          slip = map?.hill && fireK + power > .4 ? Nature.slides(map.hill, { X: 100 / S, rim: d.rim, r1: d.r1, rain: wx.snow ? 0 : wx.wet, wet: (x, z) => map.mask(x, z, 0) > 90, snowy: (x, z) => wx.white > .5 || map.hill.H(x, z) > map.hill.snow + 60 || (map.mask(x, z, 1) > 150 && map.mask(x, z, 2) > 150) }) : null; U.slT.value?.dispose(); U.slT.value = null; U.sl.value.set(0, slip?.half || 0, slip ? slip.deep * .5 : 0);
           if (slip) { const h = Uint16Array.from(slip.data, T.DataUtils.toHalfFloat), x = U.slT.value = new T.DataTexture(h, slip.n, slip.n, T.RGBAFormat, T.HalfFloatType); x.magFilter = x.minFilter = T.LinearFilter; x.needsUpdate = true; }
           // 裂縫與液化;落得太慢的不會震裂地面
           const cr = !water && d.v > 300 && d.tnt > .02 ? Nature.crust(map, d.field ? { ...d, tnt: d.shake, r5: !d.pieces || d.shake === d.tnt ? d.r5 : d.pieces[0].r1 * d.r5 / d.r1 } : d, S, d.hard) : null; U.gnd.value?.dispose(); U.gnd.value = null; U.gH.value.set(cr?.half || 0, S);
           if (cr) { const x = U.gnd.value = new T.CanvasTexture(cr.cv); x.flipY = false; x.anisotropy = 8; }
           // 高溫燙到的水面:落點附近的河、湖會冒出蒸汽
           const wet = []; if (!water && map) for (let i = 0; i < 900 && wet.length < 40; i++) { const a = i * 2.4, r = Math.min(d.r5 * 1.1, map.inner) * Math.sqrt((i + .5) / 900), x = r * Math.cos(a), z = r * Math.sin(a); if (r > d.rim && map.mask(x, z, 0) > 100) wet.push([x * S, z * S]); }
-          fx.build({ bits: strewn.slice(0, 110).map(([x, z, w, p]) => [x * S, z * S, clamp(w * S * 1.6, .8, 12), p.wait, clamp((p.v - 500) / 1500) * clamp((Math.log10(Math.max(p.E / Physics.TNT, 1e-6)) + 3) / 2)]), dir: d.dir, skew: d.skew, wet, dry: loss?.dry, slides: (slip?.list || []).map(l => ({ pts: l.pts.map(([x, z]) => [x * S, z * S]), w: l.w * S, t0: l.t0, dur: l.dur, snow: l.snow })), boils: (cr?.boils || []).map(([x, z, w]) => [x * S, z * S, w * S]),  R: water ? clamp(d.rim * S * .5, 4, 12) : Math.max(5, Math.min(24, d.rim * S * 1.3)), fire: fireK, water, unit: S, r20: d.r20 * S, r5: d.r5 * S, ej: d.ejecta * S, ground: land, trees: water || !map ? [] : map.trees.map(([x, z]) => { const r = Math.hypot(x, z), [e, f] = d.at ? d.at(x, z) : [r, r]; return [x * S, z * S, e * S, 5 * S, 1.2, f * S]; }), homes: water ? [] : homes.map(b => { const [e, f] = d.home ? d.home(b[0], b[1], b[4]) : [b[2], b[2]]; return [b[0] * S, b[1] * S, e * S, b[3] * S * U.ex.value, b[4] * S, f * S]; }).filter(b => b[2] < d.r5 * S) });
+          fx.build({ bits: strewn.slice(0, 110).map(([x, z, w, p]) => [x * S, z * S, clamp(w * S * 1.6, .8, 12), p.wait, clamp((p.v - 500) / 1500) * clamp((Math.log10(Math.max(p.E / Physics.TNT, 1e-6)) + 3) / 2)]), dir: d.axis || d.dir, skew: d.lean ?? d.skew, wet, dry: loss?.dry, slides: (slip?.list || []).map(l => ({ pts: l.pts.map(([x, z]) => [x * S, z * S]), w: l.w * S, t0: l.t0, dur: l.dur, snow: l.snow })), boils: (cr?.boils || []).map(([x, z, w]) => [x * S, z * S, w * S]),  R: water ? clamp(d.rim * S * .5, 4, 12) : Math.max(5, Math.min(24, d.rim * S * 1.3)), fire: fireK, water, unit: S, r20: d.r20 * S, r5: d.r5 * S, ej: d.ejecta * S, ground: land, trees: water || !map ? [] : map.trees.map(([x, z]) => { const r = Math.hypot(x, z), [e, f] = d.at ? d.at(x, z) : [r, r]; return [x * S, z * S, e * S, 5 * S, 1.2, f * S]; }), homes: water ? [] : homes.map(b => { const [e, f] = d.home ? d.home(b[0], b[1], b[4]) : [b[2], b[2]]; return [b[0] * S, b[1] * S, e * S, b[3] * S * U.ex.value, b[4] * S, f * S]; }).filter(b => b[2] < d.r5 * S) });
         }
         // 先猛烈再漸弱的地面震動
         const sh = !end && t > 0 && t < 3 ? power * (3.6 * Math.exp(-t * 2.6) + .8 * (1 - t / 3)) : 0, wob = f => Math.sin(t * f) * .6 + Math.sin(t * f * 1.73 + 1) * .4, sx = sh && sh * wob(61), sy = sh && sh * wob(83);
-        cam.position.set(D * Math.cos(e) * Math.sin(cur.az) + sx, D * Math.sin(e) + sy, D * Math.cos(e) * Math.cos(cur.az)); cam.lookAt(sx * .4, (pre ? 0 : 4) + sy * .4, 0); U.eye.value.copy(cam.position); mark.visible = pre; mark.scale.setScalar(cur.dist / 270);
+        cam.position.set(D * Math.cos(e) * Math.sin(cur.az) + sx, D * Math.sin(e) + sy, D * Math.cos(e) * Math.cos(cur.az)); cam.lookAt(sx * .4, (cur.film ? cur.film.look : pre ? 0 : 4) + sy * .4, 0); U.eye.value.copy(cam.position); mark.visible = pre; mark.scale.setScalar(cur.dist / 270);
         const k = end ? 1 : clamp(t / .7), front = end ? 1e4 : t < 0 ? 0 : t * 46;
         if (this.lk !== k || this.ld !== d) { shapeGround(k); this.lk = k; this.ld = d; }
-        if (!end) mins = 0; if (end && mins > 0 && !lit && !water) ignite(); U.sl.value.x = end ? 1e3 : Math.max(0, t); if (loss || pond || !burst) U.low.value = loss ? loss.low * 4 / 255 * (end ? 1 : clamp((t - .6) / 7)) : 0; U.mins.value = mins; fx.mins = mins; U.ash.value = water ? 0 : clamp(power * .9, .25, 1) * (1 - Math.exp(-mins / 55));
+        if (!end) mins = 0; if (end && mins > 0 && !lit && !water) ignite(); U.sl.value.x = end ? 1e3 : Math.max(0, t); if (loss || pond || !burst) U.low.value = loss ? loss.low * 4 / 255 * (end ? 1 : clamp((t - .6) / 7)) : 0; U.mins.value = mins; fx.mins = mins; fx.wash = wx.wet; U.ash.value = water ? 0 : clamp(power * .9, .25, 1) * (1 - .6 * wx.wet) * (1 - Math.exp(-mins / 55));
         if (!end || this.lf !== front || this.lb !== d) { paintTrees(front); paintSpans(front); this.lf = front; this.lb = d; }
         // 洪水:動畫裡一秒當二十秒看,結束後照災後時間走;沒拉動時間時繼續流到十分鐘
         if (burst) { if (pre || t <= 0) run = 0; else if (!end) run = Math.max(0, t - wave0 * S / 46 - .8) * 20; else run = mins >= 1 ? 180 + mins * 60 : Math.max(180, run >= 600 ? 600 : run + clamp(now - tick, 0, .1) * 20); U.fw.value.y = run; if (burst.done && !loss && !pond) U.low.value = map.dam.deepest * .92 * (1 - Math.exp(-run / burst.tau)) * 4 / 255; }
-        U.front.value = front / S; U.kk.value = k;
+        U.front.value = front / S; U.kk.value = k; U.pl.value.w = !water && d.bed && map?.hill ? k : 0;
         // 波浪的時鐘在動畫結束後繼續走,直到水面平靜
         if (pre || t <= 0) tide = 0; else if (!end) tide = t; else if (mins > 1) tide = 60; else tide = tide ? Math.min(60, tide + clamp(now - tick, 0, .1)) : 60; tick = now; U.tm.value = now % 1e3;
         {
           const R = Math.max(2, d.rim * S), deep = Math.min(d.depth * S, 26), a = tide, big = water ? clamp(deep * .3, .5, 3.6) : .55 * power, calmed = clamp((40 - a) / 25);
           const open = !water || !a ? 0 : a < .35 ? Math.sin(a / .35 * Math.PI / 2) : Math.exp(-(a - .35) * .85) * Math.cos((a - .35) * 2.1);
-          U.wv.value.set(a >= 60 ? 0 : (a - (water ? .5 : 0)) * 23, big, water ? clamp(R * .32, 2, 5) : 1.6, a > 0 && a < 60 ? clamp(big * 7, 1.5, 22) : 0); U.cav.value.set(open * deep, Math.exp(-a / 14) * calmed, R);
+          U.wv.value.set(a >= 60 ? 0 : (a - (water ? .5 : 0)) * 23, big, water ? clamp(R * .32, 2, 5) : 1.6, water && a > 0 && a < 60 ? 1 : 0); U.cav.value.set(open * deep, Math.exp(-a / 14) * calmed, R);
         }
         rings.children.forEach((m, i) => { m.material.opacity = pre ? .75 : end ? 1 : clamp((front - labels[i].p.length()) / 10); });
         arrow.material.opacity = pre || end ? .95 : clamp((t - 4.5) / 1.5);
         shock.visible = !end && t > 0 && front < 220; shock.scale.setScalar(Math.max(.01, front)); shock.material.uniforms.a.value = clamp(1.2 - front / 150) * power;
         domes.forEach((m, i) => { const p = !end && t > 0 && d.pieces?.[i + 1], r = p ? (t - p.wait) * 46 : 0, far = p ? Math.max(6, p.r1 * S * 1.6) : 1; m.visible = r > 0 && r < far && p.v > 340; if (!m.visible) return; m.position.set(p.x * S, land(p.x * S, p.z * S), p.z * S); m.scale.setScalar(r); m.material.uniforms.a.value = (1 - r / far) * power; });
-        const live = !end && t > 0; flash.visible = live && t < 1.6 && fireK > 0; flash.position.set(0, 5, 0); flash.scale.setScalar(60 + 300 * clamp(t * 9)); flash.material.opacity = fireK * clamp(1 - t / 1.6) ** 2;
-        white.visible = live && t < .8 && fireK > 0; white.material.uniforms.a.value = fireK * (t < .05 ? 1 : Math.exp(-(t - .05) * 6) * clamp((.8 - t) * 4)) * .95;
+        const live = !end && t > 0; const quick = cur.film ? 2.6 : 1; flash.visible = live && t * quick < 1.6 && fireK > 0; flash.position.set(0, 5, 0); flash.scale.setScalar(60 + 300 * clamp(t * 9)); flash.material.opacity = fireK * clamp(1 - t * quick / 1.6) ** 2;
+        white.visible = live && t < .8 && fireK > 0; white.material.uniforms.a.value = fireK * (t < .03 ? 1 : cur.film ? Math.exp(-(t - .03) * 16) : t < .05 ? 1 : Math.exp(-(t - .05) * 6) * clamp((.8 - t) * 4)) * .95;
         const flick = .85 + .15 * Math.sin(now * 13) * Math.sin(now * 7.3); lamp.position.set(0, 14 + Math.min(40, Math.max(0, t) * 12), 0); lamp.intensity = live ? fireK * (water ? .9 : 2.2) * Math.exp(-t / 1.5) : end && !water ? fireK * (.22 + .2 * light.lamps) * flick * Math.exp(-mins / 80) : 0;
-        const murk = water || t <= 0 ? 0 : (.25 + .55 * fireK) * (end ? .75 * Math.exp(-mins / 90) : clamp(t / 3)); for (let i = 0; i < 3; i++) raw[i] = mix(light.hor[i], HAZE[i] * light.shade[i], murk); dome.U.hor.value.fromArray(raw); dome.U.murk.value = murk; dome.U.inv.value.copy(cam.projectionMatrixInverse); cam.updateMatrixWorld(); dome.U.wm.value.copy(cam.matrixWorld); scene.fog.color.setRGB(...raw).convertSRGBToLinear(); const thick = Math.max(wx.fog, wx.wet * (wx.snow ? .6 : .4)); scene.fog.near = mix(170, 40, thick) - 60 * murk * (1 - thick * .6); scene.fog.far = mix(950, 540, thick); drops.update(wx, cam, now, light, many * (pre ? .45 : 1), Weather.wind);
+        const murk = water || t <= 0 ? 0 : (.25 + .55 * fireK) * (end ? .75 * Math.exp(-mins / (90 - 60 * wx.wet)) : clamp(t / 3)); for (let i = 0; i < 3; i++) raw[i] = mix(light.hor[i], HAZE[i] * light.shade[i], murk); dome.U.hor.value.fromArray(raw); dome.U.murk.value = murk; dome.U.inv.value.copy(cam.projectionMatrixInverse); cam.updateMatrixWorld(); dome.U.wm.value.copy(cam.matrixWorld); scene.fog.color.setRGB(...raw).convertSRGBToLinear(); const thick = Math.max(wx.fog, wx.wet * (wx.snow ? .6 : .4)); scene.fog.near = mix(170, 40, thick) - 60 * murk * (1 - thick * .6); scene.fog.far = mix(950, 540, thick); drops.update(wx, cam, now, light, many * (pre ? .45 : 1), Weather.wind);
         U.fireK.value = fireK; U.wave.value = live ? clamp(1 - front / 130) * .8 : 0; U.hot.value = t <= 0 ? 0 : water ? (end ? .75 * Math.exp(-mins / 7) * Math.min(1, fireK * 1.3) : clamp(t / .8) * mix(.75 * Math.min(1, fireK * 1.3), 1, clamp((9 - t) / 5))) : fireK * (end ? .3 * Math.exp(-mins / 40) : .3 + .9 * Math.exp(-t / 3));
         fx.update(t, now, cam);
         // 後製:火球與火場上方的熱氣、地面震動的殘影、撞擊後噴到鏡頭上的塵土
@@ -3302,12 +3511,14 @@ const Stats = (() => {
   }
   function drawCut() {
     svg('cut', (w, h) => {
-      const R = hit.rim * Math.sqrt(hit.asp), D = hit.depth, slant = hit.skew ? 1 / Math.tan(Math.max(.3, fall.ang)) : 0, pen = Math.max(hit.pen, D), g = 72, k = Math.min((w * .56) / (2 * R), (h - g - 34) / pen, 40 / (D * .22)), c = w * .5, rx = R * k, dp = D * k, lip = D * .22 * k;
+      const cut = hit.skew ? hit.dir : hit.axis || hit.dir, R = hit.rim * P.rimAt(hit, ...cut), D = hit.depth, slant = hit.skew ? 1 / Math.tan(Math.max(.3, fall.ang)) : 0, pen = Math.max(hit.pen, D), tip = hit.bed ? Math.atan(-(hit.bed.sx * cut[0] + hit.bed.sz * cut[1])) : 0, g = 72 + Math.abs(tip) * 26, k = Math.min((w * .56) / (2 * R), (h - g - 34) / pen, 40 / (D * .22)), c = w * .5, rx = R * k, dp = D * k, lip = D * .22 * k;
       const nice = [1, 2, 5, 10, 20, 50, 100, 200, 500].filter(q => q * k < w * .3).pop() || .5, bk = 30 * k, house = bk < 58 && bk > 3;
-      return `<path d="M0 ${g}H${c - rx * 1.7}Q${c - rx * 1.1} ${g} ${c - rx} ${g - lip}Q${c} ${g + 2 * dp + lip} ${c + rx} ${g - lip}Q${c + rx * 1.1} ${g} ${c + rx * 1.7} ${g}H${w}V${h}H0Z" fill="${water ? '#3d7d96' : '#85705c'}"/>
-      ${house ? `<rect x="10" y="${g - bk}" width="${bk * .5}" height="${bk}" fill="#f5f3ee" stroke="#555"/><text x="10" y="${g - bk - 6}">${tr('10 層樓')}</text>` : ''}
-      <path d="M${c} ${g + dp}l${(pen - D) * k * slant} ${(pen - D) * k}" stroke="#15171a" stroke-width="3"/>${slant ? `<path d="M${c - 46 * slant / Math.hypot(1, slant)} ${g + dp - 46 / Math.hypot(1, slant)}L${c} ${g + dp}" stroke="#d9301a" stroke-width="2" stroke-dasharray="5 4"/>` : ''}<text x="${Math.min(w - 110, c + 8 + (pen - D) * k * slant)}" y="${Math.min(h - 8, g + pen * k + 4)}" style="fill:#fff">${tr('穿入 {0}', len(hit.pen))}</text>
-      <text x="${c}" y="16" text-anchor="middle">${tr(hit.asp > 1.02 ? '坑長 {0},深 {1}' : '坑寬 {0},深 {1}', len(2 * R), len(D))}</text>
+      // tip:沿剖面方向的坡度,地面跟著傾斜;坑底在畫面上的位置為 (bx, by)
+      const deg = tip * 180 / Math.PI, bx = c - dp * Math.sin(tip), by = g + dp * Math.cos(tip);
+      return `<g transform="rotate(${deg.toFixed(1)} ${c} ${g})"><path d="M${-w} ${g}H${c - rx * 1.7}Q${c - rx * 1.1} ${g} ${c - rx} ${g - lip}Q${c} ${g + 2 * dp + lip} ${c + rx} ${g - lip}Q${c + rx * 1.1} ${g} ${c + rx * 1.7} ${g}H${2 * w}V${3 * h}H${-w}Z" fill="${water ? '#3d7d96' : '#85705c'}"/></g>
+      ${house && !tip ? `<rect x="10" y="${g - bk}" width="${bk * .5}" height="${bk}" fill="#f5f3ee" stroke="#555"/><text x="10" y="${g - bk - 6}">${tr('10 層樓')}</text>` : ''}
+      <path d="M${bx} ${by}l${(pen - D) * k * slant} ${(pen - D) * k}" stroke="#15171a" stroke-width="3"/>${slant ? `<path d="M${bx - 46 * slant / Math.hypot(1, slant)} ${by - 46 / Math.hypot(1, slant)}L${bx} ${by}" stroke="#d9301a" stroke-width="2" stroke-dasharray="5 4"/>` : ''}<text x="${Math.min(w - 110, bx + 8 + (pen - D) * k * slant)}" y="${Math.min(h - 8, g + pen * k + 4)}" style="fill:#fff">${tr('穿入 {0}', len(hit.pen))}</text>
+      <text x="${c}" y="16" text-anchor="middle">${tr(hit.asp > 1.02 ? '坑長 {0},深 {1}' : '坑寬 {0},深 {1}', len(2 * hit.rim * Math.sqrt(hit.asp)), len(D))}</text>${hit.bed?.raw > .07 ? `<text x="${w - 12}" y="36" text-anchor="end">${tr('坡度 {0} 度', Math.round(Math.atan(hit.bed.raw) * 180 / Math.PI))}</text>` : ''}
       <path d="M12 ${h - 24}v5h${nice * k}v-5" fill="none" stroke="#fff" stroke-width="2"/><text x="12" y="${h - 6}" style="fill:#fff">${len(nice)}</text>`;
     });
   }
@@ -3355,7 +3566,7 @@ const Stats = (() => {
     const drop = metal => { const f = P.fall({ h: s.h * 1000, m: s.m * 1000, shape: s.shape, ld: s.ld, tumble: s.tum, metal, angle: s.ang }); return [f, P.impact(f, water ? 'water' : s.soil, eta)]; };
     [fall, hit] = drop(s.mat); hit.right = s.dir <= 180; hit.dir = [Math.sin(s.dir * Math.PI / 180), -Math.cos(s.dir * Math.PI / 180)]; hit.hard = s.soil === 'hard'; P.strew(hit); const flat = hit.eq || [hit.r20, hit.r5, hit.r1];
     // 讀到地形後,再算一次山坡與谷地的影響
-    if (off && real.hill && Math.max(Math.abs(off[0]), Math.abs(off[1])) < real.outer * .5) P.strew(hit, (x, z) => real.hill.H(x + off[0], z + off[1])); const eq = hit.eq || flat;
+    if (off && real.hill && Math.max(Math.abs(off[0]), Math.abs(off[1])) < real.outer * .5) { const H = (x, z) => real.hill.H(x + off[0], z + off[1]); P.perch(hit, H); P.strew(hit, H); } const eq = hit.eq || flat;
     const mt = P.METALS[s.mat], left = hit.m / (s.m * 1000), note = [tr('密度 {0} g/cm³,約 {1}°C 開始熔化。', sig(mt.rho / 1000, 3), sig(mt.Tm - 273, 3))];
     if (left < .5) note.push(tr('在空中熔掉大半,落地只剩 {0}% 的重量。', sig(left * 100)));
     if (s.mat !== 'w') { const [f, i] = drop('w'); if (f.pieces) { i.dir = hit.dir; P.strew(i); } note.push(tr('落地速度 {0},玻璃破裂半徑 {1}。同重量的鎢合金棒是 {2} 和 {3}。', spd(hit.v), len(flat[2]), spd(i.v), len(i.eq ? i.eq[2] : i.r1))); }
@@ -3374,6 +3585,8 @@ const Stats = (() => {
     const rows = [['落下總時間', time(fall.t)], ['最高速度', spd(fall.vmax)], ['大氣奪走的動能', Math.max(0, (1 - hit.E / (.5 * s.m * 1000 * (2 * 9.80665 * s.h * 1000 / (1 + s.h * 1000 / P.RE) + fall.side ** 2))) * 100).toFixed(1) + '%'], ['熔蝕掉的重量', (100 * (1 - hit.m / (s.m * 1000))).toFixed(2) + '%'], ...(fall.broke ? [['斷裂高度', len(fall.broke.h)], ['落地的碎塊數(估計)', sig(fall.n)], ['最大與最小碎塊', tr('{0}、{1}', kg(hit.pieces[0].m), kg(hit.pieces[hit.n - 1].m))], ['最慢的碎塊落地速度', speed(hit.pieces[hit.n - 1].v)], ['最後一塊晚多久落地', time(Math.max(...hit.pieces.map(p => p.late)))]] : [['最大受力佔強度的比例', fall.stress < .01 ? tr('不到 1%') : Math.round(fall.stress * 100) + '%']]), ['鼻端最大熱通量', sig(fall.qmax / 1e6) + ' MW/m²'], ['落地動能', sig(hit.E / 1e9) + ' GJ'], ['穿入深度', len(hit.pen)], ['相當地震規模', hit.mag < 0 ? tr('小於 0') : hit.mag.toFixed(1)]];
     if (fall.side) { rows.splice(2, 0, ['落地角度', Math.round(hit.deg) + '°'], ['投放時的橫向速度', spd(fall.side)], ['投放點到落點的水平距離', len(fall.range)]); if (hit.asp > 1.02) rows.push(['撞擊坑長 × 寬(示意)', len(2 * hit.rim * Math.sqrt(hit.asp)) + ' × ' + len(2 * hit.rim / Math.sqrt(hit.asp))]); }
     if (off && Math.hypot(...off) < 1 && real.b.total) { const n = [0, 0, 0], unit = tr(real.b.merged ? ' 處' : ' 棟'); let struck = 0; real.b.dist.forEach((d, i) => { const h = real.b.homes[i], [r, , hits] = hit.home ? hit.home(h[0], h[1], h[4]) : [d]; if (hits) struck++; if (r < hit.r20) n[0]++; else if (r < hit.r5) n[1]++; else if (r < hit.r1) n[2]++; }); if (hit.pieces) rows.push(['被碎片直接砸中的建築', struck.toLocaleString() + unit]); rows.push(['嚴重損毀的建築', n[0].toLocaleString() + unit], ['倒塌的建築', n[1].toLocaleString() + unit], ['玻璃破裂的建築', n[2].toLocaleString() + unit]); }
+    if (hit.bed?.tan && hit.bed.raw > .07) { const pc = (a, b) => { const v = Math.round((a / b - 1) * 100); return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%'; }; rows.push(['落點的坡度', Math.round(Math.atan(hit.bed.raw) * 180 / Math.PI) + '°'], ['和坡面的夾角', Math.round(hit.phi) + '°'], ['坡度對撞擊坑的影響', tr('寬 {0},深 {1}', pc(hit.rim, hit.flat.rim), pc(hit.depth, hit.flat.depth))]); }
+    if (hit.stagger < -.02) rows.push(['碎片先後落地讓玻璃破裂的範圍', tr('比同時落地小 {0}%', Math.round(-hit.stagger * 100))]);
     if (hit.relief) { const q = (eq[2] / flat[2]) ** 2 - 1; rows.push(['地形讓玻璃破裂的範圍', Math.abs(q) < .02 ? tr('面積和平地差不多,形狀改變') : tr(q < 0 ? '比平地小 {0}%' : '比平地大 {0}%', Math.round(Math.abs(q) * 100))]); }
     if (water) {
       const w = Nature.steam(hit.E) / 1000, l = off && Math.hypot(...off) < 1 && real.lake ? Nature.drain(real.lake, hit) : null; rows.push(['最多能煮乾的水', w >= 1 ? sig(w) + ' ' + tr('公噸') : sig(w * 1000) + ' kg']);
@@ -3389,17 +3602,50 @@ const Stats = (() => {
       }
     }
     if (!water) rows.push(['噴出物覆蓋(厚 1 公分)', len(hit.ejecta)]);
-    $('more').innerHTML = rows.map(([a, b]) => `<dt>${tr(a)}</dt><dd>${b}</dd>`).join('');
+    $('more').innerHTML = list(rows); extra = {}; soaked = scorched = null; tide(off);
     drawRod(); drawChart(); drawCut(); $('fragBox').hidden = !hit.pieces; drawFrag(); sync(); daylight();
     globe.setRings(rings.slice(1).map(r => [r[0], r[1]]));
     build(); fetchMap(); forecast();
     try { localStorage.setItem('rod1', JSON.stringify(s)); } catch {}
   }
+  const list = rows => rows.map(([a, b]) => `<dt>${tr(a)}</dt><dd>${b}</dd>`).join('');
+  // 晚一點才算好的數據,補在詳細數據後面;同一個名字的會換掉舊的
+  let extra = {}; const append = (key, rows) => { extra[key]?.remove(); const e = extra[key] = document.createElement('div'); e.className = 'more'; e.innerHTML = list(rows); $('more').append(e); };
+  // ---------- 湧浪 ----------
+  let swell = null, swellKey = '', swellJob = 0, swellT = 0, floor = null;
+  function tide(off) {
+    const ready = water && real !== 'wait' && (!real || off && Math.hypot(...off) < 1) && Math.abs(s.lat) < 84, key = ready ? [s.lat, s.lon, hit.rim.toPrecision(5), real ? real.X : 0].join() : ''; $('swellBox').hidden = !water;
+    if (key && key === swellKey && swell) return surge(); swellKey = key; swell = null; const id = ++swellJob; clearTimeout(swellT); site.surge([0, 1, 1]); $('swellNote').textContent = tr(water ? '正在計算湧浪' : ''); $('swell').hidden = true; if (!key) return;
+    swellT = setTimeout(async () => {
+      const m = real, lake = m?.lake && !m.lake.ocean ? m.lake : null, shot = hit; let src = Swell.source(shot, lake ? lake.depth : 4000), half = Swell.reach(src); if (lake) half = Math.min(half, m.outer);
+      // 高度資料依範圍分級,範圍差不多時沿用
+      const size = 1000 * 1.5 ** Math.ceil(Math.log(half / 1000) / Math.log(1.5)), at = [s.lat, s.lon, size].join(); let g = null;
+      if (!lake) { if (floor?.at === at) g = floor.g; else { try { g = await RealMap.seabed(s.lat, s.lon, size); } catch (e) { console.warn('海深資料載入失敗', e); } if (id !== swellJob) return; floor = { at, g }; } if (!g) { $('swellNote').textContent = tr('讀不到這裡的海深資料,無法計算湧浪。'); return; } src = Swell.source(shot, Math.max(3, -g(0, 0) || 0)); half = Math.min(half, Math.max(Swell.reach(src), 200)); }
+      // 地圖範圍內的海岸線以地圖為準
+      const N = 512, wet = (x, z) => { const r = Math.max(Math.abs(x), Math.abs(z)); if (!m || r > m.outer * .98) return null; const k = r < m.inner * .98 ? 0 : 1, R = k ? m.outer : m.inner; return m.sea[k][(Math.floor((z / R + 1) * N / 2) * N + Math.floor((x / R + 1) * N / 2)) * 4] > 70; };
+      const ground = (x, z) => { const w = wet(x, z), h = g ? g(x, z) : 0; if (lake) return w ? -lake.depth : Math.max(1, m.hill ? m.hill.H(x, z) : 1); return w === null ? h < 0 ? h : Math.max(.5, h) : w ? Math.min(-2, h) : Math.max(1, h || 0); };
+      swell = Swell.spread(src, half, ground); swell.lake = !!lake; surge();
+    }, 300);
+  }
+  // 把算好的湧浪放進面板和現場
+  function surge() {
+    const w = swell, near = w.shores.filter(q => real && q.r < real.inner * 1.1).reduce((a, q) => !a || q.run > a.run ? q : a, null); site.surge(near ? [near.run, near.r, w.s.q] : [0, 1, 1]);
+    const rows = [['推出的浪高(離落點 {0}處)', len(2 * w.s.at(3 * w.s.R)), len(3 * w.s.R)]]; if (w.first) { rows.push(['浪最先到岸', tr('{0}後,在 {1}外', time(w.first.t), len(w.first.r))], ['岸邊最高溯上(估計)', tr('{0},{1}後到達', len(w.worst.run), time(w.worst.t))]); if (w.wide) rows.push(['溯上超過 50 公分的岸線長度', len(w.wide)]); } 
+    append('swell', rows.map(([a, b, c]) => [tr(a, c), b])); $('swell').hidden = false;
+    $('swellNote').textContent = w.first ? tr('越深的藍色浪越高,白線是同時到達的位置,岸邊的紅點代表水會沖上陸地。') + (I18n.lang === 'en' ? ' ' : '') + tr('投放後拉動災後時間,紅線是那時的波前。') : tr(w.lake ? '這道浪在湖裡傳 {0}就低於 5 公分,到不了岸邊。' : '這道浪傳 {0}外就低於 5 公分,到不了岸邊。', len(w.half)); drawSwell();
+  }
+  function drawSwell() { if (water && swell && !$('swell').hidden) Swell.draw($('swell'), swell, { min: s.done ? later : 0, len, time: t => t < 60 ? tr('{0} 秒', t) : t < 5400 ? tr('{0} 分鐘', t / 60) : tr('{0} 小時', t / 3600), north: tr('上方為北') }); }
+  // ---------- 火災延燒 ----------
+  let scorched = null;
+  function fireRows() {
+    const F = site.blaze; if (!F || scorched === F) return; scorched = F; const rows = [], homes = (site.map ? site.map.b : null); if (homes) rows.push(['六小時內延燒的建築(估計)', F.n.toLocaleString() + tr(homes.merged ? ' 處' : ' 棟')]); if (F.wood > 100 || F.dry?.wood > 100) rows.push(['六小時內燒掉的樹林(估計)', area(F.wood)]);
+    const sum = q => q.n * 200 + q.wood; if (F.dry && sum(F.dry) > 200) { const cut = Math.round((1 - sum(F) / sum(F.dry)) * 100); if (cut > 1) rows.push(['潮溼讓延燒的範圍', tr('比晴天小 {0}%', cut)]); } append('fire', rows);
+  }
   // 洪水算好後補上淹水的範圍;算是在投放之後才開始
   let soaked = null;
   function floodRows() {
     const F = site.burst; if (!F?.done || soaked === F) return; soaked = F; const n = real.b.homes.reduce((a, h) => a + !!F.at(h[0], h[1]), 0);
-    $('more').insertAdjacentHTML('beforeend', [['洪水淹過的面積(現場範圍內)', area(F.area)], ['淹水超過 30 公分的建築', n.toLocaleString() + tr(real.b.merged ? ' 處' : ' 棟')]].map(([a, b]) => `<dt>${tr(a)}</dt><dd>${b}</dd>`).join(''));
+    append('flood', [['洪水淹過的面積(現場範圍內)', area(F.area)], ['淹水超過 30 公分的建築', n.toLocaleString() + tr(real.b.merged ? ' 處' : ' 棟')]]);
   }
   // ---------- 線上地圖 ----------
   function fetchMap() {
@@ -3464,21 +3710,37 @@ const Stats = (() => {
     return tb > anim.t2 ? two(k / cut, anim.t2, anim.k2, tb) : t1 + (tb - t1) * k / cut;
   };
   const lock = b => { $('go').textContent = tr(b ? '略過動畫' : '再投放一次'); document.querySelectorAll('#panel input,#panel select,#panel button:not(#go)').forEach(e => e.disabled = b); if (!b) $('soil').disabled = water; $('hud').hidden = !b; $('hint').hidden = b; };
-  function finish() { if (!anim?.hit) Sound.stop(); anim = null; s.done = true; globe.setDrop(null); globe.setBlast(null); play(false); site.cur.el = .62; lock(false); build(); setLater(0); view('site'); }
+  function finish() { if (!anim?.hit) Sound.stop(); anim = null; s.done = true; $('stage').classList.remove('film'); site.cur.film = null; site.cur.dist = 270; globe.setDrop(null); globe.setBlast(null); play(false); site.cur.el = .62; lock(false); build(); setLater(0); view('site'); }
   // 震波以每秒 46 單位擴散,玻璃在它掃過一半範圍時碎裂
   const boom = () => { const n = real && real !== 'wait' ? real.b.homes.some(([x, z, r, , w]) => { const q = hit.home ? hit.home(x, z, w)[0] : r; return r > hit.rim && q < hit.r1; }) : real === null && !water; Sound.impact(hit.tnt, water, n ? 1.1 : null); if (anim) anim.hit = true; };
   $('go').onclick = () => {
     if (anim) return finish();
     settle(); play(false); setLater(0); Stats.drop(s); Sound.release();
     if (innerWidth <= 640) scrollTo({ top: 0 });
-    s.done = false; build(); ren.compile(site.scene, site.cam); site.cur.az = hit.skew ? site.clearView(sideOn(), .3) - (calm ? 0 : .1) : site.clearView(.6) - (calm ? 0 : .2); site.cur.el = calm ? .62 : .36; site.cur.dist = 270;
+    const cine = film && !calm; s.done = false; build(); ren.compile(site.scene, site.cam); site.cur.az = hit.skew ? site.clearView(sideOn(), .3) - (calm ? 0 : .1) : site.clearView(.6) - (calm ? 0 : .2); site.cur.el = calm ? .62 : .36; site.cur.dist = 270;
     if (calm) { boom(); return finish(); }
     const split = Math.min(120e3, s.h * 600), t1 = fall.path.find(p => p.h <= split).t;
     chase.setRod(s.shape, s.ld, fall.tumble, P.METALS[s.mat].color, water); ren.compile(chase.scene, chase.cam); globe.stopFly();
     // 最後 14 公里放慢,看得清楚穿過雲層;本來就慢的棒子照原速度
     const t2 = fall.path.find(p => p.h <= Math.min(14e3, split)).t, k2 = clamp(1 - (fall.t - t2) / (fall.t - t1), .4, .55);
-    anim = { c: 0, t1, t2, k2, A: 4.8, B: 6, tb: fall.broke?.t, n: 1 }; view('globe'); lock(true);
+    anim = { c: 0, t1, t2, k2, A: cine ? 7 : 4.8, B: cine ? 10 : 6, C: cine ? 1.9 : .45, tb: fall.broke?.t, n: 1, film: cine, az: site.cur.az, low: cine ? clamp(site.above(site.cur.az) + .04, .07, .6) : 0 }; $('stage').classList.toggle('film', cine); view('globe'); lock(true);
   };
+  // ---------- 電影式運鏡 ----------
+  // 太空:從棒子後方俯瞰地球,再拉到側面(在 Globe 裡)。墜落:三個鏡頭,先由後方繞到側面,再貼近棒頭仰看,最後俯衝地面;會斷裂時最後改為側面遠景。撞擊:低角度等它落下,撞擊瞬間放慢,再往後上方拉開
+  let film = true; try { film = localStorage.getItem('rodCam') !== 'std'; } catch {}
+  $('camM').value = film ? 'film' : 'std'; $('camM').onchange = e => { film = e.target.value === 'film'; try { localStorage.setItem('rodCam', film ? 'film' : 'std'); } catch {} };
+  // 每個鏡頭:[開始, 結束, 起點, 終點],位置為 [水平角, 仰角(往上看地面為正), 距離, 沿棒身看向哪裡]
+  const SHOTS = [[0, .36, [1.9, .95, 26, 1], [.35, .12, 17, 0]], [.36, .68, [-.75, -.5, 12, -3], [-.1, -.36, 15, -2]], [.68, 1, [.5, .7, 21, -1], [.1, .66, 18, -3]]], APART = [.5, 1, [.75, .1, 20, 1], [-.25, .22, 30, 3]];
+  function shot(k) {
+    const list = anim.tb ? [SHOTS[0], [.36, .5, ...SHOTS[1].slice(2)], APART] : SHOTS, [a, b, p, q] = list.find(o => k < o[1]) || list.at(-1), e = ease(clamp((k - a) / (b - a))); return { yaw: mix(p[0], q[0], e), pitch: mix(p[1], q[1], e), dist: mix(p[2], q[2], e), look: mix(p[3], q[3], e) };
+  }
+  // 撞擊前後的鏡頭;t 為撞擊後秒數
+  function crane(t) {
+    const c = site.cur, back = ease(clamp((t - .15) / 4.5)), up = ease(clamp((t - 1) / 5.5)), end = ease(clamp((t - 6) / 3.2)); c.az = anim.az + .1 * (t + 2) * (1 - end * .4); c.dist = mix(mix(112 - 6 * clamp(t + 1.9, 0, 2), 300, back), 270, end); c.el = mix(mix(anim.low, Math.max(.4, anim.low), up), .62, end);
+    c.film = { look: t < 0 ? mix(46, 26, ease(clamp((t + 1.9) / 1.7))) : mix(mix(26, 30, clamp(t / 1.5)), 4, ease(clamp((t - 2.5) / 4))), fov: t < 0 ? mix(46, 38, ease(clamp((t + 1.9) / 1.8))) : mix(mix(38, 50, ease(clamp(t / 1.4))), 42, ease(clamp((t - 3) / 5))) };
+  }
+  // 撞擊瞬間放慢到三成,一秒多後回到正常速度
+  const pace3 = t => t < -.12 || t > 1.1 ? 1 : t < .35 ? .3 : mix(.3, 1, (t - .35) / .75);
   // 斜向撞擊從側面看。地球、墜落、現場三個鏡頭都在航線的同一側:往東飛的在畫面上往右,往西飛的往左
   const right = () => hit.right, sideOn = () => { const [x, z] = hit.dir; return right() ? Math.atan2(-z, x) : Math.atan2(z, -x); };
   const hud = p => { $('hH').textContent = p.h >= 1e6 ? Math.round(p.h / 1000).toLocaleString() + ' km' : (p.h / 1000).toFixed(1) + ' km'; $('hV').textContent = spd(p.v); $('hT').textContent = time(p.t); const m = p.M * 100; $('hM').textContent = (m > 99.95 ? '100' : m >= 10 ? m.toFixed(1) : m.toFixed(2)) + '%'; $('hMt').textContent = tr('剩餘重量') + (p.n > 1 ? ' · ' + tr('{0} 塊', sig(p.n)) : ''); };
@@ -3508,7 +3770,7 @@ const Stats = (() => {
   let later = 0, playing = false; const LAST = 360;
   function setLater(v) {
     later = v <= 0 ? 0 : LAST * (v / 100) ** 2.2; $('laterR').value = v; const m = Math.round(later), t = m < 1 ? tr('剛撞擊後') : tr('撞擊後 {0}', m < 60 ? tr('{0} 分鐘', m) : m % 60 ? tr('{0} 小時 {1} 分鐘', Math.floor(m / 60), m % 60) : tr('{0} 小時', m / 60));
-    $('laterT').textContent = t; $('laterR').setAttribute('aria-valuetext', t); site.after(later); daylight();
+    drawSwell(); $('laterT').textContent = t; $('laterR').setAttribute('aria-valuetext', t); site.after(later); daylight();
   }
   const play = on => { playing = on; $('laterP').setAttribute('aria-pressed', on); $('laterP').setAttribute('aria-label', tr(on ? '暫停' : '快轉災後變化')); };
   $('laterR').oninput = e => { play(false); setLater(+e.target.value); };
@@ -3560,10 +3822,10 @@ const Stats = (() => {
     if (w !== W || h !== H) { W = w; H = h; ren.setSize(w, h, false); $('stage').style.setProperty('--sc', Math.round(clamp(Math.min(w * .38, h * .42), 110, 230)) + 'px'); for (const c of [globe, chase, site]) { c.cam.aspect = w / h; c.cam.updateProjectionMatrix(); } }
     let act = s.view === 'site' ? site : globe, lab = act === site, tS = s.done ? Infinity : -Infinity;
     if (anim) {
-      anim.c += dt; const { c, A, B, t1 } = anim; lab = false;
-      if (c < A) { const k = c / A, p = at(t1 * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = globe; globe.setDrop({ at: q => { const o = at(q * fall.t); return { alt: o.h / P.RE, a: fall.range / P.RE - o.a }; }, now: p.t / fall.t, dir: s.dir, right: right(), k }); }
-      else if (c < A + B) { const k = (c - A) / B, p = at(clock(k)); hud(p); if (p.n > anim.n) { if (anim.n < 2) Sound.crack(); anim.n = p.n; } Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q, p.g, fall.range - p.a * P.RE, !!hit.skew && right(), p); globe.setDrop(null); }
-      else { tS = c - A - B - .45; act = site; if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t, M: fall.m / (s.m * 1000), n: fall.n }); if (tS > 0) $('hud').hidden = true; site.cur.az += dt * (hit.skew ? .02 : .05); lab = tS > 5.2; site.cur.el = mix(.36, .62, ease(clamp((tS - 3.4) / 4))); if (tS > 9.4) {
+      anim.c += dt * (anim.film ? pace3(anim.c - anim.A - anim.B - anim.C) : 1); const { c, A, B, C, t1 } = anim; lab = false;
+      if (c < A) { const k = c / A, p = at(t1 * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = globe; globe.setDrop({ at: q => { const o = at(q * fall.t); return { alt: o.h / P.RE, a: fall.range / P.RE - o.a }; }, now: p.t / fall.t, dir: s.dir, right: right(), k, film: anim.film }); }
+      else if (c < A + B) { const k = (c - A) / B, p = at(clock(k)); hud(p); if (p.n > anim.n) { if (anim.n < 2) Sound.crack(); anim.n = p.n; } Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q, p.g, fall.range - p.a * P.RE, !!hit.skew && right(), p, anim.film ? shot(k) : null); globe.setDrop(null); }
+      else { tS = c - A - B - C; act = site; if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t, M: fall.m / (s.m * 1000), n: fall.n }); if (tS > 0) $('hud').hidden = true; lab = tS > (anim.film ? 7 : 5.2); if (anim.film) crane(tS); else { site.cur.az += dt * (hit.skew ? .02 : .05); site.cur.el = mix(.36, .62, ease(clamp((tS - 3.4) / 4))); } if (tS > 9.4) {
         // 夠大的撞擊再從太空看一次。真實範圍在這個高度小得看不見,放大多少倍寫在畫面上
         const ts = tS - 9.4, big = hit.tnt > .05 && hit.v > 900; if (!big || ts > 6.5) { finish(); tS = Infinity; }
         else { const R = clamp(.012 + .0052 * (Math.log10(hit.tnt) + 1), .012, .036); act = globe; lab = false; globe.setBlast({ t: ts, R, water, dir: s.dir, lean: hit.skew }); $('hint').hidden = false; $('hint').textContent = tr('從太空看同一次撞擊,範圍放大約 {0} 倍才看得見', sig(R * P.RE / hit.r1, 1)); }
@@ -3571,7 +3833,7 @@ const Stats = (() => {
     }
     $('later').hidden = !(s.done && !anim && act === site);
     if (playing) { if ($('later').hidden) play(false); else { const v = Math.min(100, +$('laterR').value + dt * 6); setLater(v); if (v >= 100) play(false); } }
-    if (anim || s.done) { site.think(); if (s.done && site.burst) floodRows(); } if (act === globe) globe.update(dt, now, calm); if (act === site) site.update(tS, calm ? 3 : now); pace(dt, act === chase || act === site && tS > 0); const seen = scope(); $('credit').hidden = !seen && (act !== site || !real || real === 'wait');
+    if (anim || s.done) { site.think(); if (s.done && !anim && act === site) { if (site.burst) floodRows(); if (!water) fireRows(); } } if (act === globe) globe.update(dt, now, calm); if (act === site) site.update(tS, calm ? 3 : now); pace(dt, act === chase || act === site && tS > 0); const seen = scope(); $('credit').hidden = !seen && (act !== site || !real || real === 'wait');
     if (act === site && site.shadows(tS)) ren.shadowMap.needsUpdate = true;
     ren.render(act.scene, act.cam);
     // 低畫質不做後製;減少動態效果時不模糊也不扭曲
@@ -3639,7 +3901,7 @@ const Stats = (() => {
   $('pos').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); };
   $('pos').onchange = e => { const p = Coord.parse(e.target.value, [s.lat, s.lon], CITIES.map(c => [c[0], tr(c[0]), c[1], c[2]])); if (p) { move(...p, true); e.target.value = Coord.format(s.lat, s.lon); } posBad(!p, p?.guess); };
   $('vGlobe').onclick = () => view('globe'); $('vSite').onclick = () => view('site'); $('vAim').onclick = () => { reaim(); calc(); view('site'); };
-  const ro = new ResizeObserver(() => { drawRod(); drawChart(); drawCut(); drawFrag(); });
+  const ro = new ResizeObserver(() => { drawRod(); drawChart(); drawCut(); drawFrag(); drawSwell(); });
 
   // --cr、--hh:來源標示與提示折成好幾行時,其他東西往上讓
   globe.cur.lat = clamp(s.lat, -89.9, 89.9); globe.cur.lon = s.lon; quality(qual === 'auto' ? level : qual); globe.target(s.lat, s.lon, false); if (wxMode !== 'auto') setWx(Weather.PRESET[wxMode]); calc(); view(s.view); ro.observe($('panel')); new ResizeObserver(() => $('stage').style.setProperty('--cr', Math.max(0, $('credit').offsetHeight - 20) + 'px')).observe($('credit')); new ResizeObserver(() => $('stage').style.setProperty('--hh', Math.max(0, $('hint').offsetHeight - 34) + 'px')).observe($('hint')); $('load').remove();
