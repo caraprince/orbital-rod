@@ -173,12 +173,27 @@
     $('more').innerHTML = list(rows); extra = {}; soaked = scorched = null; tide(off);
     drawRod(); drawChart(); drawCut(); $('fragBox').hidden = !hit.pieces; drawFrag(); sync(); daylight();
     globe.setRings(rings.slice(1).map(r => [r[0], r[1]]));
-    build(); fetchMap(); forecast();
+    build(); fetchMap(); forecast(); census();
     try { localStorage.setItem('rod1', JSON.stringify(s)); } catch {}
   }
   const list = rows => rows.map(([a, b]) => `<dt>${tr(a)}</dt><dd>${b}</dd>`).join('');
   // 晚一點才算好的數據,補在詳細數據後面;同一個名字的會換掉舊的
   let extra = {}; const append = (key, rows) => { extra[key]?.remove(); const e = extra[key] = document.createElement('div'); e.className = 'more'; e.innerHTML = list(rows); $('more').append(e); };
+  // ---------- 傷亡 ----------
+  // 人口要連線讀取,停下來一會兒才算;算好之前舊數字變淡
+  let headJob = 0, headT = 0, crowd = null;
+  const heads = n => n > 0 && n < 1 ? tr('不到 1 人') : n >= 1e4 && I18n.lang !== 'en' ? sig(n / 1e4) + ' 萬人' : sig(Math.round(n)) + tr(' 人');
+  function census() {
+    const id = ++headJob, shot = hit, { lat, lon } = s, R = People.reach(shot), old = crowd && crowd.lat === lat && crowd.lon === lon; clearTimeout(headT);
+    const show = (a, b, dim) => { $('oD').textContent = a; $('oH').textContent = b; for (const k of ['oD', 'oH']) $(k).classList.toggle('old', dim); };
+    if (old) for (const k of ['oD', 'oH']) $(k).classList.add('old'); else show('…', '…', true);
+    headT = setTimeout(async () => {
+      if (!old || crowd.R < R) { try { const at = await People.load(lat, lon, R * 1.2); if (id !== headJob) return; crowd = { lat, lon, R: R * 1.2, at }; } catch (e) { if (id !== headJob) return; console.warn('人口資料載入失敗', e); show('—', '—', true); append('toll', [['傷亡', tr('讀不到人口資料')]]); return; } }
+      // 進入空氣的能量減半與加倍時,半徑約為 0.79 與 1.26 倍
+      const [m, a, b] = [1, .5 ** (1 / 3), 2 ** (1 / 3)].map(k => People.toll(shot, crowd.at, k)), span = i => { const v = [m[i], a[i], b[i]], lo = heads(Math.min(...v)), hi = heads(Math.max(...v)); const same = [' 萬人', tr(' 人')].find(u => u && lo.endsWith(u) && hi.endsWith(u)); return lo === hi ? lo : tr('{0} 到 {1}', same ? lo.slice(0, -same.length) : lo, hi); };
+      show(heads(m[0]), heads(m[1]), false); append('toll', [['震波範圍內的居民(估計)', heads(m[2])], ['死亡的可能範圍', span(0)], ['受傷的可能範圍', span(1)]]);
+    }, old ? 150 : 600);
+  }
   // ---------- 湧浪 ----------
   let swell = null, swellKey = '', swellJob = 0, swellT = 0, floor = null;
   function tide(off) {

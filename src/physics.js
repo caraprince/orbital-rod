@@ -188,7 +188,7 @@ const Physics = (() => {
     if (ps) for (const p of ps) { p.E = .5 * p.m * p.v * p.v; const q = dent(p, ground, f.rho); p.rim = q.rim; p.depth = q.depth; p.r1 = one * Math.cbrt(p.E); }
     return {
       ground, rho: f.rho, main: { m: main.m, v: main.v, ang: main.ang, area: main.area }, E, tnt: E / TNT, tnt1: ps ? ps[0].E / TNT : E / TNT, Eair, n: f.n, pieces: ps, m: ps ? ps.reduce((s, p) => s + p.m, 0) : f.m, v: main.v, deg, asp: ground === 'water' ? 1 : oval(deg), skew: deg >= 89.5 ? 0 : .95 * Math.cos(main.ang), dir: [1, 0], rim, depth, pen,
-      r20: radiusFor(138e3, Eair), r5: radiusFor(34.5e3, Eair), r1, r2: radiusFor(13.8e3, Eair), r10: radiusFor(69e3, Eair), r100: radiusFor(690e3, Eair), fell: felling(Eair),
+      r20: radiusFor(138e3, Eair), r5: radiusFor(34.5e3, Eair), r1, r2: radiusFor(13.8e3, Eair), r10: radiusFor(69e3, Eair), r12: radiusFor(82.7e3, Eair), r100: radiusFor(690e3, Eair), fell: felling(Eair),
       ejecta: Math.cbrt((2 * R) ** 4 / (112 * .01)),
       mag: .67 * Math.log10(E) - 5.87
     };
