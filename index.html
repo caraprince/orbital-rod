@@ -156,7 +156,7 @@ progress{width:220px;accent-color:var(--hot)}
   <div class="f"><label for="pos">座標</label><input type="text" id="pos" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="posNote"><p id="posNote" class="lead">可以貼上 Google 地圖的座標或 Plus Code,例如 24°47'15.4"N 120°59'51.3"E</p></div>
   <div class="f"><label for="soil">地面材質</label><select id="soil"><option value="soft">軟岩、硬土</option><option value="soil">乾土</option><option value="hard">硬岩</option></select><p id="soilNote" class="lead" hidden>落點在海上,自動使用海水。</p></div>
   <div class="f"><label for="gnd">現場地面</label><select id="gnd"><option value="photo">衛星與空拍影像</option><option value="map">地圖</option></select><p id="gndNote" class="lead"></p></div>
-  <div class="f"><label for="sunM">現場光線</label><select id="sunM"><option value="auto">依落點當地時間</option><option value="day">白天</option><option value="dusk">黃昏</option><option value="night">夜晚</option></select><p id="sunT" class="lead" style="margin-top:6px"></p></div>
+  <div class="f"><label for="sunM">現場光線</label><select id="sunM"><option value="auto">依落點當地時間</option><option value="day">白天</option><option value="dusk">黃昏</option><option value="night">夜晚</option></select><p id="sunT" class="lead" style="margin-top:6px"></p><p class="lead" style="margin-top:6px">傷亡人數也依這裡的時段推估。</p></div>
   <div class="f"><label for="wxM">現場天氣</label><select id="wxM"><option value="auto">落點的即時天氣</option><option value="clear">晴天</option><option value="cloudy">陰天</option><option value="rain">下雨</option><option value="snow">下雪</option><option value="fog">起霧</option></select><p id="wxT" class="lead" style="margin-top:6px"></p></div>
   <div class="f"><label for="camM">運鏡</label><select id="camM"><option value="film">電影式</option><option value="std">標準</option></select><p class="lead" style="margin-top:6px">電影式會切換鏡頭跟拍整段墜落,撞擊瞬間放慢。</p></div>
   <div class="f"><label for="qual">特效畫質</label><select id="qual"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select><p class="lead" style="margin-top:6px">畫面不順時請選「低」,會減少煙塵與碎片,並關閉陰影和光暈等後製效果。</p></div>
@@ -206,18 +206,20 @@ progress{width:220px;accent-color:var(--hot)}
     <li>湧浪以 Wünnemann 等人 (2010) 的坑緣波公式估計浪高,週期取爆炸水波的 2π√(空腔半徑 ÷ g),再用真實海深算出行進速度、淺水增高、碎浪與繞過岬角的減弱。這種浪比地震海嘯短得多,傳得越遠衰減越快。斷成多塊時只算最重的一塊。</li>
     <li>溯上高度用 Hunt 公式與粗略的岸坡估計,沒有計算港灣共振、堤防、潮汐與海底滑坡。海深資料在近岸很粗略,湖深依面積推估。這是示意,不能當作海嘯警報或防災依據。</li>
     <li>建築受損只看離落點的距離,不分構造與遮蔽,大型建築整棟套用同一種程度。地圖無法載入時改用示意街區。</li>
-    <li>傷亡是粗估:人口取自歐盟 GHS-POP 2025 年的推估網格,約 90 公尺一格,算的是居住地的人數,不分白天夜晚,上班或觀光人潮不在內。資料沒收錄的小聚落會算成 0 人。撞擊坑內與 12 psi 以上全數死亡;5 到 12 psi 死亡 50%、受傷 40%;2 到 5 psi 是 5% 與 45%;1 到 2 psi 受傷 25%。比例取自美國國會技術評估局 (1979) 的百萬噸級核爆案例,小型爆炸的風壓很短,實際傷亡可能較少。</li>
+    <li>人口取自歐盟 GHSL 2025 年的推估網格,約 90 公尺一格。原始資料是居住人口,當作夜晚的人數;資料沒收錄的小聚落會算成 0 人。平日白天的人數是推估:假設六成的人離家上班、上學或外出,依非住宅建築的體積與距離分配到附近,總人數不變。</li>
+    <li>日夜推估以東京、倫敦、紐約、台灣共 28 個區的官方日夜人口校準,多數區誤差在五成以內,商業中心常低估,有的不到實際的一半。不含觀光客、假日與活動人潮。傷亡採哪個時段跟著「現場光線」,早晚的比例是假設值。</li>
+    <li>撞擊坑內與 12 psi 以上算全數死亡;5 到 12 psi 死亡 50%、受傷 40%;2 到 5 psi 是 5% 與 45%;1 到 2 psi 受傷 25%。比例取自美國國會技術評估局 (1979) 的百萬噸級核爆案例,小型爆炸的風壓很短,實際傷亡可能較少。</li>
     <li>傷亡只計算撞擊坑與震波,不含火災、洪水、湧浪、山崩與後續醫療的影響,也不考慮避難或預警。可能範圍是把進入空氣的能量減半與加倍各算一次,沒有包含傷亡比例與人口資料本身的誤差。</li>
     <li>即時天氣取自挪威氣象局的全球預報,是電腦推估的現況,不是測站觀測,山區和海邊可能不準。天氣會影響火災延燒、山崩、雪崩與落塵,不影響落下過程和震波。快轉災後時間時,天氣維持不變。</li>
     <li>日夜依落點的太陽位置計算。地球上的雲是固定的 NASA 衛星雲圖,不是即時天氣。墜落與現場動畫的時間經過調整,雲層與尾焰是示意。火球、煙塵、起火點、碎片和建築殘破的樣子只是視覺效果,不是計算結果。擋住落點的高樓會切開一個圓洞,方便看到現場。</li>
    </ul>
-   <p class="lead" style="margin-top:12px">公式來源:<a href="https://impact.ese.ic.ac.uk/ImpactEarth/ImpactEffects/effects.pdf">Collins 等人 (2005)</a>、<a href="https://arxiv.org/pdf/2203.07476">Holsapple 縮放律與材料常數</a>、<a href="https://doi.org/10.1029/2009RG000308">Wünnemann 等人 (2010)</a>、<a href="https://arxiv.org/pdf/1904.11636">Takizawa、Katsuragi (2019)</a>、<a href="https://doi.org/10.1007/s13595-019-0829-8">Cruz、Alexander (2019)</a>、<a href="https://ota.fas.org/reports/7906.pdf">美國國會技術評估局 (1979)</a>、<a href="https://human-settlement.emergency.copernicus.eu/ghs_pop2023.php">GHS-POP R2023A (European Commission, JRC, CC BY 4.0)</a>。地球影像與雲圖:NASA Blue Marble。夜間燈光:NASA Black Marble。國界:Natural Earth。現場地圖:<a href="https://openfreemap.org">OpenFreeMap</a> © OpenMapTiles,資料 © OpenStreetMap 貢獻者。<span>地形:</span><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles 與各國測繪資料</a></p>
+   <p class="lead" style="margin-top:12px">公式來源:<a href="https://impact.ese.ic.ac.uk/ImpactEarth/ImpactEffects/effects.pdf">Collins 等人 (2005)</a>、<a href="https://arxiv.org/pdf/2203.07476">Holsapple 縮放律與材料常數</a>、<a href="https://doi.org/10.1029/2009RG000308">Wünnemann 等人 (2010)</a>、<a href="https://arxiv.org/pdf/1904.11636">Takizawa、Katsuragi (2019)</a>、<a href="https://doi.org/10.1007/s13595-019-0829-8">Cruz、Alexander (2019)</a>、<a href="https://ota.fas.org/reports/7906.pdf">美國國會技術評估局 (1979)</a>、<a href="https://human-settlement.emergency.copernicus.eu/download.php">GHSL R2023A (European Commission, JRC, CC BY 4.0)</a>。地球影像與雲圖:NASA Blue Marble。夜間燈光:NASA Black Marble。國界:Natural Earth。現場地圖:<a href="https://openfreemap.org">OpenFreeMap</a> © OpenMapTiles,資料 © OpenStreetMap 貢獻者。<span>地形:</span><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles 與各國測繪資料</a></p>
    <p class="lead" style="margin-top:12px">本頁使用 Google Analytics 統計使用人數,以及每次投放的高度、重量與形狀,不記錄落點。</p>
    <p class="lead" style="margin-top:12px">程式碼以 Apache 2.0 授權開源,© 2026 caraprince。<a href="https://github.com/caraprince/orbital-rod" target="_blank" rel="noopener">原始碼與授權</a></p>
   </details>
  </section>
  <section id="out" aria-label="災害範圍">
-  <div class="nums"><div><b id="oV"></b><span id="oVs"></span></div><div><b id="oE"></b><span id="oEs"></span></div><div><b id="oC"></b><span id="oCs">撞擊坑直徑</span></div><div><b id="oA"></b><span>玻璃破裂範圍面積</span></div><div><b id="oD"></b><span>預估死亡</span></div><div><b id="oH"></b><span>預估受傷</span></div></div>
+  <div class="nums"><div><b id="oV"></b><span id="oVs"></span></div><div><b id="oE"></b><span id="oEs"></span></div><div><b id="oC"></b><span id="oCs">撞擊坑直徑</span></div><div><b id="oA"></b><span>玻璃破裂範圍面積</span></div><div><b id="oD"></b><span id="oDs">預估死亡</span></div><div><b id="oH"></b><span id="oHs">預估受傷</span></div></div>
   <div id="bars"></div>
  </section>
 </main>
@@ -235,18 +237,25 @@ progress{width:220px;accent-color:var(--hot)}
 const I18n = (() => {
   const EN = {
     "軌道刺針": "Orbital Needle",
-    "預估死亡": "Estimated deaths",
-    "預估受傷": "Estimated injuries",
+    "預估死亡({0})": "Estimated deaths ({0})",
+    "預估受傷({0})": "Estimated injuries ({0})",
+    "平日白天": "weekday",
+    "夜晚的死亡、受傷": "Deaths, injuries at night",
+    "平日白天的死亡、受傷": "Deaths, injuries on a weekday",
+    "平日早晚": "commute hours",
+    "震波範圍內的人數(估計)": "People within blast range (estimate)",
+    "傷亡人數也依這裡的時段推估。": "Casualties are estimated for the same time of day.",
+    "人口取自歐盟 GHSL 2025 年的推估網格,約 90 公尺一格。原始資料是居住人口,當作夜晚的人數;資料沒收錄的小聚落會算成 0 人。平日白天的人數是推估:假設六成的人離家上班、上學或外出,依非住宅建築的體積與距離分配到附近,總人數不變。": "Population comes from the EU GHSL grids projected for 2025, about 90 m per cell. The source counts residents, used here as the night-time population; small settlements missing from the data count as 0. The weekday population is an estimate: 60% of people are assumed to leave home for work, school or errands and are spread over nearby places by non-residential building volume and distance, keeping the total unchanged.",
+    "日夜推估以東京、倫敦、紐約、台灣共 28 個區的官方日夜人口校準,多數區誤差在五成以內,商業中心常低估,有的不到實際的一半。不含觀光客、假日與活動人潮。傷亡採哪個時段跟著「現場光線」,早晚的比例是假設值。": "The day and night estimate was calibrated on official figures for 28 districts in Tokyo, London, New York and Taiwan. Most are within 50%; business centres are often too low, some less than half the real number. Tourists, holidays and events are not included. The time of day follows the Lighting menu, and the share of people out in the morning and evening is assumed.",
+    "撞擊坑內與 12 psi 以上算全數死亡;5 到 12 psi 死亡 50%、受傷 40%;2 到 5 psi 是 5% 與 45%;1 到 2 psi 受傷 25%。比例取自美國國會技術評估局 (1979) 的百萬噸級核爆案例,小型爆炸的風壓很短,實際傷亡可能較少。": "Everyone inside the crater or above 12 psi is counted as killed; at 5 to 12 psi 50% die and 40% are injured; at 2 to 5 psi 5% and 45%; at 1 to 2 psi 25% are injured. The rates come from a megaton nuclear case by the U.S. Office of Technology Assessment (1979). Small explosions have a much shorter blast wave, so real casualties may be lower.",
     "不到 1 人": "under 1",
     " 人": "",
     "{0} 到 {1}": "{0} to {1}",
     "傷亡": "Casualties",
     "讀不到人口資料": "Population data unavailable",
-    "震波範圍內的居民(估計)": "Residents within blast range (estimate)",
     "死亡的可能範圍": "Possible range of deaths",
     "受傷的可能範圍": "Possible range of injuries",
     "美國國會技術評估局 (1979)": "U.S. Office of Technology Assessment (1979)",
-    "傷亡是粗估:人口取自歐盟 GHS-POP 2025 年的推估網格,約 90 公尺一格,算的是居住地的人數,不分白天夜晚,上班或觀光人潮不在內。資料沒收錄的小聚落會算成 0 人。撞擊坑內與 12 psi 以上全數死亡;5 到 12 psi 死亡 50%、受傷 40%;2 到 5 psi 是 5% 與 45%;1 到 2 psi 受傷 25%。比例取自美國國會技術評估局 (1979) 的百萬噸級核爆案例,小型爆炸的風壓很短,實際傷亡可能較少。": "Casualties are a rough estimate. Population comes from the EU GHS-POP grid projected for 2025, about 90 m per cell. It counts people where they live, day or night, so commuters and visitors are not included. Small settlements missing from the data count as 0. Everyone inside the crater or above 12 psi is counted as killed; at 5 to 12 psi 50% die and 40% are injured; at 2 to 5 psi 5% and 45%; at 1 to 2 psi 25% are injured. The rates come from a megaton nuclear case by the U.S. Office of Technology Assessment (1979). Small explosions have a much shorter blast wave, so real casualties may be lower.",
     "傷亡只計算撞擊坑與震波,不含火災、洪水、湧浪、山崩與後續醫療的影響,也不考慮避難或預警。可能範圍是把進入空氣的能量減半與加倍各算一次,沒有包含傷亡比例與人口資料本身的誤差。": "Casualties cover only the crater and the blast wave, not fires, floods, waves, landslides or later medical effects, and assume no shelter or warning. The possible range repeats the estimate with half and double the energy going into the air. It does not include errors in the casualty rates or the population data.",
     "{0} 秒": "{0} s",
     "電影式會切換鏡頭跟拍整段墜落,撞擊瞬間放慢。": "Cinematic follows the whole fall with several shots and slows down at the moment of impact.",
@@ -1790,61 +1799,97 @@ const Weather = (() => {
 
 </script>
 <script>
-// 傷亡估計:讀歐盟 GHS-POP 的人口網格(約 90 公尺一格),再依每一處的震波強度乘上傷亡比例
+// 傷亡估計:讀歐盟 GHSL 的人口與建築體積網格(約 90 公尺一格),推估白天與夜晚各有多少人,再依每一處的震波強度乘上傷亡比例
 const People = (() => {
-  // 整個地球是一個 12 GB 的檔案,切成 512 × 512 的小塊;只讀落點周圍的幾塊,每塊最多約 1 MB
-  const FILE = 'https://jrc-ghsl.s3.eu-central-1.amazonaws.com/ghs-pop/r2023a/4326/3asec/2025/GHS_POP_E2025_GLOBE_R2023A_4326_3ss_V1_0.tif', RAD = Math.PI / 180, RE = 6371e3;
-  async function read(from, n) {
-    const r = await fetch(FILE, { headers: { Range: `bytes=${from}-${from + n - 1}` }, signal: AbortSignal.timeout?.(3e4) }); if (r.status !== 206) throw Error('HTTP ' + r.status);
+  // 每一種資料都是涵蓋整個地球的大檔案,切成 512 × 512 的小塊;只讀落點周圍的幾塊
+  const ROOT = 'https://jrc-ghsl.s3.eu-central-1.amazonaws.com/', RAD = Math.PI / 180, RE = 6371e3, KM = RE * RAD / 1000;
+  const url = (set, res) => { const N = set.toUpperCase().replace(/-/g, '_'); return `${ROOT}${set}/r2023a/4326/${res}asec/2025/${N}_E2025_GLOBE_R2023A_4326_${res}ss_V1_0.tif`; };
+  const POP = 'ghs-pop', NRES = 'ghs-built-v-nres', VOL = 'ghs-built-v';
+  async function read(file, from, n) {
+    const r = await fetch(file, { headers: { Range: `bytes=${from}-${from + n - 1}` }, signal: AbortSignal.timeout?.(3e4) }); if (r.status !== 206) throw Error('HTTP ' + r.status);
     return r.arrayBuffer();
   }
-  // BigTIFF 檔頭:找出網格的大小、起點,以及每一小塊放在哪裡
-  let head = null;
-  const open = () => head ||= read(0, 4096).then(b => {
-    const v = new DataView(b), u64 = o => Number(v.getBigUint64(o, true)); if (v.getUint16(0, true) !== 0x4949 || v.getUint16(2, true) !== 43) throw Error('人口資料格式不符');
-    const at = u64(8), tag = {}; for (let i = 0, n = u64(at); i < n; i++) { const o = at + 8 + i * 20, t = v.getUint16(o + 2, true); tag[v.getUint16(o, true)] = { n: u64(o + 4), o: o + 12, v: t === 3 ? v.getUint16(o + 12, true) : t === 4 ? v.getUint32(o + 12, true) : u64(o + 12) }; }
-    // 只認得這份檔案的寫法:64 位元浮點數、Deflate 壓縮、不做差分
-    if (tag[258].v !== 64 || tag[339].v !== 3 || tag[259].v !== 8 || tag[317] && tag[317].v !== 1) throw Error('人口資料格式不符');
-    const f = o => v.getFloat64(o, true), S = tag[322].v; return { W: tag[256].v, H: tag[257].v, S, across: Math.ceil(tag[256].v / S), offs: tag[324].v, lens: tag[325].v, px: f(tag[33550].v), py: f(tag[33550].v + 8), lon: f(tag[33922].v + 24), lat: f(tag[33922].v + 32) };
-  }).catch(e => { head = null; throw e; });
+  // TIFF 檔頭(一般與 BigTIFF 兩種):找出網格的大小、起點,以及每一小塊放在哪裡
+  const heads = new Map();
+  function open(file) {
+    let h = heads.get(file); if (h) return h;
+    h = read(file, 0, 4096).then(b => {
+      const v = new DataView(b), u16 = o => v.getUint16(o, true), u32 = o => v.getUint32(o, true), big = u16(2) === 43, ptr = o => big ? Number(v.getBigUint64(o, true)) : u32(o); if (u16(0) !== 0x4949 || !big && u16(2) !== 42) throw Error('網格資料格式不符');
+      const at = ptr(big ? 8 : 4), tag = {}, n = big ? ptr(at) : u16(at); for (let i = 0; i < n; i++) { const o = at + (big ? 8 + i * 20 : 2 + i * 12), p = o + (big ? 12 : 8); tag[u16(o)] = { t: u16(o + 2), v: u16(o + 2) === 3 ? u16(p) : u16(o + 2) === 4 ? u32(p) : ptr(p), ptr: ptr(p) }; }
+      // 只認得這幾份檔案的寫法:64 位元浮點數或 32 位元整數、Deflate 壓縮、不做差分
+      const float = tag[258].v === 64 && tag[339].v === 3; if (!float && (tag[258].v !== 32 || tag[339].v !== 1) || tag[259].v !== 8 || tag[317] && tag[317].v !== 1) throw Error('網格資料格式不符');
+      const f = o => v.getFloat64(o, true), S = tag[322].v, px = tag[33550].ptr, o = tag[33922].ptr; return { file, float, S, H: tag[257].v, across: Math.ceil(tag[256].v / S), offs: tag[324].ptr, wide: tag[324].t === 16, lens: tag[325].ptr, px: f(px), py: f(px + 8), lon: f(o + 24), lat: f(o + 32) };
+    }).catch(e => { heads.delete(file); throw e; });
+    heads.set(file, h); return h;
+  }
   const tiles = new Map();
   function tile(h, i) {
-    let t = tiles.get(i); if (t) { tiles.delete(i); tiles.set(i, t); return t; }
+    const key = h.file + i; let t = tiles.get(key); if (t) { tiles.delete(key); tiles.set(key, t); return t; }
     t = (async () => {
-      const [a, b] = await Promise.all([read(h.offs + 8 * i, 8), read(h.lens + 4 * i, 4)]), z = await read(Number(new DataView(a).getBigUint64(0, true)), new DataView(b).getUint32(0, true));
-      const raw = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); return Float32Array.from(new Float64Array(raw));
-    })().catch(e => { tiles.delete(i); throw e; });
-    tiles.set(i, t); if (tiles.size > 12) tiles.delete(tiles.keys().next().value); return t;
+      const w = h.wide ? 8 : 4, [a, b] = await Promise.all([read(h.file, h.offs + w * i, w), read(h.file, h.lens + 4 * i, 4)]), v = new DataView(a), z = await read(h.file, h.wide ? Number(v.getBigUint64(0, true)) : v.getUint32(0, true), new DataView(b).getUint32(0, true));
+      const raw = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); return Float32Array.from(h.float ? new Float64Array(raw) : new Uint32Array(raw));
+    })().catch(e => { tiles.delete(key); throw e; });
+    tiles.set(key, t); if (tiles.size > 36) tiles.delete(tiles.keys().next().value); return t;
   }
-  // 讀落點四周 R 公尺內的人口。傳回 (x, z) → 每平方公尺的人數,x 向東、z 向南
-  async function load(lat, lon, R) {
-    if (lat > 84 || lat < -60) return () => 0; // 這些地方沒有常住人口
-    const h = await open(), cos = Math.cos(lat * RAD), turn = Math.round(360 / h.px), col = x => (lon + x / (RE * cos * RAD) - h.lon) / h.px, row = z => (h.lat - lat + z / (RE * RAD)) / h.py, S = h.S, got = new Map(), wait = [];
+  // 讀落點四周 R 公尺內的一種網格。傳回 (x, z) → 那一格的數值除以格子面積,x 向東、z 向南(公尺)
+  async function grid(file, lat, lon, R) {
+    const h = await open(file), cos = Math.cos(lat * RAD), turn = Math.round(360 / h.px), col = x => (lon + x / (RE * cos * RAD) - h.lon) / h.px, row = z => (h.lat - lat + z / (RE * RAD)) / h.py, S = h.S, got = new Map(), wait = [];
     const id = (c, r) => Math.floor(r / S) * h.across + Math.floor(c / S), wrap = c => (Math.floor(c) % turn + turn) % turn;
     for (let r = Math.floor(row(-R) / S); r <= Math.floor(row(R) / S); r++) for (let c = Math.floor(col(-R)); ; c = Math.min(c + S, Math.floor(col(R)))) { const k = id(wrap(c), r * S); if (r >= 0 && r * S < h.H && !got.has(k)) { got.set(k, null); wait.push(tile(h, k).then(t => got.set(k, t))); } if (c >= Math.floor(col(R))) break; }
     await Promise.all(wait); const cell = h.px * RAD * RE * cos * h.py * RAD * RE;
     return (x, z) => { const c = wrap(col(x)), r = Math.floor(row(z)), v = got.get(id(c, r))?.[r % S * S + c % S]; return v > 0 ? v / cell : 0; };
   }
+
+  // ---------- 日夜人口 ----------
+  // GHS-POP 是居住人口,當作深夜。平日白天假設 AWAY 的人離家上班、上學或外出,去處依非住宅建築的體積與距離分配,總人數不變。
+  // 市中心的辦公樓常被資料歸為住宅:每人分到的「住宅」體積遠高於當地平均時,多出來的部分取 SHARE 當作辦公與商業用途。
+  // 參數以東京、倫敦、紐約、台灣共 28 個區的官方日夜人口校準:DIST 為通勤距離的尺度(公里),CROWD 讓工作地點往大量聚集的地方集中
+  const AWAY = .6, DIST = 4, SHARE = .3, SPARE = .5, CROWD = .6, FAR = 20;
+  async function town(lat, lon, R) {
+    const near = Math.ceil(R / 1000) + 1, half = near + 2 * FAR, N = 2 * half + 1, W = half * 1000 + 500, [p, n, v] = await Promise.all([POP, NRES, VOL].map(s => grid(url(s, 30), lat, lon, W + 1000)));
+    // 換成 1 公里的方格;每格取 4 點平均
+    const P = new Float32Array(N * N), J = new Float32Array(N * N), G = new Float32Array(N * N), F = new Float32Array(N * N), res = new Float32Array(N * N), non = new Float32Array(N * N); let sp = 0, sv = 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = j * N + i; let a = 0, b = 0, c = 0; for (const [e, f] of [[-250, -250], [250, -250], [-250, 250], [250, 250]]) { const x = (i - half) * 1000 + e, z = (j - half) * 1000 + f; a += p(x, z); b += n(x, z); c += v(x, z); } P[o] = a * 2.5e5; non[o] = b * 2.5e5; res[o] = Math.max(0, c - b) * 2.5e5; sp += P[o]; sv += res[o]; }
+    if (sp < 1) return null; const each = sv / sp;
+    for (let o = 0; o < N * N; o++) { F[o] = res[o] > 0 ? SHARE * Math.max(0, 1 - SPARE * each * P[o] / res[o]) : 0; const m = non[o] + F[o] * res[o]; G[o] = (m / 1e6 + 1e-3) ** CROWD; J[o] = m * G[o]; }
+    const K = []; for (let b = -FAR; b <= FAR; b++) for (let a = -FAR; a <= FAR; a++) { const d = Math.hypot(a, b); if (d <= FAR) K.push([a, b, Math.exp(-d / DIST)]); }
+    const near2 = (A, m, B) => { for (let j = m; j < N - m; j++) for (let i = m; i < N - m; i++) { let s = 0; for (const [a, b, k] of K) s += k * A[(j + b) * N + i + a]; B[j * N + i] = s; } return B; };
+    // 每個住處把外出的人分給附近的去處,再從去處加總。附近沒有去處時留在原地
+    const A = near2(J, FAR, new Float32Array(N * N)), Q = new Float32Array(N * N), stay = new Float32Array(N * N).fill(1); for (let o = 0; o < N * N; o++) if (A[o] > 1) { Q[o] = AWAY * P[o] / A[o]; stay[o] = 1 - AWAY; }
+    const I = near2(Q, 2 * FAR, new Float32Array(N * N)); for (let o = 0; o < N * N; o++) I[o] *= G[o];
+    const at = (T, x, z) => { const u = Math.min(N - 1.001, Math.max(0, x / 1000 + half)), w = Math.min(N - 1.001, Math.max(0, z / 1000 + half)), i = Math.floor(u), j = Math.floor(w), f = u - i, g = w - j, o = j * N + i; return (T[o] * (1 - f) + T[o + 1] * f) * (1 - g) + (T[o + N] * (1 - f) + T[o + N + 1] * f) * g; };
+    return (x, z, pop, nres, vol) => at(stay, x, z) * pop + at(I, x, z) * (nres + at(F, x, z) * Math.max(0, vol - nres));
+  }
+  // 傳回 (x, z) → [夜晚, 平日白天] 每平方公尺的人數
+  async function load(lat, lon, R) {
+    if (lat > 84 || lat < -60) return () => [0, 0]; // 這些地方沒有常住人口
+    const [p, n, v, day] = await Promise.all([...[POP, NRES, VOL].map(s => grid(url(s, 3), lat, lon, R)), town(lat, lon, R)]);
+    return (x, z) => { const a = p(x, z); return [a, day ? day(x, z, a, n(x, z), v(x, z)) : a]; };
+  }
+  // 平日各時刻有多少外出的人已經離家,0 為深夜、1 為上班時間(假設值)
+  const CLOCK = [[0, 0], [5.5, 0], [9, 1], [16.5, 1], [19, .45], [23, 0], [24, 0]];
+  function out(hour) { let i = 1; while (i < CLOCK.length - 1 && CLOCK[i][0] < hour) i++; const [a, p] = CLOCK[i - 1], [b, q] = CLOCK[i]; return p + (q - p) * Math.min(1, Math.max(0, (hour - a) / (b - a))); }
+
   // 死亡與受傷的比例,取自美國國會技術評估局《The Effects of Nuclear War》(1979) 的底特律案例:12 psi 以上、5 到 12、2 到 5、1 到 2 psi
   const DEAD = [1, .5, .05, 0], HURT = [0, .4, .45, .25];
   const levels = hit => [hit.r12, hit.r5, hit.r2, hit.r1];
   // 要讀多大範圍的人口
   const reach = hit => Math.max(hit.r1 * 1.3, hit.rim * 1.1, hit.field ? hit.field.H : 0);
-  // k:災害半徑的倍數,用來估計上下限。傳回 [死亡, 受傷, 範圍內的人數]
+  // k:災害半徑的倍數,用來估計上下限。傳回夜晚與平日白天各自的 [死亡, 受傷, 範圍內的人數]
   function toll(hit, dens, k = 1) {
-    const lv = levels(hit).map(r => r * k), N = 360, R = Math.max(lv[3], hit.rim, hit.field ? hit.field.H : 0), step = 2 * R / N, out = [0, 0, 0];
+    const lv = levels(hit).map(r => r * k), N = 360, R = Math.max(lv[3], hit.rim, hit.field ? hit.field.H : 0), step = 2 * R / N, all2 = [[0, 0, 0], [0, 0, 0]];
     const add = (o, i, n) => { o[0] += n * DEAD[i]; o[1] += n * HURT[i]; o[2] += n; };
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const x = (i + .5) * step - R, z = (j + .5) * step - R, r = Math.hypot(x, z), d = r < hit.rim ? 0 : hit.at ? hit.at(x, z)[0] : r; if (d >= lv[3]) continue;
-      const n = dens(x, z); if (n) add(out, d < lv[0] ? 0 : d < lv[1] ? 1 : d < lv[2] ? 2 : 3, n * step * step);
+      const [n, m] = dens(x, z), q = d < lv[0] ? 0 : d < lv[1] ? 1 : d < lv[2] ? 2 : 3; if (n) add(all2[0], q, n * step * step); if (m) add(all2[1], q, m * step * step);
     }
     // 碎片散得很開時,每塊的範圍比格子還小,改為逐塊相加,並扣掉重疊
-    const ps = hit.pieces; if (!ps || ps[0].r1 * k > 3 * hit.field.cell) return out;
-    const sum = [0, 0, 0], far = ps.map(p => p.far + p.r1 * k).sort((a, b) => a - b)[Math.floor((ps.length - 1) * .93)]; let all = 0;
-    for (const p of ps) { let past = 0; const n = dens(p.x, p.z); lv.forEach((l, i) => { const a = Math.PI * Math.max(l * p.r1 / hit.r1, p.rim) ** 2; if (n) add(sum, i, n * (a - past)); past = a; }); all += past; }
-    const q = all / (Math.PI * far * far), keep = q > 1e-6 ? (1 - Math.exp(-q)) / q : 1; return sum[2] * keep > out[2] ? sum.map(v => v * keep) : out;
+    const ps = hit.pieces; if (!ps || ps[0].r1 * k > 3 * hit.field.cell) return all2;
+    const sum = [[0, 0, 0], [0, 0, 0]], far = ps.map(p => p.far + p.r1 * k).sort((a, b) => a - b)[Math.floor((ps.length - 1) * .93)]; let all = 0;
+    for (const p of ps) { let past = 0; const n = dens(p.x, p.z); lv.forEach((l, i) => { const a = Math.PI * Math.max(l * p.r1 / hit.r1, p.rim) ** 2; for (const t of [0, 1]) add(sum[t], i, n[t] * (a - past)); past = a; }); all += past; }
+    const q = all / (Math.PI * far * far), keep = q > 1e-6 ? (1 - Math.exp(-q)) / q : 1; return sum.map((s, t) => s[2] * keep > all2[t][2] ? s.map(v => v * keep) : all2[t]);
   }
-  return { load, toll, reach };
+  return { load, toll, reach, out };
 })();
 
 </script>
@@ -3692,15 +3737,23 @@ const Stats = (() => {
   let headJob = 0, headT = 0, crowd = null;
   const heads = n => n > 0 && n < 1 ? tr('不到 1 人') : n >= 1e4 && I18n.lang !== 'en' ? sig(n / 1e4) + ' 萬人' : sig(Math.round(n)) + tr(' 人');
   function census() {
-    const id = ++headJob, shot = hit, { lat, lon } = s, R = People.reach(shot), old = crowd && crowd.lat === lat && crowd.lon === lon; clearTimeout(headT);
+    const id = ++headJob, shot = hit, { lat, lon } = s, R = People.reach(shot), old = crowd && crowd.lat === lat && crowd.lon === lon; clearTimeout(headT); counts = null; tally();
     const show = (a, b, dim) => { $('oD').textContent = a; $('oH').textContent = b; for (const k of ['oD', 'oH']) $(k).classList.toggle('old', dim); };
     if (old) for (const k of ['oD', 'oH']) $(k).classList.add('old'); else show('…', '…', true);
     headT = setTimeout(async () => {
       if (!old || crowd.R < R) { try { const at = await People.load(lat, lon, R * 1.2); if (id !== headJob) return; crowd = { lat, lon, R: R * 1.2, at }; } catch (e) { if (id !== headJob) return; console.warn('人口資料載入失敗', e); show('—', '—', true); append('toll', [['傷亡', tr('讀不到人口資料')]]); return; } }
       // 進入空氣的能量減半與加倍時,半徑約為 0.79 與 1.26 倍
-      const [m, a, b] = [1, .5 ** (1 / 3), 2 ** (1 / 3)].map(k => People.toll(shot, crowd.at, k)), span = i => { const v = [m[i], a[i], b[i]], lo = heads(Math.min(...v)), hi = heads(Math.max(...v)); const same = [' 萬人', tr(' 人')].find(u => u && lo.endsWith(u) && hi.endsWith(u)); return lo === hi ? lo : tr('{0} 到 {1}', same ? lo.slice(0, -same.length) : lo, hi); };
-      show(heads(m[0]), heads(m[1]), false); append('toll', [['震波範圍內的居民(估計)', heads(m[2])], ['死亡的可能範圍', span(0)], ['受傷的可能範圍', span(1)]]);
+      counts = [1, .5 ** (1 / 3), 2 ** (1 / 3)].map(k => People.toll(shot, crowd.at, k)); tally();
     }, old ? 150 : 600);
+  }
+  // 依現場光線的時刻,把夜晚與平日白天的人數按比例混合
+  let counts = null;
+  const hour = () => sunMode === 'auto' ? Sky.sun(s.lat, s.lon, Date.now()).time : { day: 12, dusk: 18, night: 0 }[sunMode];
+  function tally() {
+    const w = People.out(hour()), when = w > .8 ? '平日白天' : w < .15 ? '夜晚' : '平日早晚'; $('oDs').textContent = tr('預估死亡({0})', tr(when).toLowerCase()); $('oHs').textContent = tr('預估受傷({0})', tr(when).toLowerCase()); if (!counts) return;
+    const [m, a, b] = counts.map(([n, d]) => n.map((v, i) => v + (d[i] - v) * w)), span = i => { const v = [m[i], a[i], b[i]], lo = heads(Math.min(...v)), hi = heads(Math.max(...v)), same = [' 萬人', tr(' 人')].find(u => u && lo.endsWith(u) && hi.endsWith(u)); return lo === hi ? lo : tr('{0} 到 {1}', same ? lo.slice(0, -same.length) : lo, hi); };
+    $('oD').textContent = heads(m[0]); $('oH').textContent = heads(m[1]); for (const k of ['oD', 'oH']) $(k).classList.remove('old'); const [n, d] = counts[0], both = v => tr('{0}、{1}', heads(v[0]), heads(v[1]));
+    append('toll', [['震波範圍內的人數(估計)', heads(m[2])], ['死亡的可能範圍', span(0)], ['受傷的可能範圍', span(1)], ['平日白天的死亡、受傷', both(d)], ['夜晚的死亡、受傷', both(n)]]);
   }
   // ---------- 湧浪 ----------
   let swell = null, swellKey = '', swellJob = 0, swellT = 0, floor = null;
@@ -3893,7 +3946,7 @@ const Stats = (() => {
     const p = sunMode === 'auto' ? Sky.sun(s.lat, s.lon, Date.now()) : Sky.PRESET[sunMode], L = Sky.at(p); site.light(Weather.tone(sunMode === 'auto' && later && s.done ? Sky.at(Sky.sun(s.lat, s.lon, Date.now() + later * 6e4)) : L, wx)); chase.light(L, Weather.tone(L, wx), wx); if (sunMode === 'auto') globe.light(p, L, s.lat, s.lon); else globe.light(p, L); $('sunT').hidden = sunMode !== 'auto';
     if (sunMode === 'auto') { const m = Math.floor(p.time * 60), n = p.el > 8 ? '白天' : p.el < -6 ? '夜晚' : p.time < 12 ? '日出' : '日落', w = tr(n); $('sunT').textContent = tr('落點現在是{0},太陽時約 {1}。', I18n.lang === 'en' ? w.toLowerCase() : w, `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); }
   }
-  $('sunM').value = sunMode; $('sunM').onchange = e => { sunMode = e.target.value; try { localStorage.setItem('rodSun', sunMode); } catch {} daylight(); };
+  $('sunM').value = sunMode; $('sunM').onchange = e => { sunMode = e.target.value; try { localStorage.setItem('rodSun', sunMode); } catch {} daylight(); tally(); };
 
   // ---------- 特效畫質 ----------
   // 自動:觸控裝置從「中」開始,連續太慢就再降一級

@@ -156,7 +156,7 @@ progress{width:220px;accent-color:var(--hot)}
   <div class="f"><label for="pos">座標</label><input type="text" id="pos" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="posNote"><p id="posNote" class="lead">可以貼上 Google 地圖的座標或 Plus Code,例如 24°47'15.4"N 120°59'51.3"E</p></div>
   <div class="f"><label for="soil">地面材質</label><select id="soil"><option value="soft">軟岩、硬土</option><option value="soil">乾土</option><option value="hard">硬岩</option></select><p id="soilNote" class="lead" hidden>落點在海上,自動使用海水。</p></div>
   <div class="f"><label for="gnd">現場地面</label><select id="gnd"><option value="photo">衛星與空拍影像</option><option value="map">地圖</option></select><p id="gndNote" class="lead"></p></div>
-  <div class="f"><label for="sunM">現場光線</label><select id="sunM"><option value="auto">依落點當地時間</option><option value="day">白天</option><option value="dusk">黃昏</option><option value="night">夜晚</option></select><p id="sunT" class="lead" style="margin-top:6px"></p></div>
+  <div class="f"><label for="sunM">現場光線</label><select id="sunM"><option value="auto">依落點當地時間</option><option value="day">白天</option><option value="dusk">黃昏</option><option value="night">夜晚</option></select><p id="sunT" class="lead" style="margin-top:6px"></p><p class="lead" style="margin-top:6px">傷亡人數也依這裡的時段推估。</p></div>
   <div class="f"><label for="wxM">現場天氣</label><select id="wxM"><option value="auto">落點的即時天氣</option><option value="clear">晴天</option><option value="cloudy">陰天</option><option value="rain">下雨</option><option value="snow">下雪</option><option value="fog">起霧</option></select><p id="wxT" class="lead" style="margin-top:6px"></p></div>
   <div class="f"><label for="camM">運鏡</label><select id="camM"><option value="film">電影式</option><option value="std">標準</option></select><p class="lead" style="margin-top:6px">電影式會切換鏡頭跟拍整段墜落,撞擊瞬間放慢。</p></div>
   <div class="f"><label for="qual">特效畫質</label><select id="qual"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select><p class="lead" style="margin-top:6px">畫面不順時請選「低」,會減少煙塵與碎片,並關閉陰影和光暈等後製效果。</p></div>
@@ -206,18 +206,20 @@ progress{width:220px;accent-color:var(--hot)}
     <li>湧浪以 Wünnemann 等人 (2010) 的坑緣波公式估計浪高,週期取爆炸水波的 2π√(空腔半徑 ÷ g),再用真實海深算出行進速度、淺水增高、碎浪與繞過岬角的減弱。這種浪比地震海嘯短得多,傳得越遠衰減越快。斷成多塊時只算最重的一塊。</li>
     <li>溯上高度用 Hunt 公式與粗略的岸坡估計,沒有計算港灣共振、堤防、潮汐與海底滑坡。海深資料在近岸很粗略,湖深依面積推估。這是示意,不能當作海嘯警報或防災依據。</li>
     <li>建築受損只看離落點的距離,不分構造與遮蔽,大型建築整棟套用同一種程度。地圖無法載入時改用示意街區。</li>
-    <li>傷亡是粗估:人口取自歐盟 GHS-POP 2025 年的推估網格,約 90 公尺一格,算的是居住地的人數,不分白天夜晚,上班或觀光人潮不在內。資料沒收錄的小聚落會算成 0 人。撞擊坑內與 12 psi 以上全數死亡;5 到 12 psi 死亡 50%、受傷 40%;2 到 5 psi 是 5% 與 45%;1 到 2 psi 受傷 25%。比例取自美國國會技術評估局 (1979) 的百萬噸級核爆案例,小型爆炸的風壓很短,實際傷亡可能較少。</li>
+    <li>人口取自歐盟 GHSL 2025 年的推估網格,約 90 公尺一格。原始資料是居住人口,當作夜晚的人數;資料沒收錄的小聚落會算成 0 人。平日白天的人數是推估:假設六成的人離家上班、上學或外出,依非住宅建築的體積與距離分配到附近,總人數不變。</li>
+    <li>日夜推估以東京、倫敦、紐約、台灣共 28 個區的官方日夜人口校準,多數區誤差在五成以內,商業中心常低估,有的不到實際的一半。不含觀光客、假日與活動人潮。傷亡採哪個時段跟著「現場光線」,早晚的比例是假設值。</li>
+    <li>撞擊坑內與 12 psi 以上算全數死亡;5 到 12 psi 死亡 50%、受傷 40%;2 到 5 psi 是 5% 與 45%;1 到 2 psi 受傷 25%。比例取自美國國會技術評估局 (1979) 的百萬噸級核爆案例,小型爆炸的風壓很短,實際傷亡可能較少。</li>
     <li>傷亡只計算撞擊坑與震波,不含火災、洪水、湧浪、山崩與後續醫療的影響,也不考慮避難或預警。可能範圍是把進入空氣的能量減半與加倍各算一次,沒有包含傷亡比例與人口資料本身的誤差。</li>
     <li>即時天氣取自挪威氣象局的全球預報,是電腦推估的現況,不是測站觀測,山區和海邊可能不準。天氣會影響火災延燒、山崩、雪崩與落塵,不影響落下過程和震波。快轉災後時間時,天氣維持不變。</li>
     <li>日夜依落點的太陽位置計算。地球上的雲是固定的 NASA 衛星雲圖,不是即時天氣。墜落與現場動畫的時間經過調整,雲層與尾焰是示意。火球、煙塵、起火點、碎片和建築殘破的樣子只是視覺效果,不是計算結果。擋住落點的高樓會切開一個圓洞,方便看到現場。</li>
    </ul>
-   <p class="lead" style="margin-top:12px">公式來源:<a href="https://impact.ese.ic.ac.uk/ImpactEarth/ImpactEffects/effects.pdf">Collins 等人 (2005)</a>、<a href="https://arxiv.org/pdf/2203.07476">Holsapple 縮放律與材料常數</a>、<a href="https://doi.org/10.1029/2009RG000308">Wünnemann 等人 (2010)</a>、<a href="https://arxiv.org/pdf/1904.11636">Takizawa、Katsuragi (2019)</a>、<a href="https://doi.org/10.1007/s13595-019-0829-8">Cruz、Alexander (2019)</a>、<a href="https://ota.fas.org/reports/7906.pdf">美國國會技術評估局 (1979)</a>、<a href="https://human-settlement.emergency.copernicus.eu/ghs_pop2023.php">GHS-POP R2023A (European Commission, JRC, CC BY 4.0)</a>。地球影像與雲圖:NASA Blue Marble。夜間燈光:NASA Black Marble。國界:Natural Earth。現場地圖:<a href="https://openfreemap.org">OpenFreeMap</a> © OpenMapTiles,資料 © OpenStreetMap 貢獻者。<span>地形:</span><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles 與各國測繪資料</a></p>
+   <p class="lead" style="margin-top:12px">公式來源:<a href="https://impact.ese.ic.ac.uk/ImpactEarth/ImpactEffects/effects.pdf">Collins 等人 (2005)</a>、<a href="https://arxiv.org/pdf/2203.07476">Holsapple 縮放律與材料常數</a>、<a href="https://doi.org/10.1029/2009RG000308">Wünnemann 等人 (2010)</a>、<a href="https://arxiv.org/pdf/1904.11636">Takizawa、Katsuragi (2019)</a>、<a href="https://doi.org/10.1007/s13595-019-0829-8">Cruz、Alexander (2019)</a>、<a href="https://ota.fas.org/reports/7906.pdf">美國國會技術評估局 (1979)</a>、<a href="https://human-settlement.emergency.copernicus.eu/download.php">GHSL R2023A (European Commission, JRC, CC BY 4.0)</a>。地球影像與雲圖:NASA Blue Marble。夜間燈光:NASA Black Marble。國界:Natural Earth。現場地圖:<a href="https://openfreemap.org">OpenFreeMap</a> © OpenMapTiles,資料 © OpenStreetMap 貢獻者。<span>地形:</span><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles 與各國測繪資料</a></p>
    <p class="lead" style="margin-top:12px">本頁使用 Google Analytics 統計使用人數,以及每次投放的高度、重量與形狀,不記錄落點。</p>
    <p class="lead" style="margin-top:12px">程式碼以 Apache 2.0 授權開源,© 2026 caraprince。<a href="https://github.com/caraprince/orbital-rod" target="_blank" rel="noopener">原始碼與授權</a></p>
   </details>
  </section>
  <section id="out" aria-label="災害範圍">
-  <div class="nums"><div><b id="oV"></b><span id="oVs"></span></div><div><b id="oE"></b><span id="oEs"></span></div><div><b id="oC"></b><span id="oCs">撞擊坑直徑</span></div><div><b id="oA"></b><span>玻璃破裂範圍面積</span></div><div><b id="oD"></b><span>預估死亡</span></div><div><b id="oH"></b><span>預估受傷</span></div></div>
+  <div class="nums"><div><b id="oV"></b><span id="oVs"></span></div><div><b id="oE"></b><span id="oEs"></span></div><div><b id="oC"></b><span id="oCs">撞擊坑直徑</span></div><div><b id="oA"></b><span>玻璃破裂範圍面積</span></div><div><b id="oD"></b><span id="oDs">預估死亡</span></div><div><b id="oH"></b><span id="oHs">預估受傷</span></div></div>
   <div id="bars"></div>
  </section>
 </main>

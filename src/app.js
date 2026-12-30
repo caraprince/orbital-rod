@@ -184,15 +184,23 @@
   let headJob = 0, headT = 0, crowd = null;
   const heads = n => n > 0 && n < 1 ? tr('不到 1 人') : n >= 1e4 && I18n.lang !== 'en' ? sig(n / 1e4) + ' 萬人' : sig(Math.round(n)) + tr(' 人');
   function census() {
-    const id = ++headJob, shot = hit, { lat, lon } = s, R = People.reach(shot), old = crowd && crowd.lat === lat && crowd.lon === lon; clearTimeout(headT);
+    const id = ++headJob, shot = hit, { lat, lon } = s, R = People.reach(shot), old = crowd && crowd.lat === lat && crowd.lon === lon; clearTimeout(headT); counts = null; tally();
     const show = (a, b, dim) => { $('oD').textContent = a; $('oH').textContent = b; for (const k of ['oD', 'oH']) $(k).classList.toggle('old', dim); };
     if (old) for (const k of ['oD', 'oH']) $(k).classList.add('old'); else show('…', '…', true);
     headT = setTimeout(async () => {
       if (!old || crowd.R < R) { try { const at = await People.load(lat, lon, R * 1.2); if (id !== headJob) return; crowd = { lat, lon, R: R * 1.2, at }; } catch (e) { if (id !== headJob) return; console.warn('人口資料載入失敗', e); show('—', '—', true); append('toll', [['傷亡', tr('讀不到人口資料')]]); return; } }
       // 進入空氣的能量減半與加倍時,半徑約為 0.79 與 1.26 倍
-      const [m, a, b] = [1, .5 ** (1 / 3), 2 ** (1 / 3)].map(k => People.toll(shot, crowd.at, k)), span = i => { const v = [m[i], a[i], b[i]], lo = heads(Math.min(...v)), hi = heads(Math.max(...v)); const same = [' 萬人', tr(' 人')].find(u => u && lo.endsWith(u) && hi.endsWith(u)); return lo === hi ? lo : tr('{0} 到 {1}', same ? lo.slice(0, -same.length) : lo, hi); };
-      show(heads(m[0]), heads(m[1]), false); append('toll', [['震波範圍內的居民(估計)', heads(m[2])], ['死亡的可能範圍', span(0)], ['受傷的可能範圍', span(1)]]);
+      counts = [1, .5 ** (1 / 3), 2 ** (1 / 3)].map(k => People.toll(shot, crowd.at, k)); tally();
     }, old ? 150 : 600);
+  }
+  // 依現場光線的時刻,把夜晚與平日白天的人數按比例混合
+  let counts = null;
+  const hour = () => sunMode === 'auto' ? Sky.sun(s.lat, s.lon, Date.now()).time : { day: 12, dusk: 18, night: 0 }[sunMode];
+  function tally() {
+    const w = People.out(hour()), when = w > .8 ? '平日白天' : w < .15 ? '夜晚' : '平日早晚'; $('oDs').textContent = tr('預估死亡({0})', tr(when).toLowerCase()); $('oHs').textContent = tr('預估受傷({0})', tr(when).toLowerCase()); if (!counts) return;
+    const [m, a, b] = counts.map(([n, d]) => n.map((v, i) => v + (d[i] - v) * w)), span = i => { const v = [m[i], a[i], b[i]], lo = heads(Math.min(...v)), hi = heads(Math.max(...v)), same = [' 萬人', tr(' 人')].find(u => u && lo.endsWith(u) && hi.endsWith(u)); return lo === hi ? lo : tr('{0} 到 {1}', same ? lo.slice(0, -same.length) : lo, hi); };
+    $('oD').textContent = heads(m[0]); $('oH').textContent = heads(m[1]); for (const k of ['oD', 'oH']) $(k).classList.remove('old'); const [n, d] = counts[0], both = v => tr('{0}、{1}', heads(v[0]), heads(v[1]));
+    append('toll', [['震波範圍內的人數(估計)', heads(m[2])], ['死亡的可能範圍', span(0)], ['受傷的可能範圍', span(1)], ['平日白天的死亡、受傷', both(d)], ['夜晚的死亡、受傷', both(n)]]);
   }
   // ---------- 湧浪 ----------
   let swell = null, swellKey = '', swellJob = 0, swellT = 0, floor = null;
@@ -385,7 +393,7 @@
     const p = sunMode === 'auto' ? Sky.sun(s.lat, s.lon, Date.now()) : Sky.PRESET[sunMode], L = Sky.at(p); site.light(Weather.tone(sunMode === 'auto' && later && s.done ? Sky.at(Sky.sun(s.lat, s.lon, Date.now() + later * 6e4)) : L, wx)); chase.light(L, Weather.tone(L, wx), wx); if (sunMode === 'auto') globe.light(p, L, s.lat, s.lon); else globe.light(p, L); $('sunT').hidden = sunMode !== 'auto';
     if (sunMode === 'auto') { const m = Math.floor(p.time * 60), n = p.el > 8 ? '白天' : p.el < -6 ? '夜晚' : p.time < 12 ? '日出' : '日落', w = tr(n); $('sunT').textContent = tr('落點現在是{0},太陽時約 {1}。', I18n.lang === 'en' ? w.toLowerCase() : w, `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); }
   }
-  $('sunM').value = sunMode; $('sunM').onchange = e => { sunMode = e.target.value; try { localStorage.setItem('rodSun', sunMode); } catch {} daylight(); };
+  $('sunM').value = sunMode; $('sunM').onchange = e => { sunMode = e.target.value; try { localStorage.setItem('rodSun', sunMode); } catch {} daylight(); tally(); };
 
   // ---------- 特效畫質 ----------
   // 自動:觸控裝置從「中」開始,連續太慢就再降一級
