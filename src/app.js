@@ -3,11 +3,13 @@
   const $ = id => document.getElementById(id), P = Physics, { clamp, mix } = Scenes, ease = k => k * k * (3 - 2 * k), { t: tr } = I18n;
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const CITIES = [['台北', 25.034, 121.565], ['高雄', 22.627, 120.301], ['東京', 35.677, 139.65], ['香港', 22.302, 114.177], ['新加坡', 1.29, 103.852], ['雪梨', -33.869, 151.209], ['倫敦', 51.507, -.128], ['巴黎', 48.857, 2.352], ['開羅', 30.044, 31.236], ['紐約', 40.713, -74.006], ['舊金山', 37.775, -122.419], ['里約熱內盧', -22.907, -43.173], ['撒哈拉沙漠', 23.4, 12], ['內華達沙漠', 38.2, -116.5], ['南極點', -90, 0], ['太平洋中央', 5, -160]];
-  const PRE = [['索爾計畫長棒', { h: 1000, m: 9, mat: 'w', shape: 'cone', ld: 20, tum: false }], ['太空邊緣小棒', { h: 100, m: .1, mat: 'w', shape: 'cone', ld: 15, tum: false }], ['翻滾的平頭棒', { h: 1000, m: 9, mat: 'w', shape: 'flat', ld: 12, tum: true }], ['十萬噸巨棒', { h: 36000, m: 100000, mat: 'w', shape: 'round', ld: 20, tum: false }]];
+  const PRE = [['索爾計畫長棒', { v0: 0, h: 1000, m: 9, mat: 'w', shape: 'cone', ld: 20, tum: false }], ['太空邊緣小棒', { v0: 0, h: 100, m: .1, mat: 'w', shape: 'cone', ld: 15, tum: false }], ['翻滾的平頭棒', { v0: 0, h: 1000, m: 9, mat: 'w', shape: 'flat', ld: 12, tum: true }], ['十萬噸巨棒', { v0: 0, h: 36000, m: 100000, mat: 'w', shape: 'round', ld: 20, tum: false }]];
   const COL = { rim: '#15171a', r20: '#8a1a0b', r5: '#d9301a', r1: '#e58a4e' };
   const DIRS = [[0, '往北'], [45, '往東北'], [90, '往東'], [135, '往東南'], [180, '往南'], [225, '往西南'], [270, '往西'], [315, '往西北']];
-  let s = { h: 1000, m: 9, mat: 'w', shape: 'cone', ld: 20, tum: false, ang: 90, dir: 90, soil: 'soft', lat: 25.034, lon: 121.565, view: 'globe', done: false };
-  const ok = o => o && ['h', 'm', 'ld', 'lat', 'lon'].every(k => Number.isFinite(o[k])) && P.SHAPES[o.shape] && P.GROUND[o.soil] && (o.ang === undefined || o.ang >= 20 && o.ang <= 90) && (o.dir === undefined || DIRS.some(d => d[0] === o.dir)) && (o.mat === undefined || Object.hasOwn(P.METALS, o.mat));
+  // 初速對照(公里/秒)。隕石的數值:約 11 為下限、典型小行星碎片約 17、車里雅賓斯克約 19、獅子座流星雨約 71
+  const SPEEDS = [[0, '靜止釋放'], [11.2, '最慢的隕石'], [17, '典型的隕石'], [19, '車里雅賓斯克隕石'], [71, '獅子座流星雨']];
+  let s = { v0: 0, h: 1000, m: 9, mat: 'w', shape: 'cone', ld: 20, tum: false, ang: 90, dir: 90, soil: 'soft', lat: 25.034, lon: 121.565, view: 'globe', done: false };
+  const ok = o => o && ['h', 'm', 'ld', 'lat', 'lon'].every(k => Number.isFinite(o[k])) && P.SHAPES[o.shape] && P.GROUND[o.soil] && (o.ang === undefined || o.ang >= 20 && o.ang <= 90) && (o.v0 === undefined || o.v0 >= 0 && o.v0 <= 72) && (o.dir === undefined || DIRS.some(d => d[0] === o.dir)) && (o.mat === undefined || Object.hasOwn(P.METALS, o.mat));
   try { const o = JSON.parse(localStorage.getItem('rod1')); if (ok(o)) s = { ...s, ...o, view: 'globe', done: false }; } catch {}
   await new Promise(r => { const f = d => { if (ok(d)) s = { ...s, ...d }; r(); }; window.claude?.hot?.ready ? window.claude.hot.ready(f) : f(window.claude?.hot?.data); setTimeout(r, 1500); });
   window.claude?.hot?.snapshot(() => s);
@@ -19,6 +21,7 @@
   const tnt = t => t >= 1e6 ? sig(t / 1e6) + tr(' 百萬噸') : t >= 1e4 ? (I18n.lang === 'en' ? sig(t / 1e3) + ' kt' : sig(t / 1e4) + ' 萬噸') : t >= 1 ? sig(t) + tr(' 噸') : sig(t * 1000) + tr(' 公斤');
   const time = t => t >= 5400 ? sig(t / 3600) + tr(' 小時') : t >= 100 ? tr('{0} 分 {1} 秒', Math.floor(t / 60), Math.floor(t % 60)) : t.toFixed(0) + tr(' 秒');
   const kg = m => m >= 1000 ? sig(m / 1000) + ' ' + tr('公噸') : m >= 1 ? sig(m) + ' kg' : sig(m * 1000) + ' g', speed = v => v >= 1000 ? spd(v) : sig(v) + ' m/s';
+  const psi = p => p >= 6.9e6 ? tr('超過 {0} psi', '1,000') : p < 69 ? tr('不到 0.01 psi') : sig(p / 6895) + ' psi';
   const spd = v => (v / 1000).toFixed(2) + ' km/s';
 
   // ---------- 載入 ----------
@@ -71,7 +74,7 @@
     svg('chart', (w, h) => {
       const l = 40, r = w - 14, t = 24, b = h - 40, H = s.h, vm = Math.max(fall.vmax / 1000 * 1.08, .5);
       const x = a => l + (r - l) * (1 - Math.log10(1 + a / 1000) / Math.log10(1 + H)), y = v => b - (b - t) * v / 1000 / vm;
-      const step = [.1, .2, .5, 1, 2, 5].find(q => vm / q <= 4.5); let g = '';
+      const step = [.1, .2, .5, 1, 2, 5, 10, 20].find(q => vm / q <= 4.5); let g = '';
       for (let v = 0; v <= vm; v += step) g += `<path d="M${l} ${y(v * 1000)}H${r}" stroke="#aeb2b1"/><text x="${l - 6}" y="${y(v * 1000) + 4}" text-anchor="end">${+v.toFixed(1)}</text>`;
       for (const k of [0, 10, 100, 1000, 10000]) if (k < H * .7) g += `<text x="${x(k * 1000)}" y="${b + 17}" text-anchor="${k ? 'middle' : 'end'}">${k ? k.toLocaleString() : tr('地面')}</text>`;
       const a = x(Math.min(1e5, H * 1000));
@@ -108,7 +111,7 @@
       return g;
     });
     const wide = [Math.max(...ps.map(p => p.al)) - Math.min(...ps.map(p => p.al)), Math.max(...ps.map(p => p.cr)) - Math.min(...ps.map(p => p.cr))].sort((a, b) => b - a), harm = ps.filter(p => p.r1 > 5).length, sp = I18n.lang === 'en' ? ' ' : '';
-    $('fragNote').textContent = [tr('共 {0} 塊,散在長 {1}、寬 {2}的範圍,白點是最重的一塊。', ps.length.toLocaleString(), len(wide[0]), len(wide[1])), !harm ? tr('每塊的震波都很小,主要是直接砸中的危險。') : harm < ps.length ? tr('其中 {0} 塊的震波能震破 5 公尺外的玻璃,其餘主要是直接砸中的危險。', harm.toLocaleString()) : ''].join(sp);
+    $('fragNote').textContent = [hit.air?.r1 > 0 ? tr('底色包含空中爆炸造成的範圍。') : '', tr('共 {0} 塊,散在長 {1}、寬 {2}的範圍,白點是最重的一塊。', ps.length.toLocaleString(), len(wide[0]), len(wide[1])), !harm ? tr('每塊的震波都很小,主要是直接砸中的危險。') : harm < ps.length ? tr('其中 {0} 塊的震波能震破 5 公尺外的玻璃,其餘主要是直接砸中的危險。', harm.toLocaleString()) : ''].filter(Boolean).join(sp);
     const show = ps.slice(0, 6), rest = ps.slice(6); $('pieces').innerHTML = `<tr><th>${tr('重量')}</th><th>${tr('落地速度')}</th><th>${tr(water ? '空腔寬' : '坑寬')}</th><th>${tr('玻璃破裂')}</th></tr>` + show.map(p => `<tr><td>${kg(p.m)}</td><td>${speed(p.v)}</td><td>${len(2 * p.rim)}</td><td>${len(p.r1)}</td></tr>`).join('') + (rest.length ? `<tr><td colspan="4" style="text-align:left">${tr('其餘 {0} 塊合計 {1}', rest.length.toLocaleString(), kg(rest.reduce((a, p) => a + p.m, 0)))}</td></tr>` : '');
   }
   const LS = { m: [.1, 1e5], h: [100, 40000] };
@@ -119,6 +122,8 @@
   function sync() {
     for (const k of ['m', 'h']) { if (document.activeElement !== $(k + 'N')) $(k + 'N').value = s[k]; $(k + 'R').value = toS(k, s[k]); }
     if (document.activeElement !== $('ldN')) $('ldN').value = s.ld; $('ldR').value = s.ld; $('tum').checked = s.tum; if (document.activeElement !== $('angN')) $('angN').value = s.ang; $('angR').value = s.ang; $('dir').value = s.dir; $('dirBox').hidden = s.ang >= 90;
+    if (document.activeElement !== $('v0N')) $('v0N').value = s.v0; $('v0R').value = s.v0; $('v0S').value = SPEEDS.some(q => q[0] === s.v0) ? s.v0 : '';
+    { const air = fall.path.find(p => p.h <= 1e5) || fall.path[0], low = s.v0 * 1000 < fall.side - 1; $('v0Note').textContent = [low ? tr('這個入射角至少要有 {0} 的橫向速度,所以用它當初速。', spd(fall.side)) : s.v0 ? '' : tr('0 是靜止釋放,只靠重力加速。'), s.h > 100 ? tr('到 100 公里高時約 {0}。', spd(air.v)) : '', air.v >= 11200 ? tr('已經是隕石的速度。') : ''].filter(Boolean).join(I18n.lang === 'en' ? ' ' : ''); }
     $('angNote').textContent = s.ang >= 90 ? tr('90 度是垂直落下。調小之後,棒子會帶著橫向速度,斜著切入大氣。') : tr('投放時帶著 {0} 的橫向速度,從 {1}外斜著飛來。', spd(fall.side), len(fall.range)) + (Math.abs(hit.deg - s.ang) > 2 ? tr('空氣阻力把它拉彎,落地時約 {0} 度。', Math.round(hit.deg)) : ''); $('soil').value = s.soil; $('mat').value = s.mat;
     if (document.activeElement !== $('pos')) { const v = Coord.format(s.lat, s.lon), same = $('pos').value === v; $('pos').value = v; posBad(false, same && guessed); }
     document.querySelectorAll('#shapes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === s.shape));
@@ -132,7 +137,7 @@
     const off = real && real !== 'wait' ? real.toXZ(s.lat, s.lon) : null, near = off && Math.max(Math.abs(off[0]), Math.abs(off[1])) < real.inner;
     const land = country(s.lat, s.lon), ci = CITIES.find(c => Math.hypot(c[1] - s.lat, c[2] - s.lon) < .01); water = known && known.lat === s.lat && known.lon === s.lon ? known.water : near ? real.mask(...off, 0) > 200 : !land && !(ci && ci[0] !== '太平洋中央');
     const eta = P.SHAPES[s.shape].eta;
-    const drop = metal => { const f = P.fall({ h: s.h * 1000, m: s.m * 1000, shape: s.shape, ld: s.ld, tumble: s.tum, metal, angle: s.ang }); return [f, P.impact(f, water ? 'water' : s.soil, eta)]; };
+    const drop = metal => { const f = P.fall({ h: s.h * 1000, m: s.m * 1000, shape: s.shape, ld: s.ld, tumble: s.tum, metal, angle: s.ang, v0: s.v0 * 1000 }); return [f, P.impact(f, water ? 'water' : s.soil, eta)]; };
     [fall, hit] = drop(s.mat); hit.right = s.dir <= 180; hit.dir = [Math.sin(s.dir * Math.PI / 180), -Math.cos(s.dir * Math.PI / 180)]; hit.hard = s.soil === 'hard'; P.strew(hit); const flat = hit.eq || [hit.r20, hit.r5, hit.r1];
     // 讀到地形後,再算一次山坡與谷地的影響
     if (off && real.hill && Math.max(Math.abs(off[0]), Math.abs(off[1])) < real.outer * .5) { const H = (x, z) => real.hill.H(x + off[0], z + off[1]); P.perch(hit, H); P.strew(hit, H); } const eq = hit.eq || flat;
@@ -147,11 +152,11 @@
     const z = Math.round(clamp(Math.log2(4e7 * Math.cos(s.lat * Math.PI / 180) / (hit.r1 * 5 + 1)) + 1, 3, 18)); $('osm').href = `https://www.openstreetmap.org/?mlat=${s.lat.toFixed(5)}&mlon=${s.lon.toFixed(5)}#map=${z}/${s.lat.toFixed(5)}/${s.lon.toFixed(5)}`;
     $('soil').disabled = water; $('soilNote').hidden = !water; $('etaT').textContent = Math.round(eta * 100) + '%';
     $('oV').textContent = spd(hit.v); $('oVs').textContent = tr(hit.pieces ? '最大碎塊的落地速度,約 {0} 馬赫' : '落地速度,約 {0} 馬赫', sig(hit.v / 340));
-    $('oE').textContent = tnt(hit.tnt); const hi = hit.tnt / 15000; $('oEs').textContent = hi >= 1 ? tr('TNT 當量,廣島原子彈的 {0} 倍', sig(hi)) : hi > 1e-5 ? tr('TNT 當量,廣島原子彈的 1/{0}', sig(1 / hi)) : tr('TNT 當量,遠小於一般炸彈');
+    $('oE').textContent = tnt(hit.tnt); const hi = hit.tnt / 15000; $('oEs').textContent = hi >= 1 ? tr('TNT 當量,廣島原子彈的 {0} 倍', sig(hi)) : hi > 1e-5 ? tr('TNT 當量,廣島原子彈的 1/{0}', sig(1 / hi)) : tr('TNT 當量,遠小於一般炸彈'); if (hit.air && hit.air.E > hit.E) $('oEs').textContent = tr('TNT 當量(只算落地),另在空中放掉 {0}', tnt(hit.air.E / P.TNT));
     $('oC').textContent = len(2 * hit.rim); $('oCs').textContent = tr(fall.n > 1 ? water ? '最大碎塊的水面空腔直徑' : '最大碎塊的撞擊坑直徑' : water ? '水面空腔直徑(隨即回填)' : hit.asp > 1.02 ? '撞擊坑平均直徑' : '撞擊坑直徑'); $('oA').textContent = area(Math.PI * eq[2] ** 2);
     const mx = Math.max(...rings.map(r => r[0]));
     $('bars').innerHTML = rings.map(([r, c, t], i) => `<div><span style="--c:${i ? c : '#8f979b'}">${tr(t)}</span><i style="width:${Math.max(.6, r / mx * 100)}%;background:${i ? c : '#8f979b'}"></i><b>${len(r)}</b></div>`).join('');
-    const rows = [['落下總時間', time(fall.t)], ['最高速度', spd(fall.vmax)], ['大氣奪走的動能', Math.max(0, (1 - hit.E / (.5 * s.m * 1000 * (2 * 9.80665 * s.h * 1000 / (1 + s.h * 1000 / P.RE) + fall.side ** 2))) * 100).toFixed(1) + '%'], ['熔蝕掉的重量', (100 * (1 - hit.m / (s.m * 1000))).toFixed(2) + '%'], ...(fall.broke ? [['斷裂高度', len(fall.broke.h)], ['落地的碎塊數(估計)', sig(fall.n)], ['最大與最小碎塊', tr('{0}、{1}', kg(hit.pieces[0].m), kg(hit.pieces[hit.n - 1].m))], ['最慢的碎塊落地速度', speed(hit.pieces[hit.n - 1].v)], ['最後一塊晚多久落地', time(Math.max(...hit.pieces.map(p => p.late)))]] : [['最大受力佔強度的比例', fall.stress < .01 ? tr('不到 1%') : Math.round(fall.stress * 100) + '%']]), ['鼻端最大熱通量', sig(fall.qmax / 1e6) + ' MW/m²'], ['落地動能', sig(hit.E / 1e9) + ' GJ'], ['穿入深度', len(hit.pen)], ['相當地震規模', hit.mag < 0 ? tr('小於 0') : hit.mag.toFixed(1)]];
+    const rows = [['落下總時間', time(fall.t)], ['最高速度', spd(fall.vmax)], ['大氣奪走的動能', Math.max(0, (1 - hit.E / (.5 * s.m * 1000 * (2 * 9.80665 * s.h * 1000 / (1 + s.h * 1000 / P.RE) + fall.start ** 2))) * 100).toFixed(1) + '%'], ['熔蝕掉的重量', (100 * (1 - hit.m / (s.m * 1000))).toFixed(2) + '%'], ...(fall.broke ? [['斷裂高度', len(fall.broke.h)], ['落地的碎塊數(估計)', sig(fall.n)], ['最大與最小碎塊', tr('{0}、{1}', kg(hit.pieces[0].m), kg(hit.pieces[hit.n - 1].m))], ['最慢的碎塊落地速度', speed(hit.pieces[hit.n - 1].v)], ['最後一塊晚多久落地', time(Math.max(...hit.pieces.map(p => p.late)))]] : [['最大受力佔強度的比例', fall.stress < .01 ? tr('不到 1%') : Math.round(fall.stress * 100) + '%']]), ...(hit.air && hit.air.E > .01 * P.TNT ? [['解體時在空中放掉的能量', tnt(hit.air.E / P.TNT) + ' TNT'], ['空中爆炸的高度(平均)', len(hit.air.h)], ['空中爆炸在地面的最大過壓', psi(hit.air.top)]] : []), ['鼻端最大熱通量', sig(fall.qmax / 1e6) + ' MW/m²'], ['落地動能', sig(hit.E / 1e9) + ' GJ'], ['穿入深度', len(hit.pen)], ['相當地震規模', hit.mag < 0 ? tr('小於 0') : hit.mag.toFixed(1)]];
     if (fall.side) { rows.splice(2, 0, ['落地角度', Math.round(hit.deg) + '°'], ['投放時的橫向速度', spd(fall.side)], ['投放點到落點的水平距離', len(fall.range)]); if (hit.asp > 1.02) rows.push(['撞擊坑長 × 寬(示意)', len(2 * hit.rim * Math.sqrt(hit.asp)) + ' × ' + len(2 * hit.rim / Math.sqrt(hit.asp))]); }
     if (off && Math.hypot(...off) < 1 && real.b.total) { const n = [0, 0, 0], unit = tr(real.b.merged ? ' 處' : ' 棟'); let struck = 0; real.b.dist.forEach((d, i) => { const h = real.b.homes[i], [r, , hits] = hit.home ? hit.home(h[0], h[1], h[4]) : [d]; if (hits) struck++; if (r < hit.r20) n[0]++; else if (r < hit.r5) n[1]++; else if (r < hit.r1) n[2]++; }); if (hit.pieces) rows.push(['被碎片直接砸中的建築', struck.toLocaleString() + unit]); rows.push(['嚴重損毀的建築', n[0].toLocaleString() + unit], ['倒塌的建築', n[1].toLocaleString() + unit], ['玻璃破裂的建築', n[2].toLocaleString() + unit]); }
     if (hit.bed?.tan && hit.bed.raw > .07) { const pc = (a, b) => { const v = Math.round((a / b - 1) * 100); return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%'; }; rows.push(['落點的坡度', Math.round(Math.atan(hit.bed.raw) * 180 / Math.PI) + '°'], ['和坡面的夾角', Math.round(hit.phi) + '°'], ['坡度對撞擊坑的影響', tr('寬 {0},深 {1}', pc(hit.rim, hit.flat.rim), pc(hit.depth, hit.flat.depth))]); }
@@ -418,7 +423,7 @@
     if (anim) {
       anim.c += dt * (anim.film ? pace3(anim.c - anim.A - anim.B - anim.C) : 1); const { c, A, B, C, t1 } = anim; lab = false;
       if (c < A) { const k = c / A, p = at(t1 * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = globe; globe.setDrop({ at: q => { const o = at(q * fall.t); return { alt: o.h / P.RE, a: fall.range / P.RE - o.a }; }, now: p.t / fall.t, dir: s.dir, right: right(), k, film: anim.film }); }
-      else if (c < A + B) { const k = (c - A) / B, p = at(clock(k)); hud(p); if (p.n > anim.n) { if (anim.n < 2) Sound.crack(); anim.n = p.n; } Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q, p.g, fall.range - p.a * P.RE, !!hit.skew && right(), p, anim.film ? shot(k) : null); globe.setDrop(null); }
+      else if (c < A + B) { const k = (c - A) / B, p = at(clock(k)); hud(p); if (p.n > anim.n) { if (anim.n < 2) Sound.crack(hit.air ? hit.air.E / P.TNT : 0); anim.n = p.n; } Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q, p.g, fall.range - p.a * P.RE, !!hit.skew && right(), p, anim.film ? shot(k) : null); globe.setDrop(null); }
       else { tS = c - A - B - C; act = site; if (!anim.there) { anim.there = true; Sound.wait(fall.v, water, wx.snow ? 0 : wx.wet); } if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t, M: fall.m / (s.m * 1000), n: fall.n }); if (tS > 0) $('hud').hidden = true; lab = tS > (anim.film ? 7 : 5.2); if (anim.film) crane(tS); else { site.cur.az += dt * (hit.skew ? .02 : .05); site.cur.el = mix(.36, .62, ease(clamp((tS - 3.4) / 4))); } if (tS > 9.4) {
         // 夠大的撞擊再從太空看一次。真實範圍在這個高度小得看不見,放大多少倍寫在畫面上
         const ts = tS - 9.4, big = hit.tnt > .05 && hit.v > 900; if (!big || ts > 6.5) { finish(); tS = Infinity; }
@@ -475,6 +480,7 @@
     $('shapes').innerHTML = Object.entries(P.SHAPES).map(([k, v]) => `<button data-k="${k}"><svg viewBox="0 0 26 26" width="26" fill="currentColor" aria-hidden="true"><path d="${{ cone: 'M10 2h6v13l-3 9-3-9z', round: 'M10 2h6v19a3 3 0 0 1-6 0z', flat: 'M10 2h6v22h-6z', sphere: 'M13 4a9 9 0 1 0 .01 0z' }[k]}"/></svg>${tr(v.name)}</button>`).join('');
     $('presets').innerHTML = PRE.map(p => `<button>${tr(p[0])}</button>`).join(''); [...$('presets').children].forEach((b, i) => b.onclick = () => change(PRE[i][1]));
     $('city').innerHTML = `<option value="-1">${tr('自選地點')}</option>` + CITIES.map((c, i) => `<option value="${i}">${tr(c[0])}</option>`).join('');
+    $('v0S').innerHTML = `<option value="" hidden>${tr('自訂')}</option>` + SPEEDS.map(([v, n]) => `<option value="${v}">${tr(n)}${v ? tr('(約 {0} km/s)', v) : ''}</option>`).join('');
     $('dir').innerHTML = DIRS.map(d => `<option value="${d[0]}">${tr(d[1])}</option>`).join('');
     $('mat').innerHTML = Object.entries(P.METALS).map(([k, v]) => `<option value="${k}">${tr(v.name)}</option>`).join('');
     document.title = tr('軌道刺針'); $('lang').textContent = I18n.lang === 'en' ? '中文' : 'English'; $('lang').lang = I18n.lang === 'en' ? 'zh-Hant' : 'en';
@@ -487,8 +493,8 @@
   $('shapes').onclick = e => { const b = e.target.closest('button'); if (b) change({ shape: b.dataset.k }); };
   $('city').onchange = e => { const c = CITIES[e.target.value]; if (c) move(c[1], c[2], true); };
   for (const k of ['m', 'h']) $(k + 'R').oninput = e => change({ [k]: fromS(k, +e.target.value) });
-  $('ldR').oninput = e => change({ ld: +e.target.value }); $('angR').oninput = e => change({ ang: +e.target.value }); $('dir').onchange = e => change({ dir: +e.target.value });
-  for (const k of ['m', 'h', 'ld', 'ang']) { const e = $(k + 'N'); e.oninput = () => { const v = parseFloat(e.value); if (v >= +e.min && v <= +e.max) change({ [k]: v }); }; e.onchange = () => { const v = parseFloat(e.value); const n = Number.isFinite(v) ? clamp(v, +e.min, +e.max) : s[k]; e.value = n; change({ [k]: n }); }; }
+  $('ldR').oninput = e => change({ ld: +e.target.value }); $('angR').oninput = e => change({ ang: +e.target.value }); $('v0R').oninput = e => change({ v0: +e.target.value }); $('v0S').onchange = e => { if (e.target.value) change({ v0: +e.target.value }); }; $('dir').onchange = e => change({ dir: +e.target.value });
+  for (const k of ['m', 'h', 'ld', 'ang', 'v0']) { const e = $(k + 'N'); e.oninput = () => { const v = parseFloat(e.value); if (v >= +e.min && v <= +e.max) change({ [k]: v }); }; e.onchange = () => { const v = parseFloat(e.value); const n = Number.isFinite(v) ? clamp(v, +e.min, +e.max) : s[k]; e.value = n; change({ [k]: n }); }; }
   $('tum').onchange = e => change({ tum: e.target.checked }); $('soil').onchange = e => change({ soil: e.target.value }); $('mat').onchange = e => change({ mat: e.target.value });
   let fresh = false; // 剛點進來時全選,貼上就會整串取代
   $('pos').onfocus = e => { fresh = true; e.target.select(); }; $('pos').onclick = e => { if (fresh) e.target.select(); fresh = false; };

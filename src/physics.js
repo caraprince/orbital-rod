@@ -53,26 +53,35 @@ const Physics = (() => {
     return c[2];
   }
 
+  // 初速 v0 為投放時的總速度(公尺/秒),方向調到在真空中剛好以 angle 度到達地面。傳回 [向下, 橫向] 的速度
+  // 入射角小於 90 度時至少要有 sidespeed 的橫向速度,初速比它小就用它
+  function launch(h, angle, v0 = 0) {
+    const side = sidespeed(h, angle); if (angle >= 90 || v0 <= side) return [angle >= 90 ? v0 : 0, side];
+    const ra = RE + h, W = 2 * G0 * RE * h / ra, u = RE * Math.cos(angle * Math.PI / 180) * Math.sqrt(v0 * v0 + W) / ra; return [Math.sqrt(Math.max(0, v0 * v0 - u * u)), u];
+  }
   // 要在真空中以 angle 度的入射角到達地面,從高度 h 釋放時得留多少橫向速度(公尺/秒);90 度為垂直落下
   function sidespeed(h, angle) {
     if (angle >= 90) return 0; const c2 = Math.cos(angle * Math.PI / 180) ** 2, ra = RE + h, W = 2 * G0 * RE * h / ra;
     return Math.sqrt(c2 * RE * RE * W / (ra * ra - c2 * RE * RE));
   }
 
-  // 從高度 h 釋放,沒有向下的速度。path 的 a 為飛過的地心角,g 為速度與水平面的夾角(弧度),M 為剩下的重量比例,n 為塊數
+  // 從高度 h 以初速 v0 投放,v0 為 0 時沒有向下的速度。path 的 a 為飛過的地心角,g 為速度與水平面的夾角(弧度),M 為剩下的重量比例,n 為塊數
   //
   // 燒蝕:表面先被加熱到熔點,之後多出來的熱才用來熔掉金屬;表面溫度取半無限厚固體受熱的近似解 T² = (4/π) q H / (kρc),H 為累積吸熱。
   //   棒頭用 Sutton–Graves 駐點熱通量,尖頭會越熔越鈍;棒身側面用紊流加熱的概略值。
   // 解體:迎面的壓力加上歪斜造成的彎曲應力,超過材質強度就斷成幾截。碎塊翻滾下落,撐不住就再對半分,越小越結實(Weibull)。
+  // 超過第二宇宙速度後,棒頭前方的空氣熱到發光,輻射加熱取 min(½ C ρ v³, σT⁴)(Zahnle 1992),C 取 10⁻³、T 取 25000 K。
+  //   C 的文獻值差好幾個數量級;11 到 16 公里/秒之間逐漸加入,是假設。
+  const GLOW = 5.67e-8 * 25000 ** 4, shine = (d, v) => v > 11200 ? clamp1((v - 11200) / 4800) * Math.min(5e-4 * d * v ** 3, GLOW) : 0;
   const PIECE = 2.5, WEAK = .15, SKEW = .01, TUMBLE = .2;
-  function fall({ h, m, shape, ld, tumble, metal = 'w', angle = 90 }) {
+  function fall({ h, m, shape, ld, tumble, metal = 'w', angle = 90, v0 = 0 }) {
     const s = SHAPES[shape], { rho, Tm: TM, Q, k: kc, c: cp, Y } = METALS[metal], b = body(shape, m, ld, rho), ball = shape === 'sphere', roll = tumble && !ball, R = b.D / 2, cone = shape === 'cone', Lc = Math.min(.4 * b.L, 5 * R);
     // 翻滾時取隨機朝向的平均投影面積(表面積的四分之一)
-    const mean = o => (Math.PI * o.D * o.L + Math.PI * o.D * o.D / 2) / 4, side = sidespeed(h, angle), T0 = 288;
-    let t = 0, v = side, vmax = 0, qmax = 0;
+    const mean = o => (Math.PI * o.D * o.L + Math.PI * o.D * o.D / 2) / 4, [push0, side] = launch(h, angle, v0), start = Math.hypot(push0, side), T0 = 288;
+    let t = 0, v = start, vmax = start, qmax = 0;
     // w:向下的速度;u:橫向的速度;a:飛過的地心角;M:總重;n:塊數;loose:是否翻滾
-    let w = 0, u = side, a = 0, lastA = 0, M = m, n = 1, loose = roll, piece = b, area = roll ? mean(b) : Math.PI * R * R, tip = 0, noseLost = 0, H1 = 0, H2 = 0, thin = 1, stress = 0, broke = null, end = null, dist = 0; const splits = [];
-    const path = [{ t, h, v, q: 0, a, g: side ? 0 : Math.PI / 2, M: 1, n: 1, tip: 0 }];
+    let w = push0, u = side, a = 0, lastA = 0, M = m, n = 1, loose = roll, piece = b, area = roll ? mean(b) : Math.PI * R * R, tip = 0, noseLost = 0, H1 = 0, H2 = 0, thin = 1, stress = 0, broke = null, end = null, dist = 0, lossE = 0, lossH = 0, lossA = 0; const splits = [];
+    const path = [{ t, h, v, q: 0, a, g: side ? Math.atan2(push0, side) : Math.PI / 2, M: 1, n: 1, tip: 0 }];
     let lastH = h, y = h, steps = 0, cds = roll ? [1, 1.4, 1.2] : s.cd;
     const acc = (y, w, u) => {
       const r = RE + y, v = Math.hypot(w, u), D = .5 * density(y) * v * dragCoef(cds, v / sound(y)) * area * n / M;
@@ -83,16 +92,18 @@ const Physics = (() => {
     // 開始熔化後,往內部傳的熱只剩 (2/π) kρc ΔT² / H。傳回 [新的 H, 熔掉的重量]
     const K = kc * rho * cp * (TM - T0) ** 2, melt = (q, H, A, dt) => { const net = q - 5.67e-8 * TM ** 4, inward = H ? .6366 * K / H : Infinity; return net > 0 && 1.273 * q * H > K ? [H + Math.min(q, inward) * dt, Math.max(0, net - inward) * A / Q * dt] : [H + q * dt, 0]; };
     const chunk = () => { piece = ball ? body('sphere', M / n, 1, rho) : body('flat', M / n, PIECE, rho); area = mean(piece); cds = [1, 1.4, 1.2]; loose = true; };
+    const power = () => M * (.5 * v * v + G0 * y);
     while (y > 0 && steps++ < 200000) {
+      const had = power();
       const dt = Math.min(y > 2e5 ? 5 : .5, (y > 1.5e5 ? .004 * y : 60) / Math.max(v, 20));
       const k1 = acc(y, w, u), wm = w + k1[0] * dt / 2, um = u + k1[1] * dt / 2, ym = y - w * dt / 2, k2 = acc(ym, wm, um);
       y -= wm * dt; a += um / (RE + ym) * dt; w += k2[0] * dt; u += k2[1] * dt; v = Math.hypot(w, u); t += dt; if (broke) dist += v * dt;
-      const d = density(y), p = d * v * v, rn = loose ? piece.D / 2 : Math.max(s.rn * b.D, tip), q = 1.7415e-4 * Math.sqrt(d / rn) * v ** 3;
+      const d = density(y), p = d * v * v, rn = loose ? piece.D / 2 : Math.max(s.rn * b.D, tip), air = 1.7415e-4 * Math.sqrt(d / rn) * v ** 3, ray = shine(d, v), q = air + ray;
       if (q > 1e4 && M > m * .001) {
         let lost;
-        if (loose) { const As = 4 * area * n, qe = q * .15; [H1, lost] = melt(qe, H1, As, dt); }
+        if (loose) { const As = 4 * area * n, qe = air * .15 + ray * .25; [H1, lost] = melt(qe, H1, As, dt); }
         else {
-          const An = ball || !cone ? Math.PI * R * R * 2 : Math.PI * Math.min(R, rn) ** 2 * 2, qn = q * .6; let x, z; [H1, x] = melt(qn, H1, An, dt); noseLost += x;
+          const An = ball || !cone ? Math.PI * R * R * 2 : Math.PI * Math.min(R, rn) ** 2 * 2, qn = air * .6 + ray; let x, z; [H1, x] = melt(qn, H1, An, dt); noseLost += x;
           if (cone) tip = Math.min(R, R / Lc * Math.cbrt(3 * noseLost / rho * Lc * Lc / (Math.PI * R * R)));
           const qs = ball ? 0 : 2e-4 * d * v ** 3 * (d * v * b.L / 5e-5 > 1e6 ? 1 : .3); [H2, z] = melt(qs, H2, Math.PI * b.D * b.L, dt); lost = x + z; thin *= 1 - z / M;
           if (cone) { const f = (tip / R) ** 2; cds = s.cd.map((c, i) => c + (SHAPES.round.cd[i] - c) * f); }
@@ -106,6 +117,8 @@ const Physics = (() => {
         if (!broke) { broke = { h: y, v, t }; n = ball ? 2 : Math.max(2, Math.round(ld / PIECE)); mark(q); } else n *= 2;
         splits.push([Math.sqrt(1.5 * d / rho), dist]); chunk(); mark(q); end = { y, w, u, a, t, M: M / m, H1, dist, spread: splits.slice(0, -1), k: splits[splits.length - 1][0] };
       }
+      // 斷裂後在空中失去的能量與高度,用來估計空中爆炸
+      if (broke) { const e = Math.max(0, had - power()); lossE += e; lossH += e * Math.max(0, y); lossA += e * a; }
       if (v > vmax) vmax = v;
       if (q > qmax) qmax = q;
       if (Math.abs(lastH - y) > Math.max(400, lastH * .012) || a - lastA > .01) mark(q);
@@ -114,7 +127,8 @@ const Physics = (() => {
     // 碎塊散開:每次斷裂給一點橫向速度,一路飛散到地面
     const spread = Math.hypot(0, ...splits.map(([k, at]) => k * (dist - at)));
     const pieces = end ? shatter({ last: end, n, M: end.M * m, ball, rho, metal }) : null;
-    return { pieces, t, v, m: M, n, broke, spread, stress, tip, ang, side, range: a * RE, vmax, qmax, path, body: b, piece, tumble: roll, area, rho };
+    const burst = lossE ? { E: lossE, h: lossH / lossE, back: (a - lossA / lossE) * RE } : null;
+    return { burst, start, pieces, t, v, m: M, n, broke, spread, stress, tip, ang, side, range: a * RE, vmax, qmax, path, body: b, piece, tumble: roll, area, rho };
   }
 
   // ---------- 每塊碎片 ----------
@@ -126,7 +140,7 @@ const Physics = (() => {
     for (let i = 0; y > 0 && i < 4000; i++) {
       const D = .5 * density(y) * v * dragCoef(cd, v / sound(y)) * area / M, dt = Math.min(1, Math.max(y, 30) / 40 / Math.max(20, w), .06 / D), e = Math.exp(-D * dt), g = G0 * (RE / (RE + y)) ** 2 - u * u / (RE + y), f = (1 - e) / D;
       y -= w * f + g * (dt - f) / D; const ux = u * f; a += ux / (RE + y); w = w * e + g * f; u *= e; v = Math.hypot(w, u); t += dt; s += v * dt;
-      const d = density(Math.max(0, y)), q = 1.7415e-4 * Math.sqrt(d / (b.D / 2)) * v ** 3 * .15;
+      const d = density(Math.max(0, y)), q = 1.7415e-4 * Math.sqrt(d / (b.D / 2)) * v ** 3 * .15 + shine(d, v) * .25;
       if (q > 1e4 && M > m * .02) { const net = q - 5.67e-8 * Tm ** 4, inward = H ? .6366 * K / H : Infinity; if (net > 0 && 1.273 * q * H > K) { M = Math.max(m * .02, M - Math.max(0, net - inward) * 4 * area / Q * dt); H += Math.min(q, inward) * dt; area = A0 * (M / m) ** (2 / 3); } else H += q * dt; }
     }
     return { m: M, v, t, s, x: (a - a0) * RE, ang: Math.atan2(w, u), area };
@@ -153,6 +167,15 @@ const Physics = (() => {
     for (let i = 0; i < 60; i++) { const c = Math.sqrt(a * b); over1kt(c) > p ? a = c : b = c; }
     return a * Math.cbrt(Eair / (TNT * 1000));
   }
+
+  // 空中爆炸在地面的尖峰過壓,同樣取 Collins 等人 (2005):r 為離正下方的距離,h 為爆炸高度
+  function overAir(r, E, h) {
+    const k = Math.cbrt(E / (TNT * 1000)), z = Math.max(1, h / k), x = r / k;
+    if (z < 550 && x > 550 * z / (1.2 * (550 - z))) { const rx = 289 + .65 * z; return 75000 * rx / (4 * x) * (1 + 3 * (rx / x) ** 1.3); }
+    return (3.14e11 * z ** -2.6 + 1.8e7 * z ** -1.13) * Math.exp(-34.87 * z ** -1.73 * x);
+  }
+  // 空中爆炸在地面造成過壓 p 的最遠距離,達不到時為 0
+  function airRadius(p, E, h) { const k = Math.cbrt(E / (TNT * 1000)); let far = 0; for (let i = 0; i <= 400; i++) { const r = i ? k * Math.exp(i / 400 * 11) : 0; if (overAir(r, E, h) >= p) far = r; } return far; }
 
   // 斜向撞擊的坑形,長寬比與偏斜程度為示意值:[角度, 長 ÷ 寬]
   const OVAL = [[20, 1.8], [30, 1.4], [45, 1.15], [60, 1.05], [90, 1]];
@@ -187,7 +210,7 @@ const Physics = (() => {
     const Eair = E * eta, r1 = radiusFor(6.9e3, Eair), one = r1 / Math.cbrt(E);
     if (ps) for (const p of ps) { p.E = .5 * p.m * p.v * p.v; const q = dent(p, ground, f.rho); p.rim = q.rim; p.depth = q.depth; p.r1 = one * Math.cbrt(p.E); }
     return {
-      ground, rho: f.rho, main: { m: main.m, v: main.v, ang: main.ang, area: main.area }, E, tnt: E / TNT, tnt1: ps ? ps[0].E / TNT : E / TNT, Eair, n: f.n, pieces: ps, m: ps ? ps.reduce((s, p) => s + p.m, 0) : f.m, v: main.v, deg, asp: ground === 'water' ? 1 : oval(deg), skew: deg >= 89.5 ? 0 : .95 * Math.cos(main.ang), dir: [1, 0], rim, depth, pen,
+      ground, rho: f.rho, burst: f.burst, main: { m: main.m, v: main.v, ang: main.ang, area: main.area }, E, tnt: E / TNT, tnt1: ps ? ps[0].E / TNT : E / TNT, Eair, n: f.n, pieces: ps, m: ps ? ps.reduce((s, p) => s + p.m, 0) : f.m, v: main.v, deg, asp: ground === 'water' ? 1 : oval(deg), skew: deg >= 89.5 ? 0 : .95 * Math.cos(main.ang), dir: [1, 0], rim, depth, pen,
       r20: radiusFor(138e3, Eair), r5: radiusFor(34.5e3, Eair), r1, r2: radiusFor(13.8e3, Eair), r10: radiusFor(69e3, Eair), r12: radiusFor(82.7e3, Eair), r100: radiusFor(690e3, Eair), fell: felling(Eair),
       ejecta: Math.cbrt((2 * R) ** 4 / (112 * .01)),
       mag: .67 * Math.log10(E) - 5.87
@@ -275,10 +298,12 @@ const Physics = (() => {
   function strew(hit, ground) {
     const ps = hit.pieces; if (!ps) return ground && drape(hit, ground); const [dx, dz] = hit.dir, cb = Math.cbrt(hit.E), eta = hit.Eair / hit.E, together = salvo(ps, eta)[0]; let cx = 0, cz = 0;
     for (const p of ps) { p.x = p.al * dx - p.cr * dz; p.z = p.al * dz + p.cr * dx; cx += p.x * p.E / hit.E; cz += p.z * p.E / hit.E; p.far = Math.hypot(p.x, p.z); }
+    // 解體時在空中放掉的能量另成一次爆炸,傳到地面還有 1 psi 以上才併入災害圖
+    const b = hit.burst, boom = b && b.h > 0 ? { ...b, x: -b.back * dx, z: -b.back * dz, top: overAir(0, b.E, b.h), r1: airRadius(6.9e3, b.E, b.h) } : null; hit.air = boom; const blast = boom?.r1 > 0;
     const reach = ps.map(p => p.far + Math.max(p.r1, 3 * p.rim)).sort((a, b) => a - b), whole = Math.hypot(cx, cz) + hit.r1 * Math.cbrt(together / hit.E), most = reach[Math.floor((ps.length - 1) * .93)], N = 256;
     // 能量夠集中時,遠處的震波會合併,範圍比單塊大
     // 散得太遠時,現場畫面只取最重一塊的周圍,完整的分布看碎片落點圖
-    joint = most < 1.5 * hit.r1 ? Math.max(most, whole) : most, span = Math.max(ps[0].r1, hit.rim * 2.2, Math.min(joint, Math.max(8 * ps[0].r1, 260))), H = Math.max(Math.hypot(cx, cz) + hit.r1, reach[reach.length - 1], span * 1.3) * 1.05, cell = 2 * H / N, wave = span * .46;
+    joint = most < 1.5 * hit.r1 ? Math.max(most, whole) : most, span = Math.max(ps[0].r1, hit.rim * 2.2, Math.min(joint, Math.max(8 * ps[0].r1, 260)), blast ? Math.hypot(boom.x, boom.z) + boom.r1 : 0), H = Math.max(blast ? Math.hypot(boom.x, boom.z) + boom.r1 : 0, Math.hypot(cx, cz) + hit.r1, reach[reach.length - 1], span * 1.3) * 1.05, cell = 2 * H / N, wave = span * .46;
     // 落地先後照實際順序,時間壓縮在 3.4 秒內
     const lag = ps.map(p => p.late).sort((a, b) => a - b)[ps.length >> 1] + .3; for (const p of ps) { p.wait = 3.4 * p.late / (p.late + lag); }
     const base = Math.min(...ps.map(p => p.wait)); for (const p of ps) p.wait -= base;
@@ -298,10 +323,11 @@ const Physics = (() => {
     const home = (x, z, w) => { let [d, a] = at(x, z), hits = 0; for (const p of near) { const r = Math.hypot(x - p.x, z - p.z); if (r < w) hits++; if (r < p.r1 + w) d = Math.min(d, (Math.max(0, r - w) + r) / 2 * cb / Math.cbrt(p.E) / (hit.relief ? (one || each.get(p))?.(x, z)[0] ?? 1 : 1)); } return [d, a, hits]; };
     // 三種程度各自的總面積。格子分不出來的小範圍,把每塊的圓加起來並扣掉重疊
     const size = (lv, F = D) => { const part = ps[0].r1 * lv / hit.r1; let c = 0; for (const d of F) if (d < lv) c++; c *= cell * cell; if (part > 3 * cell) return c; const all = ps.reduce((s, p) => s + Math.PI * (p.r1 * lv / hit.r1) ** 2, 0), room = Math.PI * Math.max(most, ps[0].r1) ** 2; return Math.max(c, room * (1 - Math.exp(-all / room))); };
-    const same = size(hit.r1, once.map(v => cb / Math.cbrt(v)));
+    const same = size(hit.r1, once.map(v => cb / Math.cbrt(v))), stagger = size(hit.r1) / same - 1;
+    if (blast) { const unit = Math.cbrt(hit.Eair / (TNT * 1000)); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const r = Math.hypot((i + .5) * cell - H - boom.x, (j + .5) * cell - H - boom.z), d = unit * back1kt(overAir(r, boom.E, boom.h)), o = j * N + i; if (d < D[o]) { D[o] = d; A[o] = r; } } }
     // 夠集中時,地面的反應以差不多同時落地的能量計算,否則只看最重的一塊
-    Object.assign(hit, { stagger: size(hit.r1) / same - 1, shake: most < hit.r1 ? Math.max(hit.tnt1, together / TNT) : hit.tnt1, field, at, home, span, eq: [hit.r20, hit.r5, hit.r1].map(l => Math.sqrt(size(l) / Math.PI)) });
+    Object.assign(hit, { stagger, shake: most < hit.r1 ? Math.max(hit.tnt1, together / TNT) : hit.tnt1, field, at, home, span, eq: [hit.r20, hit.r5, hit.r1].map(l => Math.sqrt(size(l) / Math.PI)) });
   }
-  return { RE, TNT, SHAPES, GROUND, METALS, body, fall, impact, perch, strew, sidespeed, rimAt, lobe, density, sound, overpressure };
+  return { RE, TNT, SHAPES, GROUND, METALS, body, fall, impact, perch, strew, sidespeed, launch, overAir, rimAt, lobe, density, sound, overpressure };
 })();
 if (typeof module !== 'undefined') module.exports = Physics;

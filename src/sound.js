@@ -104,7 +104,8 @@ const Sound = (() => {
       ramp(a.roar.gain, .16 * k ** 3, T); ramp(a.rl.frequency, 120 + 520 * k ** 2, T); ramp(a.hum.gain, .022 * (1 - k), .2); ramp(a.low.gain, .03 + .03 * k, .2);
     },
     // 棒子在空中斷裂
-    crack() { if (!run) return; const t = ctx.currentTime + .01; clip('bang', t, { g: .8, rate: 1.5, wet: .3 }); burst(t, white, 'highpass', 2200, 800, .6, .001, .12, { wet: .4 }); tone(t, 210, 55, .6, .002, .4); ring(t, 420, .16, 1.3); for (let i = 0; i < 6; i++) ring(t + rnd(.05, .6), rnd(700, 2300), rnd(.02, .06), rnd(.3, .9), rnd(-.8, .8)); },
+    // tnt:解體時在空中放掉的能量,夠大時加上一聲空爆
+    crack(tnt = 0) { if (!run) return; const t = ctx.currentTime + .01, z = clamp((Math.log10(Math.max(tnt, 1e-3)) - 1) / 6); if (z > 0) { clip('thunder', t + .05, { g: .5 + .4 * z, rate: mix(1, .6, z), wet: .4, drive: 3 }); tone(t, 80, 28, .3 + .2 * z, .004, .9 + 1.5 * z, { drive: 2 }); } clip('bang', t, { g: .8, rate: 1.5, wet: .3 }); burst(t, white, 'highpass', 2200, 800, .6, .001, .12, { wet: .4 }); tone(t, 210, 55, .6, .002, .4); ring(t, 420, .16, 1.3); for (let i = 0; i < 6; i++) ring(t + rnd(.05, .6), rnd(700, 2300), rnd(.02, .06), rnd(.3, .9), rnd(-.8, .8)); },
     // 鏡頭切到現場,等棒子落下。比音速快的棒子,聲音會落在後面,所以這時只聽得到風
     wait(v, water, rain) { if (!run) return; calm(v > 340 ? .35 : 1.2); bed(water, rain); },
     // 撞擊:tnt 當量(公噸)越大,越低沉、越久;late 為震波傳到耳邊前的秒數,glass 為玻璃破裂的秒數(沒有則為 null)

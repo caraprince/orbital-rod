@@ -150,6 +150,7 @@ progress{width:220px;accent-color:var(--hot)}
   <label class="chk" id="tumBox"><input type="checkbox" id="tum">落下時失控翻滾</label>
   <h2>投放與落點</h2>
   <div class="f"><div><label for="hN">高度</label><span class="u"><input type="number" id="hN" min="100" max="40000" step="any">公里</span></div><input type="range" id="hR" min="0" max="1000" aria-label="高度滑桿"></div>
+  <div class="f"><div><label for="v0N">初速</label><span class="u"><input type="number" id="v0N" min="0" max="72" step="any">km/s</span></div><input type="range" id="v0R" min="0" max="72" step="0.1" aria-label="初速滑桿" aria-describedby="v0Note"><select id="v0S" aria-label="初速對照" style="margin-top:4px"></select><p id="v0Note" class="lead" style="margin-top:6px"></p></div>
   <div class="f"><div><label for="angN">入射角</label><span class="u"><input type="number" id="angN" min="20" max="90" step="any">度</span></div><input type="range" id="angR" min="20" max="90" step="1" aria-label="入射角滑桿" aria-describedby="angNote"><p id="angNote" class="lead" style="margin-top:6px"></p></div>
   <div class="f" id="dirBox"><label for="dir">飛行方向</label><select id="dir"></select></div>
   <div class="f"><label for="city">前往地點</label><select id="city"></select></div>
@@ -181,6 +182,9 @@ progress{width:220px;accent-color:var(--hot)}
    <ul>
     <li>入射角 90 度時,金屬棒從靜止開始垂直落下。真正的衛星以每秒約 7.7 公里橫向飛行,單純放手並不會直直掉下來。調小入射角,等於投放時只煞掉一部分的橫向速度。</li>
     <li>斜向的軌跡以重力和空氣阻力計算,不含地球自轉與升力。入射角是指沒有空氣時的角度,很輕或阻力大的棒子落地時會更陡。撞擊坑大小依入射角正弦的立方根縮小,坑的長寬比和碎屑偏向一側的程度是示意。震波仍以圓形計算。</li>
+    <li>初速是投放瞬間的總速度,方向會調到剛好以設定的入射角到達地面,之後重力還會再加速一點。隕石進入大氣的速度約 11 到 72 km/s,小行星碎片多在 17 km/s 左右。這裡只改變速度,棒子還是金屬棒,不是鬆散的石頭。</li>
+    <li>超過 11.2 km/s 後,棒頭前方的空氣熱到發光,另外加上輻射加熱,上限取 25000 K 的黑體(Zahnle 1992)。傳熱係數取 0.001,文獻中的數值差好幾個數量級,所以高速時熔掉多少重量只能看趨勢。</li>
+    <li>斷裂後在空中放掉的能量,當成一次空中爆炸,高度取能量的平均位置,地面過壓以 Collins 等人 (2005) 的公式估計。達到 1 psi 時併入災害範圍。這裡假設能量全部變成震波,是偏高的估計,也不計算地形對它的影響。</li>
     <li>大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。</li>
     <li>各材質的密度、熔點、導熱、熔化所需的熱與強度採概略值,同一種金屬會因合金與加工方式差上好幾倍。熱先把表面加熱到熔點,多出來的才會熔掉金屬,尖頭會越熔越鈍。棒身側面的加熱是粗估。不計算金屬燃燒,所以貧鈾、鈦的損失可能低估。</li>
     <li>迎面的壓力加上飛行時歪斜約 0.6 度造成的彎曲,超過材質受熱後的強度時,棒子就會斷裂。斷開的碎塊翻滾下落,撐不住就再對半分。歪斜的角度、斷成幾塊與散開的範圍都是假設,沒有定論,所以接近臨界值的棒子可能斷也可能不斷。</li>

@@ -247,7 +247,8 @@ gl_FragColor=vec4(c,1.);}`
       // state:{ M 剩下的重量比例, blunt 棒頭熔鈍的程度, n 塊數 }
       update(dt, time, h, v, q, g = Math.PI / 2, left = 0, right = false, { M = 1, blunt = 0, n: parts = 1 } = {}, view = null) {
         this.dim(smooth(4200, 1800, h)); const broke = parts > 1; if (broke) { if (!since) split0 = parts; since += dt; } const whole = broke ? 1 - smooth(0, .35, since) : 1;
-        side = right ? -1 : 1; pose(g); B.mv.value = left * side; const sg_ = Math.max(.2, Math.sin(g)), a = clamp(Math.log10(Math.max(q, 1) / 2e5) / 2.2), k = h / 1000, thick = Math.exp(-k / 9);
+        side = right ? -1 : 1; pose(g); B.mv.value = left * side; const sg_ = Math.max(.2, Math.sin(g)), a = clamp(Math.log10(Math.max(q, 1) / 2e5) / 2.2), fire = clamp(Math.log10(Math.max(q, 1) / 4e8) / 1.8), k = h / 1000, thick = Math.exp(-k / 9);
+        // fire:隕石般的高速時火球更大更亮
         // 燒起來後鏡頭拉遠,讓尾焰入鏡;空氣越濃晃得越兇
         const s = (cam.aspect < 1 ? 1.35 : 1) * (1 + .42 * smooth(.02, .5, a)), jolt = (.03 + .1 * thick) * a * Math.min(1, v / 2000), sx = jolt * (Math.sin(time * 67) + Math.sin(time * 113 + 1)), sy = jolt * (Math.sin(time * 79 + 2) + Math.sin(time * 131)), rise = 2.4 * smooth(.02, .5, a);
         cam.position.set(3 * s * side + sx, -3.5 + sy, 17 * s); cam.lookAt(-sr * (rise * .954 - 1.907) + sx * .5, cr * (rise * 1.053 - 1.686) + sy * .5, 0);
@@ -260,11 +261,11 @@ gl_FragColor=vec4(c,1.);}`
         const nb = broke ? Math.min(parts, split0 + Math.round((parts - split0) * Math.min(1, since)), Math.round(8 + 16 * lv.p)) : 0; shards(nb, parts, M, time);
         // 後製:背景順著下墜方向模糊,棒子保持清晰;棒頭周圍的空氣被加熱
         { const P = (x, y) => { const p = new T.Vector3(cr * x - sr * y, sr * x + cr * y, 0).project(cam); return [p.x / 2 + .5, p.y / 2 + .5]; }, A = P(0, bot), Bk = P(0, top), l = Math.hypot(Bk[0] - A[0], Bk[1] - A[1]) || 1, m = clamp(v / 4200, 0, 1.3) * (.018 + .075 * smooth(60, 4, k));
-          this.lens = { glow: .55 + .25 * a, lim: .82, warm: day * smooth(40, 14, k), motion: [(Bk[0] - A[0]) / l * m, (Bk[1] - A[1]) / l * m], keep: [...A, ...Bk], heat: a > .05 ? [[...A, .16, a * .9], [Bk[0], Bk[1], .22, a * .75]] : [] }; }
+          this.lens = { glow: .55 + .25 * a + .3 * fire, lim: .82, warm: day * smooth(40, 14, k), motion: [(Bk[0] - A[0]) / l * m, (Bk[1] - A[1]) / l * m], keep: [...A, ...Bk], heat: a > .05 ? [[...A, .16, a * .9], [Bk[0], Bk[1], .22, a * .75]] : [] }; }
         for (const [m, w, l, g] of [[outer, 2.8, 21, slim ? .62 : .5], [inner, 1.6, 13, slim ? .4 : .3]]) {
-          m.position.y = bot - .2 - rad * .12; m.scale.set(rad * w + .5, l, rad * w + .5); m.material.uniforms.a.value = a * g * whole; m.material.uniforms.t.value = time;
+          m.position.y = bot - .2 - rad * .12; m.scale.set((rad * w + .5) * (1 + .8 * fire), l * (1 + .5 * fire), (rad * w + .5) * (1 + .8 * fire)); m.material.uniforms.a.value = a * g * whole; m.material.uniforms.t.value = time;
         }
-        nose.position.y = bot; nose.scale.setScalar((rad * (slim ? 4 : 2.6) + 1.4) * (.9 + .1 * Math.sin(time * 50))); nose.material.opacity = a * (slim ? .8 : .45) * whole; if (broke && since < .5) { const f = 1 - since / .5; nose.position.y = 0; nose.scale.setScalar(6 + 14 * (1 - f)); nose.material.opacity = Math.max(.25, a) * f; }
+        nose.position.y = bot; nose.scale.setScalar((rad * (slim ? 4 : 2.6) + 1.4) * (1 + 1.6 * fire) * (.9 + .1 * Math.sin(time * 50))); nose.material.opacity = a * (slim ? .8 : .45) * whole; if (broke && since < .5) { const f = 1 - since / .5; nose.position.y = 0; nose.scale.setScalar((6 + 14 * (1 - f)) * (1 + .8 * fire)); nose.material.opacity = Math.max(.25, a) * f; }
         heat.intensity = a * 5; heat.position.set(0, bot - 1, 3);
         const rate = v / 90, len = clamp(v / 1800, .1, 4);
         seeds.forEach((q, i) => { q[1] = (q[1] + rate * dt) % 40; sp.set([q[0], q[1] - 20, q[2], q[0], q[1] - 20 + len, q[2]], i * 6); });
