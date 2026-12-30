@@ -105,11 +105,11 @@ const Sound = (() => {
     },
     // 棒子在空中斷裂
     // tnt:解體時在空中放掉的能量,夠大時加上一聲空爆
-    crack(tnt = 0) { if (!run) return; const t = ctx.currentTime + .01, z = clamp((Math.log10(Math.max(tnt, 1e-3)) - 1) / 6); if (z > 0) { clip('thunder', t + .05, { g: .5 + .4 * z, rate: mix(1, .6, z), wet: .4, drive: 3 }); tone(t, 80, 28, .3 + .2 * z, .004, .9 + 1.5 * z, { drive: 2 }); } clip('bang', t, { g: .8, rate: 1.5, wet: .3 }); burst(t, white, 'highpass', 2200, 800, .6, .001, .12, { wet: .4 }); tone(t, 210, 55, .6, .002, .4); ring(t, 420, .16, 1.3); for (let i = 0; i < 6; i++) ring(t + rnd(.05, .6), rnd(700, 2300), rnd(.02, .06), rnd(.3, .9), rnd(-.8, .8)); },
+    crack(tnt = 0, rock = false) { if (!run) return; const t = ctx.currentTime + .01, z = clamp((Math.log10(Math.max(tnt, 1e-3)) - 1) / 6); if (z > 0) { clip('thunder', t + .05, { g: .5 + .4 * z, rate: mix(1, .6, z), wet: .4, drive: 3 }); tone(t, 80, 28, .3 + .2 * z, .004, .9 + 1.5 * z, { drive: 2 }); } clip('bang', t, { g: .8, rate: 1.5, wet: .3 }); burst(t, white, 'highpass', 2200, 800, .6, .001, .12, { wet: .4 }); tone(t, 210, 55, .6, .002, .4); if (!rock) { ring(t, 420, .16, 1.3); for (let i = 0; i < 6; i++) ring(t + rnd(.05, .6), rnd(700, 2300), rnd(.02, .06), rnd(.3, .9), rnd(-.8, .8)); } },
     // 鏡頭切到現場,等棒子落下。比音速快的棒子,聲音會落在後面,所以這時只聽得到風
     wait(v, water, rain) { if (!run) return; calm(v > 340 ? .35 : 1.2); bed(water, rain); },
     // 撞擊:tnt 當量(公噸)越大,越低沉、越久;late 為震波傳到耳邊前的秒數,glass 為玻璃破裂的秒數(沒有則為 null)
-    impact({ tnt, v, water = false, glass = null, fire = false, rain = 0, late = .3 }) {
+    impact({ rock = false, tnt, v, water = false, glass = null, fire = false, rain = 0, late = .3 }) {
       if (!run) return; calm(.08); const b = bed(water, rain), now = ctx.currentTime + .01, z = clamp((Math.log10(Math.max(tnt, 1e-4)) + 3) / 8), big = clamp((Math.log10(Math.max(tnt, 1e-6)) + 5) / 3), t = now + late, R = mix(1.25, .5, z), L = mix(1.2, 7, z), w = water ? .75 : 1; run.dry.gain.value = run.wet.gain.value = mix(.4, 1, big);
       // 地面的震動先到,悶而低;空氣中的爆震隨後
       tone(now, 48, 24, .26 * big ** 2 + .02, .02, late + 1.2 + L * .3, { drive: 2 }); burst(now, brown, 'lowpass', 90, 55, .3 * big, .06, late + 1 + L * .3, { wet: 0 });
@@ -122,7 +122,7 @@ const Sound = (() => {
         burst(t + .12, white, 'bandpass', 900 - 400 * z, 160, .28 * big, .25, .9 + 1.6 * z, { Q: .6, wet: .2 });
       } else clip('bang2', now, { g: .5, rate: 1.1, lp: 1200, wet: .2 });
       // 慢的棒子不會炸開,聽得到金屬撞地的聲響
-      if (v < 1200 && !water) ring(now + .005, clamp(260 * (.01 / Math.max(tnt, 1e-5)) ** .15, 90, 900), .28 * (1 - v / 1400), 2.2);
+      if (v < 1200 && !water && !rock) ring(now + .005, clamp(260 * (.01 / Math.max(tnt, 1e-5)) ** .15, 90, 900), .28 * (1 - v / 1400), 2.2);
       if (water) {
         clip('splash', t + .02, { g: .9, rate: mix(.8, .32, z), p: -.3, wet: .3 }); clip('splash', t + .3, { g: .7, rate: mix(.65, .27, z), p: .35, wet: .3 }); burst(t + .1, white, 'bandpass', 500, 1900, .3 * big, .5, 2.2 + z, { Q: .5 });
         // 水柱落回水面,接著是湧浪

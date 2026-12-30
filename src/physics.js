@@ -37,7 +37,11 @@ const Physics = (() => {
     pb: { name: '鉛',     rho: 11340, Tm: 601,  Q: 6.2e4, k: 33,  c: 133, Y: 3.3e7, color: 0x70747e },
     fe: { name: '鋼',     rho: 7850,  Tm: 1770, Q: 1.2e6, k: 35,  c: 620, Y: 7e8,   color: 0xb4babd },
     ti: { name: '鈦合金', rho: 4430,  Tm: 1880, Q: 1.3e6, k: 14,  c: 640, Y: 9.1e8, color: 0xa79f98 },
-    al: { name: '鋁',     rho: 2700,  Tm: 900,  Q: 1.0e6, k: 160, c: 980, Y: 5e8,   color: 0xdfe3e6 }
+    al: { name: '鋁',     rho: 2700,  Tm: 900,  Q: 1.0e6, k: 160, c: 980, Y: 5e8,   color: 0xdfe3e6 },
+    // 隕石的 Y 是整塊的概略強度,滿布裂縫,遠低於實驗室的小樣品;weak 為碎塊越小越結實的程度,dust 為 19 公里/秒時每次斷裂化為粉塵與蒸氣的比例;lag 為碎塊散開到能再次斷裂前要飛多遠,單位是直徑 × √(密度 ÷ 空氣密度)
+    // 石質以車里雅賓斯克、鐵質以錫霍特-阿林的觀測校準
+    stone: { name: '石質隕石', rho: 3400, Tm: 1700, Q: 2.0e6, k: 2,  c: 900, Y: 2.5e6, weak: .2, dust: .4, lag: 3, lumpy: true, rock: true, color: 0x6e675f },
+    iron:  { name: '鐵隕石',   rho: 7800, Tm: 1770, Q: 1.1e6, k: 35, c: 600, Y: 2.5e7, weak: .2, lumpy: true, color: 0x7d7a78 }
   };
 
   function body(shape, m, ld, rho) {
@@ -75,12 +79,12 @@ const Physics = (() => {
   const GLOW = 5.67e-8 * 25000 ** 4, shine = (d, v) => v > 11200 ? clamp1((v - 11200) / 4800) * Math.min(5e-4 * d * v ** 3, GLOW) : 0;
   const PIECE = 2.5, WEAK = .15, SKEW = .01, TUMBLE = .2;
   function fall({ h, m, shape, ld, tumble, metal = 'w', angle = 90, v0 = 0 }) {
-    const s = SHAPES[shape], { rho, Tm: TM, Q, k: kc, c: cp, Y } = METALS[metal], b = body(shape, m, ld, rho), ball = shape === 'sphere', roll = tumble && !ball, R = b.D / 2, cone = shape === 'cone', Lc = Math.min(.4 * b.L, 5 * R);
+    const s = SHAPES[shape], { rho, Tm: TM, Q, k: kc, c: cp, Y, weak = WEAK, dust = 0, lag = 0 } = METALS[metal], b = body(shape, m, ld, rho), ball = shape === 'sphere', roll = tumble && !ball, R = b.D / 2, cone = shape === 'cone', Lc = Math.min(.4 * b.L, 5 * R);
     // 翻滾時取隨機朝向的平均投影面積(表面積的四分之一)
     const mean = o => (Math.PI * o.D * o.L + Math.PI * o.D * o.D / 2) / 4, [push0, side] = launch(h, angle, v0), start = Math.hypot(push0, side), T0 = 288;
     let t = 0, v = start, vmax = start, qmax = 0;
     // w:向下的速度;u:橫向的速度;a:飛過的地心角;M:總重;n:塊數;loose:是否翻滾
-    let w = push0, u = side, a = 0, lastA = 0, M = m, n = 1, loose = roll, piece = b, area = roll ? mean(b) : Math.PI * R * R, tip = 0, noseLost = 0, H1 = 0, H2 = 0, thin = 1, stress = 0, broke = null, end = null, dist = 0, lossE = 0, lossH = 0, lossA = 0; const splits = [];
+    let w = push0, u = side, a = 0, lastA = 0, M = m, n = 1, loose = roll, piece = b, area = roll ? mean(b) : Math.PI * R * R, tip = 0, noseLost = 0, H1 = 0, H2 = 0, thin = 1, stress = 0, broke = null, end = null, dist = 0, lossE = 0, lossH = 0, lossA = 0, grown = 1e9; const splits = [];
     const path = [{ t, h, v, q: 0, a, g: side ? Math.atan2(push0, side) : Math.PI / 2, M: 1, n: 1, tip: 0 }];
     let lastH = h, y = h, steps = 0, cds = roll ? [1, 1.4, 1.2] : s.cd;
     const acc = (y, w, u) => {
@@ -98,7 +102,7 @@ const Physics = (() => {
       const dt = Math.min(y > 2e5 ? 5 : .5, (y > 1.5e5 ? .004 * y : 60) / Math.max(v, 20));
       const k1 = acc(y, w, u), wm = w + k1[0] * dt / 2, um = u + k1[1] * dt / 2, ym = y - w * dt / 2, k2 = acc(ym, wm, um);
       y -= wm * dt; a += um / (RE + ym) * dt; w += k2[0] * dt; u += k2[1] * dt; v = Math.hypot(w, u); t += dt; if (broke) dist += v * dt;
-      const d = density(y), p = d * v * v, rn = loose ? piece.D / 2 : Math.max(s.rn * b.D, tip), air = 1.7415e-4 * Math.sqrt(d / rn) * v ** 3, ray = shine(d, v), q = air + ray;
+      const d = density(y); grown += v * dt * Math.sqrt(d / rho) / piece.D; const p = d * v * v, rn = loose ? piece.D / 2 : Math.max(s.rn * b.D, tip), air = 1.7415e-4 * Math.sqrt(d / rn) * v ** 3, ray = shine(d, v), q = air + ray;
       if (q > 1e4 && M > m * .001) {
         let lost;
         if (loose) { const As = 4 * area * n, qe = air * .15 + ray * .25; [H1, lost] = melt(qe, H1, As, dt); }
@@ -108,14 +112,16 @@ const Physics = (() => {
           const qs = ball ? 0 : 2e-4 * d * v ** 3 * (d * v * b.L / 5e-5 > 1e6 ? 1 : .3); [H2, z] = melt(qs, H2, Math.PI * b.D * b.L, dt); lost = x + z; thin *= 1 - z / M;
           if (cone) { const f = (tip / R) ** 2; cds = s.cd.map((c, i) => c + (SHAPES.round.cd[i] - c) * f); }
         }
-        const M2 = Math.max(m * .001, M - lost); area = loose || ball ? area * (M2 / M) ** (2 / 3) : Math.PI * R * R * thin; M = M2;
+        const M2 = Math.max(Math.min(M, m * .001), M - lost); area = loose || ball ? area * (M2 / M) ** (2 / 3) : Math.PI * R * R * thin; M = M2;
       }
       // 整根受熱變軟
-      const warm = clamp1(1 - (loose ? H1 * 4 * area * n : H2 * Math.PI * b.D * b.L) / (M * cp) / (TM - T0)), hold = Y * Math.max(.05, warm) * n ** WEAK;
+      const warm = clamp1(1 - (loose ? H1 * 4 * area * n : H2 * Math.PI * b.D * b.L) / (M * cp) / (TM - T0)), hold = Y * Math.max(.05, warm) * n ** weak;
       const load = p * (broke || ball ? 1 : .5 * dragCoef(cds, 9) + .764 * (roll ? TUMBLE : SKEW) * ld * ld); if (!broke) stress = Math.max(stress, load / (Y * Math.max(.05, warm)));
-      if (load > hold && n < 4096 && M > m * .002) {
+      if (load > hold && grown >= lag && n < 4096 && M > m * .002) {
         if (!broke) { broke = { h: y, v, t }; n = ball ? 2 : Math.max(2, Math.round(ld / PIECE)); mark(q); } else n *= 2;
-        splits.push([Math.sqrt(1.5 * d / rho), dist]); chunk(); mark(q); end = { y, w, u, a, t, M: M / m, H1, dist, spread: splits.slice(0, -1), k: splits[splits.length - 1][0] };
+        // 石頭每次碎裂都有一部分化為粉塵,速度越快越多;帶走的動能算進空中爆炸
+        M = Math.max(m * .0001, M * (1 - dust * Math.min(1.2, (v / 19000) ** 2)));
+        splits.push([Math.sqrt(1.5 * d / rho), dist]); chunk(); grown = 0; mark(q); end = { y, w, u, a, t, M: M / m, H1, dist, spread: splits.slice(0, -1), k: splits[splits.length - 1][0] };
       }
       // 斷裂後在空中失去的能量與高度,用來估計空中爆炸
       if (broke) { const e = Math.max(0, had - power()); lossE += e; lossH += e * Math.max(0, y); lossA += e * a; }

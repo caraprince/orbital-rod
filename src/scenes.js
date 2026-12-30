@@ -137,8 +137,8 @@ const Scenes = (() => {
   }
 
   // ---------- 金屬棒外形 ----------
-  function rodMesh(shape, ld, color) {
-    const mat = new T.MeshStandardMaterial({ color, metalness: .75, roughness: .38 }), U = mat.userData = { heat: { value: 0 }, even: { value: 0 }, down: { value: new T.Vector3(0, -1, 0) }, span: { value: new T.Vector2(shape === 'sphere' ? -1.9 : -4.5, shape === 'sphere' ? 3.8 : 9) }, cone: { value: new T.Vector2(0, 1) }, blunt: { value: 0 } };
+  function rodMesh(shape, ld, { color, rock, lumpy }) {
+    const mat = new T.MeshStandardMaterial({ color, metalness: rock ? .05 : lumpy ? .5 : .75, roughness: rock ? .95 : lumpy ? .6 : .38 }), U = mat.userData = { heat: { value: 0 }, even: { value: 0 }, down: { value: new T.Vector3(0, -1, 0) }, span: { value: new T.Vector2(shape === 'sphere' ? -1.9 : -4.5, shape === 'sphere' ? 3.8 : 9) }, cone: { value: new T.Vector2(0, 1) }, blunt: { value: 0 } };
     // 迎風面與棒尖最熱,往後漸暗:暗紅、橘、黃白。even 為 1 時(翻滾)只看迎風面
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
@@ -150,7 +150,12 @@ vT=(position.y-span.x)/span.y;vF=dot(normalize(mat3(modelMatrix)*normal),down);v
 float burn=heat*mix(1.28-vT*(1.25-.45*heat)+.12*vF,.55+.6*vF,even)+(vn(vec2(vL.x*2.,vL.y*3.))-.5)*.16*heat;diffuseColor.rgb*=1.-.75*smoothstep(.0,.5,burn+.25*heat);`).replace('#include <emissivemap_fragment>', `
 totalEmissiveRadiance+=mix(mix(vec3(.55,.02,0.),vec3(1.5,.24,.015),smoothstep(.2,.55,burn)),vec3(2.6,1.7,.75),smoothstep(.6,1.1,burn))*smoothstep(.08,.35,burn);`);
     };
-    if (shape === 'sphere') return new T.Mesh(new T.SphereGeometry(1.9, 48, 32), mat);
+    if (shape === 'sphere') {
+      const g = new T.SphereGeometry(1.9, 48, 32), p = g.attributes.position;
+      // 隕石的表面凹凸不平
+      if (lumpy) { for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .09 * Math.sin(1.3 * x + 2.1 * y + 1) * Math.cos(1.7 * z - .8 * y) + .05 * Math.sin(3.1 * x - 2.3 * z) * Math.cos(2.9 * y + 1.4 * x) + .022 * Math.sin(6.3 * y + 5.1 * x) * Math.sin(5.7 * z); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); }
+      return new T.Mesh(g, mat);
+    }
     const L = 9, r = Math.max(.1, L / ld / 2), p = [];
     if (shape === 'cone') { const Lc = Math.min(L * .4, r * 5); for (let i = 0; i <= 18; i++) p.push([r * Math.max(.02, i / 18), Lc * i / 18]); U.cone.value.set(Lc, r); }
     else if (shape === 'round') for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI / 2; p.push([r * Math.sin(a), r * (1 - Math.cos(a))]); }
@@ -238,9 +243,9 @@ gl_FragColor=vec4(c,1.);}`
         const m = q => La[q].map((v, i) => mix(v, Lb[q][i], k)), lit = m('lit'); B.horD.value.fromArray(m('hor')); B.zenD.value.fromArray(m('zen')); B.lum.value.fromArray(lit); sprites.light({ lit, shade: m('shade') });
         sun.intensity = (.55 + 1.85 * La.day) * mix(1, Lb.power / La.power, k); amb.intensity = .22 + .28 * La.day;
       },
-      setRod(shape, ld, tb, color, water) {
+      setRod(shape, ld, tb, metal, water) {
         if (rod) { tilt.remove(rod); rod.geometry.dispose(); rod.material.dispose(); }
-        rod = rodMesh(shape, ld, color); tilt.add(rod); for (const b of bits) tilt.remove(b); bits = []; if (chip) { chip.geometry.dispose(); chip.material.dispose(); } chip = rodMesh(shape === 'sphere' ? 'sphere' : 'flat', 2.5, color); chip.material.userData.even.value = 1; chip.material.userData.down.value = down; since = 0; tumble = tb; spin = 0; rod.material.userData.down.value.copy(down); rod.material.userData.even.value = tb ? 1 : 0;
+        rod = rodMesh(shape, ld, metal); tilt.add(rod); for (const b of bits) tilt.remove(b); bits = []; if (chip) { chip.geometry.dispose(); chip.material.dispose(); } chip = rodMesh(shape === 'sphere' ? 'sphere' : 'flat', 2.5, metal); chip.material.userData.even.value = 1; chip.material.userData.down.value = down; since = 0; tumble = tb; spin = 0; rod.material.userData.down.value.copy(down); rod.material.userData.even.value = tb ? 1 : 0;
         const ball = shape === 'sphere'; bot = ball ? -1.9 : tumble ? -2.5 : -4.5; top = -bot; rad = ball ? 1.9 : tumble ? 2.2 : Math.max(.1, 4.5 / ld); slim = !ball && !tumble; tail = slim ? 0 : ball ? .6 : 1; B.city.value *= water ? 0 : 1; B.land.value.set(water ? 0x2f6480 : 0x75805f).convertLinearToSRGB();
       },
       // g:飛行方向與水平面的夾角;left:離落點的水平距離(公尺);right:在畫面上往右飛

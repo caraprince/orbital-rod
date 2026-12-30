@@ -182,7 +182,8 @@ progress{width:220px;accent-color:var(--hot)}
    <ul>
     <li>入射角 90 度時,金屬棒從靜止開始垂直落下。真正的衛星以每秒約 7.7 公里橫向飛行,單純放手並不會直直掉下來。調小入射角,等於投放時只煞掉一部分的橫向速度。</li>
     <li>斜向的軌跡以重力和空氣阻力計算,不含地球自轉與升力。入射角是指沒有空氣時的角度,很輕或阻力大的棒子落地時會更陡。撞擊坑大小依入射角正弦的立方根縮小,坑的長寬比和碎屑偏向一側的程度是示意。震波仍以圓形計算。</li>
-    <li>初速是投放瞬間的總速度,方向會調到剛好以設定的入射角到達地面,之後重力還會再加速一點。隕石進入大氣的速度約 11 到 72 km/s,小行星碎片多在 17 km/s 左右。這裡只改變速度,棒子還是金屬棒,不是鬆散的石頭。</li>
+    <li>初速是投放瞬間的總速度,方向會調到剛好以設定的入射角到達地面,之後重力還會再加速一點。隕石進入大氣的速度約 11 到 72 km/s,小行星碎片多在 17 km/s 左右。要更像隕石,材質請選石質隕石或鐵隕石,形狀選球體。</li>
+    <li>石質隕石與鐵隕石的強度是整塊的概略值,因為滿布裂縫,遠低於實驗室的小樣品。石質假設每次斷裂都有一部分化為粉塵與蒸氣,大塊的岩石要飛一段距離才會繼續碎開。參數以 2013 年車里雅賓斯克(約 500 千噸,主要在 24 到 34 公里高碎裂)與 1947 年錫霍特-阿林(最大的坑約 26 公尺)的觀測校準,其他大小與速度的結果只能看趨勢。真實隕石的強度彼此可差十倍以上。</li>
     <li>超過 11.2 km/s 後,棒頭前方的空氣熱到發光,另外加上輻射加熱,上限取 25000 K 的黑體(Zahnle 1992)。傳熱係數取 0.001,文獻中的數值差好幾個數量級,所以高速時熔掉多少重量只能看趨勢。</li>
     <li>斷裂後在空中放掉的能量,當成一次空中爆炸,高度取能量的平均位置,地面過壓以 Collins 等人 (2005) 的公式估計。達到 1 psi 時併入災害範圍。這裡假設能量全部變成震波,是偏高的估計,也不計算地形對它的影響。</li>
     <li>大氣採美國標準大氣,阻力依馬赫數變化,熔蝕以 Sutton–Graves 熱通量估算。</li>
@@ -241,6 +242,13 @@ progress{width:220px;accent-color:var(--hot)}
 // 介面語言:預設繁體中文,原始碼裡的中文就是字典的鍵
 const I18n = (() => {
   const EN = {
+    ",仍可能震破部分玻璃": ", can still break some windows",
+    "石質隕石": "Stony meteorite",
+    "鐵隕石": "Iron meteorite",
+    "錫霍特-阿林鐵隕石": "Sikhote-Alin iron",
+    "在空中大多化為粉塵與蒸氣,落地只剩 {0}% 的重量。": "Most of it turns to dust and vapor in the air. Only {0}% of the mass lands.",
+    "熔蝕與化為粉塵的重量": "Mass lost to ablation and dust",
+    "石質隕石與鐵隕石的強度是整塊的概略值,因為滿布裂縫,遠低於實驗室的小樣品。石質假設每次斷裂都有一部分化為粉塵與蒸氣,大塊的岩石要飛一段距離才會繼續碎開。參數以 2013 年車里雅賓斯克(約 500 千噸,主要在 24 到 34 公里高碎裂)與 1947 年錫霍特-阿林(最大的坑約 26 公尺)的觀測校準,其他大小與速度的結果只能看趨勢。真實隕石的強度彼此可差十倍以上。": "The strengths of the stony and iron meteorites are rough whole-body values. Real ones are full of cracks and far weaker than small lab samples. Stone is assumed to lose part of its mass to dust and vapor at every break, and large rocks travel some distance before breaking again. Parameters were tuned to observations of Chelyabinsk in 2013 (about 500 kilotons, breaking up mainly 24 to 34 km high) and Sikhote-Alin in 1947 (largest crater about 26 m), so treat other sizes and speeds as trends only. Real meteorites can differ in strength by more than ten times.",
     "TNT 當量(只算落地),另在空中放掉 {0}": "TNT equivalent at the ground, plus {0} released in the air",
     "初速": "Initial speed",
     "初速滑桿": "Initial speed slider",
@@ -262,7 +270,7 @@ const I18n = (() => {
     "超過 {0} psi": "Over {0} psi",
     "不到 0.01 psi": "Under 0.01 psi",
     "底色包含空中爆炸造成的範圍。": "Shading includes the area affected by the airburst.",
-    "初速是投放瞬間的總速度,方向會調到剛好以設定的入射角到達地面,之後重力還會再加速一點。隕石進入大氣的速度約 11 到 72 km/s,小行星碎片多在 17 km/s 左右。這裡只改變速度,棒子還是金屬棒,不是鬆散的石頭。": "Initial speed is the total speed at release, aimed so the rod reaches the ground at the chosen entry angle. Gravity then adds a little more. Meteoroids enter the atmosphere at about 11 to 72 km/s, and asteroid fragments mostly near 17 km/s. Only the speed changes here: the rod is still solid metal, not loose stone.",
+    "初速是投放瞬間的總速度,方向會調到剛好以設定的入射角到達地面,之後重力還會再加速一點。隕石進入大氣的速度約 11 到 72 km/s,小行星碎片多在 17 km/s 左右。要更像隕石,材質請選石質隕石或鐵隕石,形狀選球體。": "Initial speed is the total speed at release, aimed so the rod reaches the ground at the chosen entry angle. Gravity then adds a little more. Meteoroids enter the atmosphere at about 11 to 72 km/s, and asteroid fragments mostly near 17 km/s. For something closer to a meteorite, choose the stony or iron meteorite material and the sphere shape.",
     "超過 11.2 km/s 後,棒頭前方的空氣熱到發光,另外加上輻射加熱,上限取 25000 K 的黑體(Zahnle 1992)。傳熱係數取 0.001,文獻中的數值差好幾個數量級,所以高速時熔掉多少重量只能看趨勢。": "Above 11.2 km/s the air ahead of the nose glows, so radiative heating is added, capped at a 25,000 K blackbody (Zahnle 1992). The heat transfer coefficient is 0.001. Published values differ by orders of magnitude, so treat mass loss at high speed as a trend only.",
     "斷裂後在空中放掉的能量,當成一次空中爆炸,高度取能量的平均位置,地面過壓以 Collins 等人 (2005) 的公式估計。達到 1 psi 時併入災害範圍。這裡假設能量全部變成震波,是偏高的估計,也不計算地形對它的影響。": "Energy lost in the air after break-up is treated as one airburst at the energy-weighted average altitude. Ground pressure uses the formulas in Collins et al. (2005) and joins the damage area once it reaches 1 psi. All of that energy is assumed to become blast, which is on the high side, and terrain does not affect it.",
     "軌道刺針": "Orbital Needle",
@@ -719,7 +727,11 @@ const Physics = (() => {
     pb: { name: '鉛',     rho: 11340, Tm: 601,  Q: 6.2e4, k: 33,  c: 133, Y: 3.3e7, color: 0x70747e },
     fe: { name: '鋼',     rho: 7850,  Tm: 1770, Q: 1.2e6, k: 35,  c: 620, Y: 7e8,   color: 0xb4babd },
     ti: { name: '鈦合金', rho: 4430,  Tm: 1880, Q: 1.3e6, k: 14,  c: 640, Y: 9.1e8, color: 0xa79f98 },
-    al: { name: '鋁',     rho: 2700,  Tm: 900,  Q: 1.0e6, k: 160, c: 980, Y: 5e8,   color: 0xdfe3e6 }
+    al: { name: '鋁',     rho: 2700,  Tm: 900,  Q: 1.0e6, k: 160, c: 980, Y: 5e8,   color: 0xdfe3e6 },
+    // 隕石的 Y 是整塊的概略強度,滿布裂縫,遠低於實驗室的小樣品;weak 為碎塊越小越結實的程度,dust 為 19 公里/秒時每次斷裂化為粉塵與蒸氣的比例;lag 為碎塊散開到能再次斷裂前要飛多遠,單位是直徑 × √(密度 ÷ 空氣密度)
+    // 石質以車里雅賓斯克、鐵質以錫霍特-阿林的觀測校準
+    stone: { name: '石質隕石', rho: 3400, Tm: 1700, Q: 2.0e6, k: 2,  c: 900, Y: 2.5e6, weak: .2, dust: .4, lag: 3, lumpy: true, rock: true, color: 0x6e675f },
+    iron:  { name: '鐵隕石',   rho: 7800, Tm: 1770, Q: 1.1e6, k: 35, c: 600, Y: 2.5e7, weak: .2, lumpy: true, color: 0x7d7a78 }
   };
 
   function body(shape, m, ld, rho) {
@@ -757,12 +769,12 @@ const Physics = (() => {
   const GLOW = 5.67e-8 * 25000 ** 4, shine = (d, v) => v > 11200 ? clamp1((v - 11200) / 4800) * Math.min(5e-4 * d * v ** 3, GLOW) : 0;
   const PIECE = 2.5, WEAK = .15, SKEW = .01, TUMBLE = .2;
   function fall({ h, m, shape, ld, tumble, metal = 'w', angle = 90, v0 = 0 }) {
-    const s = SHAPES[shape], { rho, Tm: TM, Q, k: kc, c: cp, Y } = METALS[metal], b = body(shape, m, ld, rho), ball = shape === 'sphere', roll = tumble && !ball, R = b.D / 2, cone = shape === 'cone', Lc = Math.min(.4 * b.L, 5 * R);
+    const s = SHAPES[shape], { rho, Tm: TM, Q, k: kc, c: cp, Y, weak = WEAK, dust = 0, lag = 0 } = METALS[metal], b = body(shape, m, ld, rho), ball = shape === 'sphere', roll = tumble && !ball, R = b.D / 2, cone = shape === 'cone', Lc = Math.min(.4 * b.L, 5 * R);
     // 翻滾時取隨機朝向的平均投影面積(表面積的四分之一)
     const mean = o => (Math.PI * o.D * o.L + Math.PI * o.D * o.D / 2) / 4, [push0, side] = launch(h, angle, v0), start = Math.hypot(push0, side), T0 = 288;
     let t = 0, v = start, vmax = start, qmax = 0;
     // w:向下的速度;u:橫向的速度;a:飛過的地心角;M:總重;n:塊數;loose:是否翻滾
-    let w = push0, u = side, a = 0, lastA = 0, M = m, n = 1, loose = roll, piece = b, area = roll ? mean(b) : Math.PI * R * R, tip = 0, noseLost = 0, H1 = 0, H2 = 0, thin = 1, stress = 0, broke = null, end = null, dist = 0, lossE = 0, lossH = 0, lossA = 0; const splits = [];
+    let w = push0, u = side, a = 0, lastA = 0, M = m, n = 1, loose = roll, piece = b, area = roll ? mean(b) : Math.PI * R * R, tip = 0, noseLost = 0, H1 = 0, H2 = 0, thin = 1, stress = 0, broke = null, end = null, dist = 0, lossE = 0, lossH = 0, lossA = 0, grown = 1e9; const splits = [];
     const path = [{ t, h, v, q: 0, a, g: side ? Math.atan2(push0, side) : Math.PI / 2, M: 1, n: 1, tip: 0 }];
     let lastH = h, y = h, steps = 0, cds = roll ? [1, 1.4, 1.2] : s.cd;
     const acc = (y, w, u) => {
@@ -780,7 +792,7 @@ const Physics = (() => {
       const dt = Math.min(y > 2e5 ? 5 : .5, (y > 1.5e5 ? .004 * y : 60) / Math.max(v, 20));
       const k1 = acc(y, w, u), wm = w + k1[0] * dt / 2, um = u + k1[1] * dt / 2, ym = y - w * dt / 2, k2 = acc(ym, wm, um);
       y -= wm * dt; a += um / (RE + ym) * dt; w += k2[0] * dt; u += k2[1] * dt; v = Math.hypot(w, u); t += dt; if (broke) dist += v * dt;
-      const d = density(y), p = d * v * v, rn = loose ? piece.D / 2 : Math.max(s.rn * b.D, tip), air = 1.7415e-4 * Math.sqrt(d / rn) * v ** 3, ray = shine(d, v), q = air + ray;
+      const d = density(y); grown += v * dt * Math.sqrt(d / rho) / piece.D; const p = d * v * v, rn = loose ? piece.D / 2 : Math.max(s.rn * b.D, tip), air = 1.7415e-4 * Math.sqrt(d / rn) * v ** 3, ray = shine(d, v), q = air + ray;
       if (q > 1e4 && M > m * .001) {
         let lost;
         if (loose) { const As = 4 * area * n, qe = air * .15 + ray * .25; [H1, lost] = melt(qe, H1, As, dt); }
@@ -790,14 +802,16 @@ const Physics = (() => {
           const qs = ball ? 0 : 2e-4 * d * v ** 3 * (d * v * b.L / 5e-5 > 1e6 ? 1 : .3); [H2, z] = melt(qs, H2, Math.PI * b.D * b.L, dt); lost = x + z; thin *= 1 - z / M;
           if (cone) { const f = (tip / R) ** 2; cds = s.cd.map((c, i) => c + (SHAPES.round.cd[i] - c) * f); }
         }
-        const M2 = Math.max(m * .001, M - lost); area = loose || ball ? area * (M2 / M) ** (2 / 3) : Math.PI * R * R * thin; M = M2;
+        const M2 = Math.max(Math.min(M, m * .001), M - lost); area = loose || ball ? area * (M2 / M) ** (2 / 3) : Math.PI * R * R * thin; M = M2;
       }
       // 整根受熱變軟
-      const warm = clamp1(1 - (loose ? H1 * 4 * area * n : H2 * Math.PI * b.D * b.L) / (M * cp) / (TM - T0)), hold = Y * Math.max(.05, warm) * n ** WEAK;
+      const warm = clamp1(1 - (loose ? H1 * 4 * area * n : H2 * Math.PI * b.D * b.L) / (M * cp) / (TM - T0)), hold = Y * Math.max(.05, warm) * n ** weak;
       const load = p * (broke || ball ? 1 : .5 * dragCoef(cds, 9) + .764 * (roll ? TUMBLE : SKEW) * ld * ld); if (!broke) stress = Math.max(stress, load / (Y * Math.max(.05, warm)));
-      if (load > hold && n < 4096 && M > m * .002) {
+      if (load > hold && grown >= lag && n < 4096 && M > m * .002) {
         if (!broke) { broke = { h: y, v, t }; n = ball ? 2 : Math.max(2, Math.round(ld / PIECE)); mark(q); } else n *= 2;
-        splits.push([Math.sqrt(1.5 * d / rho), dist]); chunk(); mark(q); end = { y, w, u, a, t, M: M / m, H1, dist, spread: splits.slice(0, -1), k: splits[splits.length - 1][0] };
+        // 石頭每次碎裂都有一部分化為粉塵,速度越快越多;帶走的動能算進空中爆炸
+        M = Math.max(m * .0001, M * (1 - dust * Math.min(1.2, (v / 19000) ** 2)));
+        splits.push([Math.sqrt(1.5 * d / rho), dist]); chunk(); grown = 0; mark(q); end = { y, w, u, a, t, M: M / m, H1, dist, spread: splits.slice(0, -1), k: splits[splits.length - 1][0] };
       }
       // 斷裂後在空中失去的能量與高度,用來估計空中爆炸
       if (broke) { const e = Math.max(0, had - power()); lossE += e; lossH += e * Math.max(0, y); lossA += e * a; }
@@ -2581,8 +2595,8 @@ const Scenes = (() => {
   }
 
   // ---------- 金屬棒外形 ----------
-  function rodMesh(shape, ld, color) {
-    const mat = new T.MeshStandardMaterial({ color, metalness: .75, roughness: .38 }), U = mat.userData = { heat: { value: 0 }, even: { value: 0 }, down: { value: new T.Vector3(0, -1, 0) }, span: { value: new T.Vector2(shape === 'sphere' ? -1.9 : -4.5, shape === 'sphere' ? 3.8 : 9) }, cone: { value: new T.Vector2(0, 1) }, blunt: { value: 0 } };
+  function rodMesh(shape, ld, { color, rock, lumpy }) {
+    const mat = new T.MeshStandardMaterial({ color, metalness: rock ? .05 : lumpy ? .5 : .75, roughness: rock ? .95 : lumpy ? .6 : .38 }), U = mat.userData = { heat: { value: 0 }, even: { value: 0 }, down: { value: new T.Vector3(0, -1, 0) }, span: { value: new T.Vector2(shape === 'sphere' ? -1.9 : -4.5, shape === 'sphere' ? 3.8 : 9) }, cone: { value: new T.Vector2(0, 1) }, blunt: { value: 0 } };
     // 迎風面與棒尖最熱,往後漸暗:暗紅、橘、黃白。even 為 1 時(翻滾)只看迎風面
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
@@ -2594,7 +2608,12 @@ vT=(position.y-span.x)/span.y;vF=dot(normalize(mat3(modelMatrix)*normal),down);v
 float burn=heat*mix(1.28-vT*(1.25-.45*heat)+.12*vF,.55+.6*vF,even)+(vn(vec2(vL.x*2.,vL.y*3.))-.5)*.16*heat;diffuseColor.rgb*=1.-.75*smoothstep(.0,.5,burn+.25*heat);`).replace('#include <emissivemap_fragment>', `
 totalEmissiveRadiance+=mix(mix(vec3(.55,.02,0.),vec3(1.5,.24,.015),smoothstep(.2,.55,burn)),vec3(2.6,1.7,.75),smoothstep(.6,1.1,burn))*smoothstep(.08,.35,burn);`);
     };
-    if (shape === 'sphere') return new T.Mesh(new T.SphereGeometry(1.9, 48, 32), mat);
+    if (shape === 'sphere') {
+      const g = new T.SphereGeometry(1.9, 48, 32), p = g.attributes.position;
+      // 隕石的表面凹凸不平
+      if (lumpy) { for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .09 * Math.sin(1.3 * x + 2.1 * y + 1) * Math.cos(1.7 * z - .8 * y) + .05 * Math.sin(3.1 * x - 2.3 * z) * Math.cos(2.9 * y + 1.4 * x) + .022 * Math.sin(6.3 * y + 5.1 * x) * Math.sin(5.7 * z); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); }
+      return new T.Mesh(g, mat);
+    }
     const L = 9, r = Math.max(.1, L / ld / 2), p = [];
     if (shape === 'cone') { const Lc = Math.min(L * .4, r * 5); for (let i = 0; i <= 18; i++) p.push([r * Math.max(.02, i / 18), Lc * i / 18]); U.cone.value.set(Lc, r); }
     else if (shape === 'round') for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI / 2; p.push([r * Math.sin(a), r * (1 - Math.cos(a))]); }
@@ -2682,9 +2701,9 @@ gl_FragColor=vec4(c,1.);}`
         const m = q => La[q].map((v, i) => mix(v, Lb[q][i], k)), lit = m('lit'); B.horD.value.fromArray(m('hor')); B.zenD.value.fromArray(m('zen')); B.lum.value.fromArray(lit); sprites.light({ lit, shade: m('shade') });
         sun.intensity = (.55 + 1.85 * La.day) * mix(1, Lb.power / La.power, k); amb.intensity = .22 + .28 * La.day;
       },
-      setRod(shape, ld, tb, color, water) {
+      setRod(shape, ld, tb, metal, water) {
         if (rod) { tilt.remove(rod); rod.geometry.dispose(); rod.material.dispose(); }
-        rod = rodMesh(shape, ld, color); tilt.add(rod); for (const b of bits) tilt.remove(b); bits = []; if (chip) { chip.geometry.dispose(); chip.material.dispose(); } chip = rodMesh(shape === 'sphere' ? 'sphere' : 'flat', 2.5, color); chip.material.userData.even.value = 1; chip.material.userData.down.value = down; since = 0; tumble = tb; spin = 0; rod.material.userData.down.value.copy(down); rod.material.userData.even.value = tb ? 1 : 0;
+        rod = rodMesh(shape, ld, metal); tilt.add(rod); for (const b of bits) tilt.remove(b); bits = []; if (chip) { chip.geometry.dispose(); chip.material.dispose(); } chip = rodMesh(shape === 'sphere' ? 'sphere' : 'flat', 2.5, metal); chip.material.userData.even.value = 1; chip.material.userData.down.value = down; since = 0; tumble = tb; spin = 0; rod.material.userData.down.value.copy(down); rod.material.userData.even.value = tb ? 1 : 0;
         const ball = shape === 'sphere'; bot = ball ? -1.9 : tumble ? -2.5 : -4.5; top = -bot; rad = ball ? 1.9 : tumble ? 2.2 : Math.max(.1, 4.5 / ld); slim = !ball && !tumble; tail = slim ? 0 : ball ? .6 : 1; B.city.value *= water ? 0 : 1; B.land.value.set(water ? 0x2f6480 : 0x75805f).convertLinearToSRGB();
       },
       // g:飛行方向與水平面的夾角;left:離落點的水平距離(公尺);right:在畫面上往右飛
@@ -3395,11 +3414,11 @@ const Sound = (() => {
     },
     // 棒子在空中斷裂
     // tnt:解體時在空中放掉的能量,夠大時加上一聲空爆
-    crack(tnt = 0) { if (!run) return; const t = ctx.currentTime + .01, z = clamp((Math.log10(Math.max(tnt, 1e-3)) - 1) / 6); if (z > 0) { clip('thunder', t + .05, { g: .5 + .4 * z, rate: mix(1, .6, z), wet: .4, drive: 3 }); tone(t, 80, 28, .3 + .2 * z, .004, .9 + 1.5 * z, { drive: 2 }); } clip('bang', t, { g: .8, rate: 1.5, wet: .3 }); burst(t, white, 'highpass', 2200, 800, .6, .001, .12, { wet: .4 }); tone(t, 210, 55, .6, .002, .4); ring(t, 420, .16, 1.3); for (let i = 0; i < 6; i++) ring(t + rnd(.05, .6), rnd(700, 2300), rnd(.02, .06), rnd(.3, .9), rnd(-.8, .8)); },
+    crack(tnt = 0, rock = false) { if (!run) return; const t = ctx.currentTime + .01, z = clamp((Math.log10(Math.max(tnt, 1e-3)) - 1) / 6); if (z > 0) { clip('thunder', t + .05, { g: .5 + .4 * z, rate: mix(1, .6, z), wet: .4, drive: 3 }); tone(t, 80, 28, .3 + .2 * z, .004, .9 + 1.5 * z, { drive: 2 }); } clip('bang', t, { g: .8, rate: 1.5, wet: .3 }); burst(t, white, 'highpass', 2200, 800, .6, .001, .12, { wet: .4 }); tone(t, 210, 55, .6, .002, .4); if (!rock) { ring(t, 420, .16, 1.3); for (let i = 0; i < 6; i++) ring(t + rnd(.05, .6), rnd(700, 2300), rnd(.02, .06), rnd(.3, .9), rnd(-.8, .8)); } },
     // 鏡頭切到現場,等棒子落下。比音速快的棒子,聲音會落在後面,所以這時只聽得到風
     wait(v, water, rain) { if (!run) return; calm(v > 340 ? .35 : 1.2); bed(water, rain); },
     // 撞擊:tnt 當量(公噸)越大,越低沉、越久;late 為震波傳到耳邊前的秒數,glass 為玻璃破裂的秒數(沒有則為 null)
-    impact({ tnt, v, water = false, glass = null, fire = false, rain = 0, late = .3 }) {
+    impact({ rock = false, tnt, v, water = false, glass = null, fire = false, rain = 0, late = .3 }) {
       if (!run) return; calm(.08); const b = bed(water, rain), now = ctx.currentTime + .01, z = clamp((Math.log10(Math.max(tnt, 1e-4)) + 3) / 8), big = clamp((Math.log10(Math.max(tnt, 1e-6)) + 5) / 3), t = now + late, R = mix(1.25, .5, z), L = mix(1.2, 7, z), w = water ? .75 : 1; run.dry.gain.value = run.wet.gain.value = mix(.4, 1, big);
       // 地面的震動先到,悶而低;空氣中的爆震隨後
       tone(now, 48, 24, .26 * big ** 2 + .02, .02, late + 1.2 + L * .3, { drive: 2 }); burst(now, brown, 'lowpass', 90, 55, .3 * big, .06, late + 1 + L * .3, { wet: 0 });
@@ -3412,7 +3431,7 @@ const Sound = (() => {
         burst(t + .12, white, 'bandpass', 900 - 400 * z, 160, .28 * big, .25, .9 + 1.6 * z, { Q: .6, wet: .2 });
       } else clip('bang2', now, { g: .5, rate: 1.1, lp: 1200, wet: .2 });
       // 慢的棒子不會炸開,聽得到金屬撞地的聲響
-      if (v < 1200 && !water) ring(now + .005, clamp(260 * (.01 / Math.max(tnt, 1e-5)) ** .15, 90, 900), .28 * (1 - v / 1400), 2.2);
+      if (v < 1200 && !water && !rock) ring(now + .005, clamp(260 * (.01 / Math.max(tnt, 1e-5)) ** .15, 90, 900), .28 * (1 - v / 1400), 2.2);
       if (water) {
         clip('splash', t + .02, { g: .9, rate: mix(.8, .32, z), p: -.3, wet: .3 }); clip('splash', t + .3, { g: .7, rate: mix(.65, .27, z), p: .35, wet: .3 }); burst(t + .1, white, 'bandpass', 500, 1900, .3 * big, .5, 2.2 + z, { Q: .5 });
         // 水柱落回水面,接著是湧浪
@@ -3704,7 +3723,7 @@ const Stats = (() => {
   const $ = id => document.getElementById(id), P = Physics, { clamp, mix } = Scenes, ease = k => k * k * (3 - 2 * k), { t: tr } = I18n;
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const CITIES = [['台北', 25.034, 121.565], ['高雄', 22.627, 120.301], ['東京', 35.677, 139.65], ['香港', 22.302, 114.177], ['新加坡', 1.29, 103.852], ['雪梨', -33.869, 151.209], ['倫敦', 51.507, -.128], ['巴黎', 48.857, 2.352], ['開羅', 30.044, 31.236], ['紐約', 40.713, -74.006], ['舊金山', 37.775, -122.419], ['里約熱內盧', -22.907, -43.173], ['撒哈拉沙漠', 23.4, 12], ['內華達沙漠', 38.2, -116.5], ['南極點', -90, 0], ['太平洋中央', 5, -160]];
-  const PRE = [['索爾計畫長棒', { v0: 0, h: 1000, m: 9, mat: 'w', shape: 'cone', ld: 20, tum: false }], ['太空邊緣小棒', { v0: 0, h: 100, m: .1, mat: 'w', shape: 'cone', ld: 15, tum: false }], ['翻滾的平頭棒', { v0: 0, h: 1000, m: 9, mat: 'w', shape: 'flat', ld: 12, tum: true }], ['十萬噸巨棒', { v0: 0, h: 36000, m: 100000, mat: 'w', shape: 'round', ld: 20, tum: false }]];
+  const PRE = [['索爾計畫長棒', { v0: 0, ang: 90, h: 1000, m: 9, mat: 'w', shape: 'cone', ld: 20, tum: false }], ['太空邊緣小棒', { v0: 0, ang: 90, h: 100, m: .1, mat: 'w', shape: 'cone', ld: 15, tum: false }], ['翻滾的平頭棒', { v0: 0, ang: 90, h: 1000, m: 9, mat: 'w', shape: 'flat', ld: 12, tum: true }], ['十萬噸巨棒', { v0: 0, ang: 90, h: 36000, m: 100000, mat: 'w', shape: 'round', ld: 20, tum: false }], ['車里雅賓斯克隕石', { v0: 19, ang: 20, h: 1000, m: 12000, mat: 'stone', shape: 'sphere' }], ['錫霍特-阿林鐵隕石', { v0: 14, ang: 41, h: 1000, m: 90, mat: 'iron', shape: 'sphere' }]];
   const COL = { rim: '#15171a', r20: '#8a1a0b', r5: '#d9301a', r1: '#e58a4e' };
   const DIRS = [[0, '往北'], [45, '往東北'], [90, '往東'], [135, '往東南'], [180, '往南'], [225, '往西南'], [270, '往西'], [315, '往西北']];
   // 初速對照(公里/秒)。隕石的數值:約 11 為下限、典型小行星碎片約 17、車里雅賓斯克約 19、獅子座流星雨約 71
@@ -3843,7 +3862,7 @@ const Stats = (() => {
     // 讀到地形後,再算一次山坡與谷地的影響
     if (off && real.hill && Math.max(Math.abs(off[0]), Math.abs(off[1])) < real.outer * .5) { const H = (x, z) => real.hill.H(x + off[0], z + off[1]); P.perch(hit, H); P.strew(hit, H); } const eq = hit.eq || flat;
     const mt = P.METALS[s.mat], left = hit.m / (s.m * 1000), note = [tr('密度 {0} g/cm³,約 {1}°C 開始熔化。', sig(mt.rho / 1000, 3), sig(mt.Tm - 273, 3))];
-    if (left < .5) note.push(tr('在空中熔掉大半,落地只剩 {0}% 的重量。', sig(left * 100)));
+    if (left < .5) note.push(tr(mt.rock ? '在空中大多化為粉塵與蒸氣,落地只剩 {0}% 的重量。' : '在空中熔掉大半,落地只剩 {0}% 的重量。', sig(left * 100)));
     if (s.mat !== 'w') { const [f, i] = drop('w'); if (f.pieces) { i.dir = hit.dir; P.strew(i); } note.push(tr('落地速度 {0},玻璃破裂半徑 {1}。同重量的鎢合金棒是 {2} 和 {3}。', spd(hit.v), len(flat[2]), spd(i.v), len(i.eq ? i.eq[2] : i.r1))); }
     if (fall.broke) note.push(tr('在 {0}高空撐不住而斷裂,碎成約 {1} 塊落地。', len(fall.broke.h), sig(fall.n))); else if (s.shape !== 'sphere' && fall.stress > .6) note.push(tr('受力最大時已達強度的 {0}%,差一點就斷。', Math.round(fall.stress * 100)));
     $('matNote').textContent = note.join(I18n.lang === 'en' ? ' ' : '');
@@ -3857,7 +3876,7 @@ const Stats = (() => {
     $('oC').textContent = len(2 * hit.rim); $('oCs').textContent = tr(fall.n > 1 ? water ? '最大碎塊的水面空腔直徑' : '最大碎塊的撞擊坑直徑' : water ? '水面空腔直徑(隨即回填)' : hit.asp > 1.02 ? '撞擊坑平均直徑' : '撞擊坑直徑'); $('oA').textContent = area(Math.PI * eq[2] ** 2);
     const mx = Math.max(...rings.map(r => r[0]));
     $('bars').innerHTML = rings.map(([r, c, t], i) => `<div><span style="--c:${i ? c : '#8f979b'}">${tr(t)}</span><i style="width:${Math.max(.6, r / mx * 100)}%;background:${i ? c : '#8f979b'}"></i><b>${len(r)}</b></div>`).join('');
-    const rows = [['落下總時間', time(fall.t)], ['最高速度', spd(fall.vmax)], ['大氣奪走的動能', Math.max(0, (1 - hit.E / (.5 * s.m * 1000 * (2 * 9.80665 * s.h * 1000 / (1 + s.h * 1000 / P.RE) + fall.start ** 2))) * 100).toFixed(1) + '%'], ['熔蝕掉的重量', (100 * (1 - hit.m / (s.m * 1000))).toFixed(2) + '%'], ...(fall.broke ? [['斷裂高度', len(fall.broke.h)], ['落地的碎塊數(估計)', sig(fall.n)], ['最大與最小碎塊', tr('{0}、{1}', kg(hit.pieces[0].m), kg(hit.pieces[hit.n - 1].m))], ['最慢的碎塊落地速度', speed(hit.pieces[hit.n - 1].v)], ['最後一塊晚多久落地', time(Math.max(...hit.pieces.map(p => p.late)))]] : [['最大受力佔強度的比例', fall.stress < .01 ? tr('不到 1%') : Math.round(fall.stress * 100) + '%']]), ...(hit.air && hit.air.E > .01 * P.TNT ? [['解體時在空中放掉的能量', tnt(hit.air.E / P.TNT) + ' TNT'], ['空中爆炸的高度(平均)', len(hit.air.h)], ['空中爆炸在地面的最大過壓', psi(hit.air.top)]] : []), ['鼻端最大熱通量', sig(fall.qmax / 1e6) + ' MW/m²'], ['落地動能', sig(hit.E / 1e9) + ' GJ'], ['穿入深度', len(hit.pen)], ['相當地震規模', hit.mag < 0 ? tr('小於 0') : hit.mag.toFixed(1)]];
+    const rows = [['落下總時間', time(fall.t)], ['最高速度', spd(fall.vmax)], ['大氣奪走的動能', Math.max(0, (1 - hit.E / (.5 * s.m * 1000 * (2 * 9.80665 * s.h * 1000 / (1 + s.h * 1000 / P.RE) + fall.start ** 2))) * 100).toFixed(1) + '%'], [P.METALS[s.mat].rock ? '熔蝕與化為粉塵的重量' : '熔蝕掉的重量', (100 * (1 - hit.m / (s.m * 1000))).toFixed(2) + '%'], ...(fall.broke ? [['斷裂高度', len(fall.broke.h)], ['落地的碎塊數(估計)', sig(fall.n)], ['最大與最小碎塊', tr('{0}、{1}', kg(hit.pieces[0].m), kg(hit.pieces[hit.n - 1].m))], ['最慢的碎塊落地速度', speed(hit.pieces[hit.n - 1].v)], ['最後一塊晚多久落地', time(Math.max(...hit.pieces.map(p => p.late)))]] : [['最大受力佔強度的比例', fall.stress < .01 ? tr('不到 1%') : Math.round(fall.stress * 100) + '%']]), ...(hit.air && hit.air.E > .01 * P.TNT ? [['解體時在空中放掉的能量', tnt(hit.air.E / P.TNT) + ' TNT'], ['空中爆炸的高度(平均)', len(hit.air.h)], ['空中爆炸在地面的最大過壓', psi(hit.air.top) + (hit.air.top > 1000 && hit.air.top < 6900 ? tr(',仍可能震破部分玻璃') : '')]] : []), ['鼻端最大熱通量', sig(fall.qmax / 1e6) + ' MW/m²'], ['落地動能', sig(hit.E / 1e9) + ' GJ'], ['穿入深度', len(hit.pen)], ['相當地震規模', hit.mag < 0 ? tr('小於 0') : hit.mag.toFixed(1)]];
     if (fall.side) { rows.splice(2, 0, ['落地角度', Math.round(hit.deg) + '°'], ['投放時的橫向速度', spd(fall.side)], ['投放點到落點的水平距離', len(fall.range)]); if (hit.asp > 1.02) rows.push(['撞擊坑長 × 寬(示意)', len(2 * hit.rim * Math.sqrt(hit.asp)) + ' × ' + len(2 * hit.rim / Math.sqrt(hit.asp))]); }
     if (off && Math.hypot(...off) < 1 && real.b.total) { const n = [0, 0, 0], unit = tr(real.b.merged ? ' 處' : ' 棟'); let struck = 0; real.b.dist.forEach((d, i) => { const h = real.b.homes[i], [r, , hits] = hit.home ? hit.home(h[0], h[1], h[4]) : [d]; if (hits) struck++; if (r < hit.r20) n[0]++; else if (r < hit.r5) n[1]++; else if (r < hit.r1) n[2]++; }); if (hit.pieces) rows.push(['被碎片直接砸中的建築', struck.toLocaleString() + unit]); rows.push(['嚴重損毀的建築', n[0].toLocaleString() + unit], ['倒塌的建築', n[1].toLocaleString() + unit], ['玻璃破裂的建築', n[2].toLocaleString() + unit]); }
     if (hit.bed?.tan && hit.bed.raw > .07) { const pc = (a, b) => { const v = Math.round((a / b - 1) * 100); return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%'; }; rows.push(['落點的坡度', Math.round(Math.atan(hit.bed.raw) * 180 / Math.PI) + '°'], ['和坡面的夾角', Math.round(hit.phi) + '°'], ['坡度對撞擊坑的影響', tr('寬 {0},深 {1}', pc(hit.rim, hit.flat.rim), pc(hit.depth, hit.flat.depth))]); }
@@ -4012,7 +4031,7 @@ const Stats = (() => {
   // 震波以每秒 46 單位擴散,玻璃在它掃過一半範圍時碎裂
   const boom = () => { const n = real && real !== 'wait' ? real.b.homes.some(([x, z, r, , w]) => { const q = hit.home ? hit.home(x, z, w)[0] : r; return r > hit.rim && q < hit.r1; }) : real === null && !water; const slow = !!anim?.film;
     // 電影式運鏡在撞擊瞬間放慢,玻璃碎裂與震波傳到的時間也跟著拉長
-    Sound.impact({ tnt: hit.tnt, v: hit.v, water, glass: n ? (slow ? 2.4 : 1.1) : null, fire: !water && hit.v > 900 && hit.tnt > .02, rain: wx.snow ? 0 : wx.wet, late: slow ? .65 : .3 }); if (anim) anim.hit = true; };
+    Sound.impact({ rock: P.METALS[s.mat].rock, tnt: hit.tnt, v: hit.v, water, glass: n ? (slow ? 2.4 : 1.1) : null, fire: !water && hit.v > 900 && hit.tnt > .02, rain: wx.snow ? 0 : wx.wet, late: slow ? .65 : .3 }); if (anim) anim.hit = true; };
   $('go').onclick = () => {
     if (anim) return finish();
     settle(); play(false); setLater(0); Stats.drop(s); Sound.release();
@@ -4020,7 +4039,7 @@ const Stats = (() => {
     const cine = film && !calm; s.done = false; build(); ren.compile(site.scene, site.cam); site.cur.az = hit.skew ? site.clearView(sideOn(), .3) - (calm ? 0 : .1) : site.clearView(.6) - (calm ? 0 : .2); site.cur.el = calm ? .62 : .36; site.cur.dist = 270;
     if (calm) { boom(); return finish(); }
     const split = Math.min(120e3, s.h * 600), t1 = fall.path.find(p => p.h <= split).t;
-    chase.setRod(s.shape, s.ld, fall.tumble, P.METALS[s.mat].color, water); ren.compile(chase.scene, chase.cam); globe.stopFly();
+    chase.setRod(s.shape, s.ld, fall.tumble, P.METALS[s.mat], water); ren.compile(chase.scene, chase.cam); globe.stopFly();
     // 最後 14 公里放慢,看得清楚穿過雲層;本來就慢的棒子照原速度
     const t2 = fall.path.find(p => p.h <= Math.min(14e3, split)).t, k2 = clamp(1 - (fall.t - t2) / (fall.t - t1), .4, .55);
     anim = { c: 0, t1, t2, k2, A: cine ? 7 : 4.8, B: cine ? 10 : 6, C: cine ? 1.9 : .45, tb: fall.broke?.t, n: 1, film: cine, az: site.cur.az, low: cine ? clamp(site.above(site.cur.az) + .04, .07, .6) : 0 }; $('stage').classList.toggle('film', cine); view('globe'); lock(true);
@@ -4124,7 +4143,7 @@ const Stats = (() => {
     if (anim) {
       anim.c += dt * (anim.film ? pace3(anim.c - anim.A - anim.B - anim.C) : 1); const { c, A, B, C, t1 } = anim; lab = false;
       if (c < A) { const k = c / A, p = at(t1 * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = globe; globe.setDrop({ at: q => { const o = at(q * fall.t); return { alt: o.h / P.RE, a: fall.range / P.RE - o.a }; }, now: p.t / fall.t, dir: s.dir, right: right(), k, film: anim.film }); }
-      else if (c < A + B) { const k = (c - A) / B, p = at(clock(k)); hud(p); if (p.n > anim.n) { if (anim.n < 2) Sound.crack(hit.air ? hit.air.E / P.TNT : 0); anim.n = p.n; } Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q, p.g, fall.range - p.a * P.RE, !!hit.skew && right(), p, anim.film ? shot(k) : null); globe.setDrop(null); }
+      else if (c < A + B) { const k = (c - A) / B, p = at(clock(k)); hud(p); if (p.n > anim.n) { if (anim.n < 2) Sound.crack(hit.air ? hit.air.E / P.TNT : 0, P.METALS[s.mat].rock); anim.n = p.n; } Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q, p.g, fall.range - p.a * P.RE, !!hit.skew && right(), p, anim.film ? shot(k) : null); globe.setDrop(null); }
       else { tS = c - A - B - C; act = site; if (!anim.there) { anim.there = true; Sound.wait(fall.v, water, wx.snow ? 0 : wx.wet); } if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t, M: fall.m / (s.m * 1000), n: fall.n }); if (tS > 0) $('hud').hidden = true; lab = tS > (anim.film ? 7 : 5.2); if (anim.film) crane(tS); else { site.cur.az += dt * (hit.skew ? .02 : .05); site.cur.el = mix(.36, .62, ease(clamp((tS - 3.4) / 4))); } if (tS > 9.4) {
         // 夠大的撞擊再從太空看一次。真實範圍在這個高度小得看不見,放大多少倍寫在畫面上
         const ts = tS - 9.4, big = hit.tnt > .05 && hit.v > 900; if (!big || ts > 6.5) { finish(); tS = Infinity; }

@@ -1,6 +1,13 @@
 // 介面語言:預設繁體中文,原始碼裡的中文就是字典的鍵
 const I18n = (() => {
   const EN = {
+    ",仍可能震破部分玻璃": ", can still break some windows",
+    "石質隕石": "Stony meteorite",
+    "鐵隕石": "Iron meteorite",
+    "錫霍特-阿林鐵隕石": "Sikhote-Alin iron",
+    "在空中大多化為粉塵與蒸氣,落地只剩 {0}% 的重量。": "Most of it turns to dust and vapor in the air. Only {0}% of the mass lands.",
+    "熔蝕與化為粉塵的重量": "Mass lost to ablation and dust",
+    "石質隕石與鐵隕石的強度是整塊的概略值,因為滿布裂縫,遠低於實驗室的小樣品。石質假設每次斷裂都有一部分化為粉塵與蒸氣,大塊的岩石要飛一段距離才會繼續碎開。參數以 2013 年車里雅賓斯克(約 500 千噸,主要在 24 到 34 公里高碎裂)與 1947 年錫霍特-阿林(最大的坑約 26 公尺)的觀測校準,其他大小與速度的結果只能看趨勢。真實隕石的強度彼此可差十倍以上。": "The strengths of the stony and iron meteorites are rough whole-body values. Real ones are full of cracks and far weaker than small lab samples. Stone is assumed to lose part of its mass to dust and vapor at every break, and large rocks travel some distance before breaking again. Parameters were tuned to observations of Chelyabinsk in 2013 (about 500 kilotons, breaking up mainly 24 to 34 km high) and Sikhote-Alin in 1947 (largest crater about 26 m), so treat other sizes and speeds as trends only. Real meteorites can differ in strength by more than ten times.",
     "TNT 當量(只算落地),另在空中放掉 {0}": "TNT equivalent at the ground, plus {0} released in the air",
     "初速": "Initial speed",
     "初速滑桿": "Initial speed slider",
@@ -22,7 +29,7 @@ const I18n = (() => {
     "超過 {0} psi": "Over {0} psi",
     "不到 0.01 psi": "Under 0.01 psi",
     "底色包含空中爆炸造成的範圍。": "Shading includes the area affected by the airburst.",
-    "初速是投放瞬間的總速度,方向會調到剛好以設定的入射角到達地面,之後重力還會再加速一點。隕石進入大氣的速度約 11 到 72 km/s,小行星碎片多在 17 km/s 左右。這裡只改變速度,棒子還是金屬棒,不是鬆散的石頭。": "Initial speed is the total speed at release, aimed so the rod reaches the ground at the chosen entry angle. Gravity then adds a little more. Meteoroids enter the atmosphere at about 11 to 72 km/s, and asteroid fragments mostly near 17 km/s. Only the speed changes here: the rod is still solid metal, not loose stone.",
+    "初速是投放瞬間的總速度,方向會調到剛好以設定的入射角到達地面,之後重力還會再加速一點。隕石進入大氣的速度約 11 到 72 km/s,小行星碎片多在 17 km/s 左右。要更像隕石,材質請選石質隕石或鐵隕石,形狀選球體。": "Initial speed is the total speed at release, aimed so the rod reaches the ground at the chosen entry angle. Gravity then adds a little more. Meteoroids enter the atmosphere at about 11 to 72 km/s, and asteroid fragments mostly near 17 km/s. For something closer to a meteorite, choose the stony or iron meteorite material and the sphere shape.",
     "超過 11.2 km/s 後,棒頭前方的空氣熱到發光,另外加上輻射加熱,上限取 25000 K 的黑體(Zahnle 1992)。傳熱係數取 0.001,文獻中的數值差好幾個數量級,所以高速時熔掉多少重量只能看趨勢。": "Above 11.2 km/s the air ahead of the nose glows, so radiative heating is added, capped at a 25,000 K blackbody (Zahnle 1992). The heat transfer coefficient is 0.001. Published values differ by orders of magnitude, so treat mass loss at high speed as a trend only.",
     "斷裂後在空中放掉的能量,當成一次空中爆炸,高度取能量的平均位置,地面過壓以 Collins 等人 (2005) 的公式估計。達到 1 psi 時併入災害範圍。這裡假設能量全部變成震波,是偏高的估計,也不計算地形對它的影響。": "Energy lost in the air after break-up is treated as one airburst at the energy-weighted average altitude. Ground pressure uses the formulas in Collins et al. (2005) and joins the damage area once it reaches 1 psi. All of that energy is assumed to become blast, which is on the high side, and terrain does not affect it.",
     "軌道刺針": "Orbital Needle",
