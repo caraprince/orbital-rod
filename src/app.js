@@ -325,7 +325,7 @@
     anim = { c: 0, t1, t2, k2, A: cine ? 7 : 4.8, B: cine ? 10 : 6, C: cine ? 1.9 : .45, tb: fall.broke?.t, n: 1, film: cine, az: site.cur.az, low: cine ? clamp(site.above(site.cur.az) + .04, .07, .6) : 0 }; $('stage').classList.toggle('film', cine); view('globe'); lock(true);
   };
   // ---------- 電影式運鏡 ----------
-  // 太空:從棒子後方俯瞰地球,再拉到側面(在 Globe 裡)。墜落:三個鏡頭,先由後方繞到側面,再貼近棒頭仰看,最後俯衝地面;會斷裂時最後改為側面遠景。撞擊:低角度等它落下,撞擊瞬間放慢,再往後上方拉開
+  // 太空:很快移到軌道面的正側面,整條入射弧線都入鏡,最後靠近剩下的一段(在 Globe 裡)。墜落:三個鏡頭,先由後方繞到側面,再貼近棒頭仰看,最後俯衝地面;會斷裂時最後改為側面遠景。撞擊:低角度等它落下,撞擊瞬間放慢,再往後上方拉開
   let film = true; try { film = localStorage.getItem('rodCam') !== 'std'; } catch {}
   $('camM').value = film ? 'film' : 'std'; $('camM').onchange = e => { film = e.target.value === 'film'; try { localStorage.setItem('rodCam', film ? 'film' : 'std'); } catch {} };
   // 每個鏡頭:[開始, 結束, 起點, 終點],位置為 [水平角, 仰角(往上看地面為正), 距離, 沿棒身看向哪裡]

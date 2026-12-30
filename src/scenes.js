@@ -50,7 +50,7 @@ const Scenes = (() => {
     const rings = new T.Group(); scene.add(rings); pin.children.forEach(o => { o.renderOrder = 4; }); pulse.renderOrder = 4;
     // 墜落路徑
     const SEG = 96, lineG = new T.BufferGeometry(); lineG.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(SEG * 3 + 3), 3));
-    const line = new T.Line(lineG, new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .45 }));
+    const line = new T.Line(lineG, new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .75 }));
     const trailG = lineG.clone(), trail = new T.Line(trailG, new T.LineBasicMaterial({ color: 0xff6a3c }));
     const head = new T.Sprite(new T.SpriteMaterial({ map: glow, sizeAttenuation: false, blending: T.AdditiveBlending, depthWrite: false })); head.scale.setScalar(.05);
     [line, trail, head].forEach(o => { o.visible = false; o.frustumCulled = false; o.renderOrder = 5; scene.add(o); });
@@ -78,6 +78,15 @@ const Scenes = (() => {
     const heading = b => { const east = new T.Vector3(0, 1, 0).cross(n); if (east.lengthSq() < 1e-4) east.set(1, 0, 0); east.normalize(); const north = new T.Vector3().crossVectors(n, east), r = b * Math.PI / 180; return east.multiplyScalar(Math.sin(r)).addScaledVector(north, Math.cos(r)); };
     // 離落點還有地心角 a、高度 alt(地球半徑)的位置
     const along = (T0, a, alt, v = new T.Vector3()) => v.copy(n).multiplyScalar(Math.cos(a)).addScaledVector(T0, -Math.sin(a)).multiplyScalar(1 + alt);
+    // 軌道面的側面方向;right 時棒子在畫面上往右飛
+    const flank = (T0, right) => { const v = new T.Vector3().crossVectors(T0, n).normalize(); return right ? v : v.negate(); };
+    // 從側面看軌跡 f 的 k0 到終點,距離剛好容得下整段。turn 為繞著天頂轉的角度,tilt 為往下看的角度
+    function sideView(f, k0, up, side, turn, tilt) {
+      const back = side.clone().addScaledVector(up, -side.dot(up)).normalize().applyAxisAngle(up, turn).multiplyScalar(Math.cos(tilt)).addScaledVector(up, Math.sin(tilt)), X = new T.Vector3().crossVectors(up, back).normalize(), Y = new T.Vector3().crossVectors(back, X), pts = Array.from({ length: 25 }, (_, i) => { const v = new T.Vector3(); f(mix(k0, 1, i / 24), v); return v; });
+      const mid = V => { const q = pts.map(p => p.dot(V)); return (Math.min(...q) + Math.max(...q)) / 2; }, cx = mid(X), cy = mid(Y), ty = Math.tan(cam.fov * Math.PI / 360) * .62, tx = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * .74, z0 = n.dot(back);
+      let d = .12; for (const p of pts) d = Math.max(d, p.dot(back) - z0 + Math.max(Math.abs(p.dot(X) - cx) / tx, Math.abs(p.dot(Y) - cy) / ty));
+      const aim = X.multiplyScalar(cx).addScaledVector(Y, cy).addScaledVector(back, z0); return { aim, eye: aim.clone().addScaledVector(back, d), up };
+    }
     const seg = (g, f, k0, k1) => { const p = g.attributes.position, v = new T.Vector3(); for (let i = 0; i <= SEG; i++) { f(mix(k0, k1, i / SEG), v); p.setXYZ(i, v.x, v.y, v.z); } p.needsUpdate = true; };
     return {
       scene, cam, cur,
@@ -104,21 +113,12 @@ const Scenes = (() => {
         if (drop) {
           const { at, now, k } = drop, T0 = heading(drop.dir), here = at(now), { alt } = here, p = along(T0, here.a, alt), f = (q, v) => { const o = at(q); along(T0, o.a, o.alt, v); };
           seg(lineG, f, 0, 1); seg(trailG, f, 0, now); head.position.copy(p);
-          const east = new T.Vector3(0, 1, 0).cross(n); if (east.lengthSq() < 1e-4) east.set(1, 0, 0); east.normalize();
-          // 斜向飛行時從軌跡的側面看,距離要容得下目前位置到落點
-          const slant = clamp(here.a / Math.max(alt, .02)), mid = along(T0, here.a * .5, 0), flank = new T.Vector3().crossVectors(T0, n); if (!drop.right) flank.negate(); east.lerp(flank, slant).normalize();
-          const side = east.clone().multiplyScalar(.85).add(mid.clone().multiplyScalar(.6)).normalize(), wide = Math.max(alt, p.distanceTo(n) * .8);
-          const look = p.clone().add(n).multiplyScalar(.5), want = mid.clone().multiplyScalar(1 + alt * .5).lerp(look, slant).add(side.multiplyScalar((.5 + wide * 1.55) * s));
-          if (want.length() < 1.12) want.setLength(1.12);
-          const from = vec(cur.lat, cur.lon, cur.dist * s), e = ease(clamp(k * 3));
-          const aim = mid.multiplyScalar(1 + alt * .45).lerp(look, slant);
-          if (drop.film) {
-            // 先到棒子後上方往下看地球,再滑到側面,最後靠近一點
-            const gap = clamp(alt, .02, 1.2), over = p.clone().addScaledVector(p.clone().normalize(), .1 + gap * .55).addScaledVector(east, .05 + gap * .5), a = ease(clamp(k * 3.6)), b = ease(clamp((k - .3) / .5)), near = ease(clamp((k - .7) / .3)) * .3;
-            want.lerp(p, near); if (want.length() < 1.06) want.setLength(1.06); aim.lerp(p, near); over.lerp(want, b); const to = p.clone().lerp(n, .55).lerp(aim, b);
-            // 繞著地球外側移動,不穿過地面
-            cam.position.lerpVectors(from, over, a); const r = mix(from.length(), over.length(), a); cam.position.setLength(Math.max(1.06, r)); cam.up.set(0, 1, 0); cam.lookAt(to.multiplyScalar(a));
-          } else { cam.position.lerpVectors(from, want, e); cam.up.set(0, 1, 0); cam.lookAt(aim.multiplyScalar(e)); }
+          // 從軌道面的正側面看,上方是當地的天頂,入射的弧線才不會被壓成直線。電影式運鏡先讓整條軌跡入鏡、慢慢繞一點,最後靠近剩下的一段
+          const film = drop.film, side = flank(T0, drop.right), near = film ? ease(clamp((k - .7) / .3)) * .75 : 0, turn = film ? mix(.3, .05, clamp(k)) * (drop.right ? 1 : -1) : 0; // 往落點那一側繞,落點才不會躲到地球背面
+          const to = sideView(f, now * near, along(T0, at(0).a * .5 * (1 - near), 0).normalize(), side, turn, film ? mix(.2, .3, near) : .24);
+          const from = vec(cur.lat, cur.lon, cur.dist * s), e = ease(clamp(k * (film ? 4 : 3)));
+          // 繞著地球外側移動,不穿過地面
+          cam.position.lerpVectors(from, to.eye, e).setLength(Math.max(1.06, mix(from.length(), to.eye.length(), e))); cam.up.set(0, 1, 0).lerp(to.up, e).normalize(); cam.lookAt(to.aim.multiplyScalar(e));
         } else if (blast) {
           // 低軌道的高度斜看,上方留一點地平線
           const east = new T.Vector3(0, 1, 0).cross(n); if (east.lengthSq() < 1e-4) east.set(1, 0, 0); east.normalize(); const south = new T.Vector3().crossVectors(east, n);
