@@ -22,7 +22,7 @@
   const spd = v => (v / 1000).toFixed(2) + ' km/s';
 
   // ---------- 載入 ----------
-  const sizes = { 'earth.jpg': 1461877, 'relief.jpg': 27252, 'lights.jpg': 182898, 'clouds.jpg': 301094, 'world.json': 1253000 }, got = {}, total = Object.values(sizes).reduce((a, b) => a + b);
+  const sizes = { 'earth.jpg': 1461877, 'relief.jpg': 27252, 'lights.jpg': 182898, 'clouds.jpg': 301094, 'world.json': 1253000, 'sfx.mp3': 416176 }, got = {}, total = Object.values(sizes).reduce((a, b) => a + b);
   async function load(name) {
     // build.py 合成的單一檔案把資料放在頁面裡;分開的檔案則用 fetch
     const el = document.getElementById('data:' + name);
@@ -32,6 +32,7 @@
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got[name] += value.length; $('loadP').value = Object.values(got).reduce((a, b) => a + b) / total * 100; }
     return new Blob(parts);
   }
+  load('sfx.mp3').then(Sound.load).catch(e => console.warn('音效錄音載入失敗,只用合成音效', e));
   const texture = async b => { const img = new Image(); img.src = URL.createObjectURL(b); await img.decode(); const t = new THREE.Texture(img); t.needsUpdate = true; return t; };
   let ren, post, globe, chase, site, world;
   try {
@@ -281,16 +282,16 @@
   }
   const wrap = lon => ((lon + 180) % 360 + 360) % 360 - 180;
   const reaim = () => { s.done = false; later = 0; $('laterR').value = 0; $('go').textContent = tr('投放'); };
-  function move(lat, lon, go) { s.lat = clamp(lat, -90, 90); s.lon = wrap(lon); known = null; dirty = false; reaim(); globe.target(s.lat, s.lon, go); calc(); view('globe'); }
+  function move(lat, lon, go) { s.lat = clamp(lat, -90, 90); s.lon = wrap(lon); known = null; dirty = false; reaim(); Sound.stop(1); globe.target(s.lat, s.lon, go); calc(); view('globe'); }
   // 拖曳時落點跟著畫面中央走;放開後 settle 才重算並載入地圖
   let dirty = false;
   function slide(lat, lon) {
-    s.lat = lat; s.lon = wrap(lon); known = null; dirty = true; if (s.done) { reaim(); view(s.view); }
+    s.lat = lat; s.lon = wrap(lon); known = null; dirty = true; if (s.done) { Sound.stop(1); reaim(); view(s.view); }
     globe.target(s.lat, s.lon, false); coord(); if (s.view === 'site') { globe.cur.lat = s.lat; globe.cur.lon = s.lon; if (real && real !== 'wait') site.slide(...real.toXZ(s.lat, s.lon)); }
   }
   const settle = () => { if (dirty) { dirty = false; calc(); view(s.view); } };
   const pan = (x, z) => { if (Math.abs(s.lat) < 84) { const p = RealMap.frame(s.lat, s.lon).toLatLon(x, z); slide(clamp(p[0], -84.5, 84.5), p[1]); } };
-  let raf = 0; const change = o => { if (anim) return; Object.assign(s, o); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { calc(); view(s.view); }); };
+  let raf = 0; const change = o => { if (anim) return; Sound.stop(1); Object.assign(s, o); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { calc(); view(s.view); }); };
 
   // ---------- 投放 ----------
   const at = t => { const p = fall.path; let a = 0, b = p.length - 1; while (b - a > 1) { const c = a + b >> 1; p[c].t <= t ? a = c : b = c; } const A = p[a], B = p[b], k = clamp((t - A.t) / (B.t - A.t || 1)); return { t, h: A.h + (B.h - A.h) * k, v: A.v + (B.v - A.v) * k, q: A.q + (B.q - A.q) * k, a: A.a + (B.a - A.a) * k, g: A.g + (B.g - A.g) * k, M: A.M + (B.M - A.M) * k, blunt: (A.tip + (B.tip - A.tip) * k) / (fall.body.D / 2), n: A.n }; };
@@ -301,9 +302,11 @@
     return tb > anim.t2 ? two(k / cut, anim.t2, anim.k2, tb) : t1 + (tb - t1) * k / cut;
   };
   const lock = b => { $('go').textContent = tr(b ? '略過動畫' : '再投放一次'); document.querySelectorAll('#panel input,#panel select,#panel button:not(#go)').forEach(e => e.disabled = b); if (!b) $('soil').disabled = water; $('hud').hidden = !b; $('hint').hidden = b; };
-  function finish() { if (!anim?.hit) Sound.stop(); anim = null; s.done = true; $('stage').classList.remove('film'); site.cur.film = null; site.cur.dist = 270; globe.setDrop(null); globe.setBlast(null); play(false); site.cur.el = .62; lock(false); build(); setLater(0); view('site'); }
+  function finish() { if (!anim?.hit) Sound.stop(); Sound.far(false); anim = null; s.done = true; $('stage').classList.remove('film'); site.cur.film = null; site.cur.dist = 270; globe.setDrop(null); globe.setBlast(null); play(false); site.cur.el = .62; lock(false); build(); setLater(0); view('site'); }
   // 震波以每秒 46 單位擴散,玻璃在它掃過一半範圍時碎裂
-  const boom = () => { const n = real && real !== 'wait' ? real.b.homes.some(([x, z, r, , w]) => { const q = hit.home ? hit.home(x, z, w)[0] : r; return r > hit.rim && q < hit.r1; }) : real === null && !water; Sound.impact(hit.tnt, water, n ? 1.1 : null); if (anim) anim.hit = true; };
+  const boom = () => { const n = real && real !== 'wait' ? real.b.homes.some(([x, z, r, , w]) => { const q = hit.home ? hit.home(x, z, w)[0] : r; return r > hit.rim && q < hit.r1; }) : real === null && !water; const slow = !!anim?.film;
+    // 電影式運鏡在撞擊瞬間放慢,玻璃碎裂與震波傳到的時間也跟著拉長
+    Sound.impact({ tnt: hit.tnt, v: hit.v, water, glass: n ? (slow ? 2.4 : 1.1) : null, fire: !water && hit.v > 900 && hit.tnt > .02, rain: wx.snow ? 0 : wx.wet, late: slow ? .65 : .3 }); if (anim) anim.hit = true; };
   $('go').onclick = () => {
     if (anim) return finish();
     settle(); play(false); setLater(0); Stats.drop(s); Sound.release();
@@ -416,10 +419,10 @@
       anim.c += dt * (anim.film ? pace3(anim.c - anim.A - anim.B - anim.C) : 1); const { c, A, B, C, t1 } = anim; lab = false;
       if (c < A) { const k = c / A, p = at(t1 * k); hud(p); Sound.fall(p.h, p.v, P.density(p.h)); act = globe; globe.setDrop({ at: q => { const o = at(q * fall.t); return { alt: o.h / P.RE, a: fall.range / P.RE - o.a }; }, now: p.t / fall.t, dir: s.dir, right: right(), k, film: anim.film }); }
       else if (c < A + B) { const k = (c - A) / B, p = at(clock(k)); hud(p); if (p.n > anim.n) { if (anim.n < 2) Sound.crack(); anim.n = p.n; } Sound.fall(p.h, p.v, P.density(p.h)); act = chase; chase.update(dt, now, p.h, p.v, p.q, p.g, fall.range - p.a * P.RE, !!hit.skew && right(), p, anim.film ? shot(k) : null); globe.setDrop(null); }
-      else { tS = c - A - B - C; act = site; if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t, M: fall.m / (s.m * 1000), n: fall.n }); if (tS > 0) $('hud').hidden = true; lab = tS > (anim.film ? 7 : 5.2); if (anim.film) crane(tS); else { site.cur.az += dt * (hit.skew ? .02 : .05); site.cur.el = mix(.36, .62, ease(clamp((tS - 3.4) / 4))); } if (tS > 9.4) {
+      else { tS = c - A - B - C; act = site; if (!anim.there) { anim.there = true; Sound.wait(fall.v, water, wx.snow ? 0 : wx.wet); } if (tS >= 0 && !anim.hit) boom(); hud({ h: 0, v: tS < 0 ? fall.v : 0, t: fall.t, M: fall.m / (s.m * 1000), n: fall.n }); if (tS > 0) $('hud').hidden = true; lab = tS > (anim.film ? 7 : 5.2); if (anim.film) crane(tS); else { site.cur.az += dt * (hit.skew ? .02 : .05); site.cur.el = mix(.36, .62, ease(clamp((tS - 3.4) / 4))); } if (tS > 9.4) {
         // 夠大的撞擊再從太空看一次。真實範圍在這個高度小得看不見,放大多少倍寫在畫面上
         const ts = tS - 9.4, big = hit.tnt > .05 && hit.v > 900; if (!big || ts > 6.5) { finish(); tS = Infinity; }
-        else { const R = clamp(.012 + .0052 * (Math.log10(hit.tnt) + 1), .012, .036); act = globe; lab = false; globe.setBlast({ t: ts, R, water, dir: s.dir, lean: hit.skew }); $('hint').hidden = false; $('hint').textContent = tr('從太空看同一次撞擊,範圍放大約 {0} 倍才看得見', sig(R * P.RE / hit.r1, 1)); }
+        else { const R = clamp(.012 + .0052 * (Math.log10(hit.tnt) + 1), .012, .036); act = globe; lab = false; Sound.far(true); globe.setBlast({ t: ts, R, water, dir: s.dir, lean: hit.skew }); $('hint').hidden = false; $('hint').textContent = tr('從太空看同一次撞擊,範圍放大約 {0} 倍才看得見', sig(R * P.RE / hit.r1, 1)); }
       } }
     }
     $('later').hidden = !(s.done && !anim && act === site);

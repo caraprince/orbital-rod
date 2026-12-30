@@ -20,7 +20,7 @@ for name in ['three.min.js', 'i18n.js', 'physics.js', 'coord.js', 'map.js', 'nat
     block = f'<script>\n{code}\n</script>'
     if name == 'app.js':  # 資料要排在 app.js 前面
         data = [('world.json', read('world.json').replace('</', '<\\/'))]
-        data += [(n, base64.b64encode((HERE / n).read_bytes()).decode()) for n in ('earth.jpg', 'relief.jpg', 'lights.jpg', 'clouds.jpg')]
+        data += [(n, base64.b64encode((HERE / n).read_bytes()).decode()) for n in ('earth.jpg', 'relief.jpg', 'lights.jpg', 'clouds.jpg', 'sfx.mp3')]
         block = ''.join(f'<script type="text/plain" id="data:{n}">{t}</script>\n' for n, t in data) + block
     html = html.replace(tag, block)
 out.parent.mkdir(exist_ok=True)

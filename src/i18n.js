@@ -363,6 +363,7 @@ const I18n = (() => {
     "。拖曳地圖移動落點,右鍵拖曳可旋轉": ". Drag the map to move the target, right-drag to rotate",
     "。拖曳地圖移動落點,雙指可旋轉": ". Drag the map to move the target, twist with two fingers to rotate",
     "音效": "Sound",
+    "音效以真實錄音疊上合成的低頻與回音,只求逼真,不是聲學計算。地面的震動先到,爆炸聲稍後才到,間隔是示意,沒有依距離換算。": "Sound layers real recordings with synthesized low end and echo. It aims to feel real and is not an acoustic calculation. The ground tremor comes first and the blast a moment later; the gap is illustrative, not worked out from distance.",
     "關閉音效": "Turn sound off",
     "開啟音效": "Turn sound on",
     "瞄準鏡:落點的最大倍率地圖": "Scope: closest map view of the target",

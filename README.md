@@ -4,7 +4,7 @@
 
 線上遊玩：https://caraprince.github.io/orbital-rod/
 
-地球影像：NASA Blue Marble。國界：Natural Earth。撞擊現場地圖：[OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/)，資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。現場的空拍與衛星影像：[內政部國土測繪中心](https://maps.nlsc.gov.tw/)、[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)、[USGS The National Map](https://www.usgs.gov/programs/national-geospatial-program/national-map)、[IGN BD ORTHO](https://geoservices.ign.fr/bdortho)、[Sentinel-2 cloudless](https://s2maps.eu)（EOX）。地形：[Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)。3D 繪圖：[three.js](https://threejs.org/)（MIT 授權）。 現場天氣：[MET Norway](https://www.met.no/en)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，已換算成畫面效果）。人口與建築體積：[GHSL R2023A](https://human-settlement.emergency.copernicus.eu/download.php)（European Commission, JRC，CC BY 4.0）。
+地球影像：NASA Blue Marble。國界：Natural Earth。撞擊現場地圖：[OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/)，資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。現場的空拍與衛星影像：[內政部國土測繪中心](https://maps.nlsc.gov.tw/)、[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)、[USGS The National Map](https://www.usgs.gov/programs/national-geospatial-program/national-map)、[IGN BD ORTHO](https://geoservices.ign.fr/bdortho)、[Sentinel-2 cloudless](https://s2maps.eu)（EOX）。地形：[Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)。3D 繪圖：[three.js](https://threejs.org/)（MIT 授權）。 現場天氣：[MET Norway](https://www.met.no/en)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，已換算成畫面效果）。音效錄音：Freesound 上的 CC0 作品，名單見 THIRD-PARTY.md。人口與建築體積：[GHSL R2023A](https://human-settlement.emergency.copernicus.eu/download.php)（European Commission, JRC，CC BY 4.0）。
 
 ## 修改
 
@@ -33,8 +33,9 @@
 | `map.js` | 讀取線上地圖、空拍與衛星影像，以及地形高度 |
 | `coord.js` | 讀懂各種座標寫法，例如 Google 地圖的度分秒與 Plus Code |
 | `i18n.js` | 英文翻譯，以原始碼裡的中文當鍵 |
-| `sound.js` | 即時合成的音效 |
+| `sound.js` | 音效：真實錄音疊上即時合成的低頻、氣流與回音 |
 | `stats.js` | Google Analytics，只在本站網址啟用；架自己的版本時請換成自己的 ID 和網址 |
+| `sfx.mp3`、`make_sfx.py` | 音效用的錄音（都是 CC0），以及剪接這個檔案的程式；平常不用執行 |
 | `world.json`、`earth.jpg`、`relief.jpg`、`lights.jpg`、`clouds.jpg` | 國界、地球影像、夜間燈光與雲圖 |
 | `three.min.js` | three.js r149 |
 

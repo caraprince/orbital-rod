@@ -51,3 +51,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+- 音效錄音（`src/sfx.mp3`）：剪自 Freesound 上以 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) 釋出的錄音，經 [ESC-50](https://github.com/karolpiczak/ESC-50) 整理的 5 秒片段取得。ESC-50 整體採 CC BY-NC，這裡只用了其 LICENSE 逐段標明為 CC0 的片段。CC0 不要求標示，仍列出作者致謝。
+  - Fireworks - explode and fizz.wav，soundmary：<https://freesound.org/people/soundmary/sounds/117615/>（`2-117615-D-48`）
+  - Fireworks - explode and fizz.wav，soundmary：<https://freesound.org/people/soundmary/sounds/117615/>（`2-117615-C-48`）
+  - 20120202 Bangkok Thunderstorm，kijjaz：<https://freesound.org/people/kijjaz/sounds/144891/>（`3-144891-B-19`）
+  - Lightening.wav，chrscrwfrd18：<https://freesound.org/people/chrscrwfrd18/sounds/156999/>（`5-156999-A-19`）
+  - 027.wav，gevaroy：<https://freesound.org/people/gevaroy/sounds/173618/>（`2-173618-A-39`）
+  - 002.wav，gevaroy：<https://freesound.org/people/gevaroy/sounds/173559/>（`2-173559-A-39`）
+  - 120115_05 stones drop bath.WAV，toiletrolltube：<https://freesound.org/people/toiletrolltube/sounds/174797/>（`4-174797-A-15`）
+  - 01-21 Footsteps, sneakers on gravel and leaves.wav，MentalSanityOff：<https://freesound.org/people/MentalSanityOff/sounds/218304/>（`4-218304-A-25`）
+  - 111224_04 wind.WAV，toiletrolltube：<https://freesound.org/people/toiletrolltube/sounds/179496/>（`5-179496-A-16`）
+  - Fire Crackling 02.mp3，kingsrow：<https://freesound.org/people/kingsrow/sounds/182368/>（`4-182368-A-12`）
+  - sea waves atmo.wav，monotraum：<https://freesound.org/people/monotraum/sounds/208810/>（`5-208810-A-11`）
+  - rain recording.mp3，Keygenerator：<https://freesound.org/people/Keygenerator/sounds/157615/>（`3-157615-A-10`）
